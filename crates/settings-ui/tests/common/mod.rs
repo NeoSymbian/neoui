@@ -70,6 +70,8 @@ pub fn app() -> Shot {
     slint::platform::set_platform(Box::new(Host(window.clone())))
         .expect("one platform per process");
     let ui = SettingsApp::new().expect("SettingsApp");
+    // English whatever the host's locale (Slint selects a bundled language from it)
+    slint::select_bundled_translation("en").expect("en");
     ui.global::<Theme>().set_dp(DP);
     window.set_size(slint::PhysicalSize::new(W, GESTURES * 3));
     ui.show().expect("show");

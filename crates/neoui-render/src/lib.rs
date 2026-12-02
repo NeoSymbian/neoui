@@ -440,6 +440,8 @@ impl Renderer {
         }))
         .map_err(PlatformError::SetPlatformError)?;
         let ui = Shell::new()?;
+        // English until `ui.language` says otherwise: on a host Slint picks the bundled language from the system locale
+        let _ = slint::select_bundled_translation("en");
         // before anything draws: bindings that call these keep what they first returned
         let kb = keyboard::wire(&ui, clipboard);
         window.set_size(PhysicalSize::new(width, height));
@@ -1457,7 +1459,8 @@ impl Renderer {
         let plan = self
             .scrolling
             .plan(buf, stride_px, screen, (dy, lists), list);
-        let full = plan == ScrollPlan::Full || core::mem::take(&mut self.repaint_all);
+        // taken first: a Full plan must not leave it set for the next frame
+        let full = core::mem::take(&mut self.repaint_all) | (plan == ScrollPlan::Full);
         if full {
             self.window.request_redraw();
         } else if plan != ScrollPlan::Normal {

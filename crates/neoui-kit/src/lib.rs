@@ -108,4 +108,63 @@ mod tests {
             );
         }
     }
+
+    /// A po file's msgids (continuation lines joined, the header's empty one left out); panics on a msgctxt, which
+    /// `DefaultTranslationContext::None`'s lookups would never match.
+    fn msgids(po: &std::path::Path) -> std::collections::BTreeSet<String> {
+        let text = std::fs::read_to_string(po).unwrap();
+        let unq = |s: &str| {
+            s.strip_prefix('"')
+                .and_then(|s| s.strip_suffix('"'))
+                .unwrap_or(s)
+                .to_owned()
+        };
+        let (mut ids, mut cur): (_, Option<String>) = (std::collections::BTreeSet::new(), None);
+        for line in text.lines().map(str::trim) {
+            assert!(!line.starts_with("msgctxt"), "{}: no msgctxt", po.display());
+            if let Some(s) = line.strip_prefix("msgid ") {
+                cur = Some(unq(s));
+            } else if let (Some(c), true) = (cur.as_mut(), line.starts_with('"')) {
+                c.push_str(&unq(line));
+            } else if let Some(c) = cur.take().filter(|c| !c.is_empty()) {
+                ids.insert(c);
+            }
+        }
+        ids.extend(cur.filter(|c| !c.is_empty()));
+        ids
+    }
+
+    /// The .slint files under `dir`, as one text.
+    fn slint_text(dir: &std::path::Path, out: &mut String) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                slint_text(&p, out);
+            } else if p.extension().is_some_and(|x| x == "slint") {
+                out.push_str(&std::fs::read_to_string(&p).unwrap());
+            }
+        }
+    }
+
+    /// (O2) hy and ru translate the same msgids, and each is an `@tr("…")` of the shell, the kit or Settings: a
+    /// msgid that drifted from its .slint string is never looked up.
+    #[test]
+    fn every_msgid_is_a_tr_string() {
+        let ui = super::ui_dir();
+        let po = ui.join("../po");
+        let (hy, ru) = (
+            msgids(&po.join("hy/neoui.po")),
+            msgids(&po.join("ru/neoui.po")),
+        );
+        assert_eq!(hy, ru, "hy and ru have the same msgids");
+        let mut slint = String::new();
+        slint_text(&ui, &mut slint);
+        slint_text(&ui.join("../crates/settings-ui/ui"), &mut slint);
+        for id in &hy {
+            assert!(
+                slint.contains(&format!("@tr(\"{id}\"")),
+                "msgid {id:?} has no @tr"
+            );
+        }
+    }
 }

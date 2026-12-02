@@ -85,6 +85,8 @@ fn the_kit() {
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(Host(window.clone()))).unwrap();
     let ui = Gallery::new().unwrap();
+    // English whatever the host's locale (Slint selects a bundled language from it)
+    slint::select_bundled_translation("en").unwrap();
     ui.global::<Theme>().set_dp(3.0);
     window.set_size(slint::PhysicalSize::new(W, H));
     ui.show().unwrap();

@@ -816,9 +816,10 @@ impl App {
         let lang = self
             .setting(neoui_proto::settings::keys::UI_LANGUAGE)
             .map_or(Lang::En, |code| Lang::from_code(&code));
-        if lang != self.lang.replace(lang) {
-            // an app built without the po files keeps English
-            let _ = slint::select_bundled_translation(lang.code());
+        // kept only once selected: before the app's first component (or in an app built without the po files) the
+        // selection fails, and the next call tries again
+        if lang != self.lang.get() && slint::select_bundled_translation(lang.code()).is_ok() {
+            self.lang.set(lang);
             self.full.set(true);
             self.window.request_redraw();
         }
