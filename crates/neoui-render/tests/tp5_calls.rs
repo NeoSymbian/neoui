@@ -7,7 +7,8 @@ use neoui_render::Notification;
 
 const NOW: u64 = 1_795_691_635_000;
 
-/// NEOPHONE's ringing card (TP5, O1): Urgent, Call style, sticky; its own actions are Silence and Reply with message.
+/// NEOPHONE's ringing card (TP5, O1): Urgent, Call style, sticky; its own actions are Silence and Reply with message,
+/// labelled Message (an action label is at most `page::ACTION_MAX`, 16 bytes).
 pub fn ringing() -> Notification {
     Notification {
         id: 1,
@@ -18,15 +19,24 @@ pub fn ringing() -> Notification {
         channel: 1,
         initials: "AL".into(),
         tint: 0x22b46a,
-        actions: vec!["Silence".into(), "Reply with message".into()],
+        actions: vec!["Silence".into(), "Message".into()],
         action_kinds: vec![action::IN_PLACE, action::REPLY],
         when: NOW,
         ..Notification::default()
     }
 }
 
+/// The card goes over the wire as the shell decodes it (the kit's ringing card once failed `encode` with "Reply with message",
+/// 18 bytes, past `ACTION_MAX`, and the app's `notify` answered KErrArgument).
+#[test]
+fn the_ringing_card_fits_the_wire() {
+    let call = ringing();
+    let b = call.encode().expect("the ringing card encodes");
+    assert_eq!(Notification::decode(&b), Ok(call));
+}
+
 /// TP5 in the shell (nt-call-banner): a ringing call while the phone is in use is the heads-up call banner with the
-/// shell's round Reject and Answer (reported as 0xA1 / 0xA0, O1) and the card's Silence · Reply with message; it has
+/// shell's round Reject and Answer (reported as 0xA1 / 0xA0, O1) and the card's Silence · Message; it has
 /// no bar (it doesn't time out); a tap on it opens the card (the call screen). Snapshot `nt-call-banner.png`.
 #[test]
 fn the_call_banner() {

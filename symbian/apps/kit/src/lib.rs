@@ -133,7 +133,7 @@ fn declare_urgent(app: &App) -> Result<(), i32> {
 }
 
 /// A ringing call as NEOPHONE posts it (TP5, O1): Urgent, Call style, sticky. With `SHELL_CALL_KEYS` the shell draws
-/// Answer and Reject; the card's own actions are Silence and Reply with message.
+/// Answer and Reject; the card's own actions are Silence and Reply with message (labelled Message).
 fn ringing_card() -> neoapp::Notification {
     use neoapp::card::{NOTIFY_ONGOING, NOTIFY_STICKY, action, style};
     neoapp::Notification {
@@ -146,7 +146,8 @@ fn ringing_card() -> neoapp::Notification {
         channel: URGENT,
         initials: "AL".into(),
         tint: 0x22_b46a,
-        actions: alloc::vec!["Silence".into(), "Reply with message".into()],
+        // Reply with message (O1) is labelled Message: an action label is at most 16 bytes (`page::ACTION_MAX`)
+        actions: alloc::vec!["Silence".into(), "Message".into()],
         action_kinds: alloc::vec![action::IN_PLACE, action::REPLY],
         ..neoapp::Notification::default()
     }

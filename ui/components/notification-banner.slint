@@ -335,7 +335,8 @@ export component NotificationBanner inherits Rectangle {
                 if line != "": Rectangle {
                     background: Theme.bubble-in;
                     border-radius: 16 * Theme.dp;
-                    width: min(bubble.preferred-width + 24 * Theme.dp, root.width * 0.75);
+                    // 1 px of slack: at a fractional scale, exactly the preferred width wraps the last word
+                    width: min(bubble.preferred-width + 24 * Theme.dp + 1px, root.width * 0.75);
                     height: bubble.preferred-height + 16 * Theme.dp;
                     bubble := Text {
                         x: 12 * Theme.dp;
