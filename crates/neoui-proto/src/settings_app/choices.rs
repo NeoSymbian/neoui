@@ -58,7 +58,6 @@ pub const MEDIA_ROUTES: [&str; 3] = ["Both speakers", "Earpiece", "Bottom speake
 pub const MICS: [&str; 2] = ["Main", "Second"];
 
 /// Old apps' key pads (`legacy.pad.*`, read by LEGACY.EXE).
-pub const PAD_STRENGTHS: [&str; 3] = ["Light", "Medium", "Strong"];
 pub const PAD_DEFAULTS: [&str; 4] = ["Auto", "Navigator", "Gamepad", "Number"];
 pub const PAD_DIRS: [&str; 2] = ["Arrows", "Number keys"];
 pub const PAD_A: [&str; 2] = ["OK", "5"];

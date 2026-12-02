@@ -27,7 +27,7 @@ pub(crate) struct State {
 /// front, that the user stays there; and whether Send is allowed (1–480 bytes, at most 10 SMS).
 #[must_use]
 pub fn counter(key: &str, text: &str, front: Option<&str>) -> (String, bool) {
-    let name = neoui_proto::apps::find(key).map_or(key, |a| a.name);
+    let name = neoui_proto::apps::find(key).map_or(key, |a| t(a.name));
     let stay = front.map_or(String::new(), |f| {
         t(", you stay in {app}").replace("{app}", f)
     });
@@ -58,7 +58,7 @@ pub fn counter(key: &str, text: &str, front: Option<&str>) -> (String, bool) {
 /// The app in front's name (the shell's own screens: none).
 fn front(ui: &Shell) -> Option<&'static str> {
     ui.get_app_front()
-        .then(|| neoui_proto::apps::find(ui.get_screen().as_str()).map(|a| a.name))
+        .then(|| neoui_proto::apps::find(ui.get_screen().as_str()).map(|a| t(a.name)))
         .flatten()
 }
 

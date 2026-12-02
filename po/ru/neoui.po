@@ -75,7 +75,7 @@ msgid "Save"
 msgstr "Сохранить"
 
 msgid "NEXT"
-msgstr "ДАЛЕЕ"
+msgstr "БЛИЖАЙШЕЕ"
 
 msgid "No events"
 msgstr "Нет событий"
@@ -93,7 +93,7 @@ msgid "Music"
 msgstr "Музыка"
 
 msgid "Mute"
-msgstr "Без звука"
+msgstr "Выкл. звук"
 
 msgid "Keypad"
 msgstr "Клавиатура"
@@ -1102,7 +1102,7 @@ msgid "Do not disturb holds banners and sounds from apps. Incoming calls and SMS
 msgstr "«Не беспокоить» задерживает баннеры и звуки приложений. Входящие вызовы и сигналы SMS идут от модема и звучат по-прежнему."
 
 msgid "Network time"
-msgstr "Время сети"
+msgstr "Синхронизация"
 
 msgid "Automatic time"
 msgstr "Время сети"
@@ -1144,7 +1144,7 @@ msgid "Search cities"
 msgstr "Поиск городов"
 
 msgid "Automatic time zone is off. A city brings its rule, summer time too."
-msgstr "Автоматический часовой пояс выключен. Город задаёт свои правила, включая летнее время."
+msgstr "«Часовой пояс сети» выключен. Город задаёт свои правила, включая летнее время."
 
 msgid "Current"
 msgstr "Текущий"
@@ -1782,7 +1782,7 @@ msgid "Control centre"
 msgstr "Пункт управления"
 
 msgid "Urgent"
-msgstr "Срочно"
+msgstr "Срочная"
 
 msgid "Default"
 msgstr "По умолчанию"
@@ -1816,3 +1816,24 @@ msgstr "Показывать всё"
 
 msgid "Hide content"
 msgstr "Скрывать содержимое"
+
+# L2-ru review: one English word, two meanings
+msgctxt "Dock"
+msgid "Apps"
+msgstr "Меню"
+
+msgctxt "Settings section"
+msgid "General"
+msgstr "Общие"
+
+msgctxt "Vibration strength"
+msgid "Light"
+msgstr "Слабая"
+
+msgctxt "Vibration strength"
+msgid "Medium"
+msgstr "Средняя"
+
+msgctxt "Vibration strength"
+msgid "Strong"
+msgstr "Сильная"

@@ -41,7 +41,10 @@ impl Renderer {
             g.set_playing(false);
             return;
         };
-        let name = APPS.iter().find(|a| a.key == key).map_or(key, |a| a.name);
+        let name = APPS
+            .iter()
+            .find(|a| a.key == key)
+            .map_or(key, |a| neoui_proto::i18n::t(a.name));
         let has = |c: u8| live && s.caps & c != 0;
         let pos = s.position_at(now);
         g.set_on(true);

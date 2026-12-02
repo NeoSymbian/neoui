@@ -36,7 +36,7 @@ pub struct Sheet {
 /// The sound profiles, the active one first (the short list shows as many as fit; the sheet names the first).
 fn show_profiles(ui: &mut Renderer, host: &Host) {
     let p = sound_profile::store::load(&host.settings);
-    let mut names: Vec<(u8, &str)> = p.list.iter().map(|x| (x.id, x.name.as_str())).collect();
+    let mut names: Vec<(u8, &str)> = p.list.iter().map(|x| (x.id, i18n::t(&x.name))).collect();
     names.sort_by_key(|(id, _)| *id != p.active);
     ui.set_power_profiles(&names, p.active);
 }

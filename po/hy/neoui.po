@@ -1812,3 +1812,24 @@ msgstr ""
 
 msgid "Hide content"
 msgstr ""
+
+# L2-ru review: one English word, two meanings
+msgctxt "Dock"
+msgid "Apps"
+msgstr ""
+
+msgctxt "Settings section"
+msgid "General"
+msgstr ""
+
+msgctxt "Vibration strength"
+msgid "Light"
+msgstr ""
+
+msgctxt "Vibration strength"
+msgid "Medium"
+msgstr ""
+
+msgctxt "Vibration strength"
+msgid "Strong"
+msgstr ""

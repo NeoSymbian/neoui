@@ -7,6 +7,8 @@
 //!   `str::replace` after [`tr`].
 //! - An entry whose value is its key is not translated yet (L1 adds every key that way, L2 fills them): [`tr`] gives the
 //!   English either way.
+//! - `tile:<English>` is a built-in tile's own shorter form, where the label wouldn't fit the tile (the renderer's
+//!   `tiles::builtin_label`); its untranslated value is the English label.
 //! - Pure code takes the language as an argument (testable); a process (SYSSTART, an app) also keeps the one it
 //!   selected in [`current`], set where it selects Slint's translation, for code far from it ([`t`]).
 
@@ -172,6 +174,7 @@ mod tests {
     fn every_listed_text_has_an_entry() {
         use crate::clock::{alarm, face};
         use crate::settings_app::{asks, choices, page, rows, sim_lock, storage, wire};
+        let profiles = crate::sound_profile::builtins().leak(); // the list below is of `&'static str`s
         let mut en: alloc::vec::Vec<&str> = alloc::vec::Vec::new();
         en.extend(page::ALL.iter().map(|p| p.title()));
         en.extend(rows::ROWS.iter().map(|r| r.title).filter(|t| !t.is_empty()));
@@ -179,7 +182,6 @@ mod tests {
         en.extend(choices::NAV_MODES.iter().flat_map(|(n, h)| [*n, *h]));
         en.extend(choices::MEDIA_ROUTES);
         en.extend(choices::MICS);
-        en.extend(choices::PAD_STRENGTHS);
         en.extend(choices::PAD_DEFAULTS);
         en.extend(choices::PAD_DIRS);
         en.extend(
@@ -252,6 +254,11 @@ mod tests {
         en.extend(face::DATE_MONTHS);
         en.extend(crate::clock::next::SHORT_DATES);
         en.push(crate::settings_app::row_model::NO_UPDATE_SERVICE);
+        // (L2-ru review) the names the shell and NEOSET show: built-in tiles, apps, the built-in sound profiles
+        en.extend((0..=64).map(crate::tile_table::builtin_label));
+        en.extend(crate::apps::APPS.iter().map(|a| a.name));
+        en.push(crate::notification_policy::caption("phone"));
+        en.extend(profiles.iter().map(|p| p.name.as_str()));
         let en = en.into_iter().filter(|s| {
             !s.is_empty()
                 && !s

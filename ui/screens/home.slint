@@ -631,7 +631,7 @@ export component HomeScreen inherits Rectangle {
             DockIcon {
                 compact: landscape;
                 icon: @image-url("../icons/apps/menu.svg");
-                label: @tr("Apps");
+                label: @tr("Dock" => "Apps");
                 opacity: HomeModel.editing ? 0.4 : 1;
                 clicked => {
                     if !HomeModel.editing {

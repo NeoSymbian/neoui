@@ -136,7 +136,7 @@ pub fn refresh(app: &App, ui: &SettingsApp) {
         .iter()
         .map(|a| NotifyAppRow {
             key: a.owner.as_str().into(),
-            name: a.caption.as_str().into(),
+            name: t(&a.caption).into(),
             summary: policy::app_summary(i18n::current(), a, &channels).into(),
             allowed: a.requested_flags & flag::ALLOW != 0,
         })
@@ -163,7 +163,7 @@ pub fn refresh(app: &App, ui: &SettingsApp) {
         .map(|c| ChannelRow {
             owner: c.owner.as_str().into(),
             id: i32::from(c.channel),
-            name: c.name.as_str().into(),
+            name: t(&c.name).into(),
             description: c.description.as_str().into(),
             value: t(policy::importance_name(c.effective)).into(),
             level: i32::from(c.effective),
@@ -210,7 +210,7 @@ fn select(app: &App, s: &SetState<'_>, owner: &str) -> bool {
         .find(|a| a.key.as_str() == owner)
         .unwrap_or(NotifyAppRow {
             key: owner.into(),
-            name: policy::caption(owner).into(),
+            name: t(policy::caption(owner)).into(),
             summary: SharedString::new(),
             allowed: true,
         });

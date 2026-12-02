@@ -363,7 +363,7 @@ impl Host {
             .zip(&times)
             .map(|((k, n), time)| CardIn {
                 key: k,
-                app: apps::find(k).map_or(k, |a| a.name),
+                app: apps::find(k).map_or(k, |a| t(a.name)),
                 level: self.effective(k, n.channel).lock,
                 private: n.flags & NOTIFY_PRIVATE != 0,
                 title: &n.title,

@@ -141,7 +141,7 @@ fn run() -> Result<(), i32> {
     let rom: Vec<AppRow> = neoui_proto::apps::listed()
         .map(|a| AppRow {
             key: a.key.into(),
-            name: a.name.into(),
+            name: t(a.name).into(),
             old: false,
             settings: a.settings.is_some(),
         })
@@ -327,9 +327,9 @@ impl Ctx {
         }
     }
 
-    /// (O2) `ui.language` changed: the `@tr` strings follow by themselves, the page's title is set again (unless it
-    /// is a name: a profile's, an app's), the fixed choices are made again; the rest follows from the next load, tick
-    /// or page.
+    /// (O2) `ui.language` changed: the `@tr` strings follow by themselves, the page's title is set again, the fixed
+    /// choices, the apps' and profiles' names (a built-in's default name is translated) are made again; the rest
+    /// follows from the next load, tick or page.
     fn relang(&self) {
         let (old, new) = (self.lang.get(), self.app.language());
         let Some(ui) = self.ui() else { return };
@@ -338,10 +338,20 @@ impl Ctx {
         }
         self.lang.set(new);
         store::fill_fixed(&ui);
+        store::profiles(&self.app, &ui);
+        apps_detail::refresh(self, &ui);
         let s = ui.global::<SetState>();
+        let mut app = s.get_app_current();
+        if let Some(a) = neoui_proto::apps::find(&app.key).filter(|_| !app.old) {
+            app.name = t(a.name).into();
+            s.set_app_current(app);
+        }
         let title = self.page.get().title();
-        if s.get_title() == tr(old, title) {
-            s.set_title(tr(new, title).into());
+        match self.page.get() {
+            Page::Profile => s.set_title(s.get_profile_current().name),
+            Page::AppDetail => s.set_title(s.get_app_current().name),
+            _ if s.get_title() == tr(old, title) => s.set_title(tr(new, title).into()),
+            _ => {}
         }
     }
 
@@ -871,16 +881,16 @@ impl Ctx {
             }
             "app-stop" => {
                 if let Some(a) = neoui_proto::apps::find(value) {
-                    self.ask(asks::stop(current(), a.name), "Stop", Asked::Stop(a.key));
+                    self.ask(asks::stop(current(), t(a.name)), "Stop", Asked::Stop(a.key));
                 }
             }
             "app-clear" => {
                 if let Some(a) = neoui_proto::apps::find(value)
-                    && !apps_detail::ask_clear(self, a.key, a.name)
+                    && !apps_detail::ask_clear(self, a.key, t(a.name))
                     && !asks::clear_what(a.key).is_empty()
                 {
                     self.ask(
-                        asks::clear(current(), a.name, a.key),
+                        asks::clear(current(), t(a.name), a.key),
                         "Delete",
                         Asked::Clear(a.key),
                     );

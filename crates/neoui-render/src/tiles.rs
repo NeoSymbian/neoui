@@ -11,7 +11,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::RefCell;
 
-use neoui_proto::i18n::t;
+use neoui_proto::i18n::{self, Lang, t, tr};
 use neoui_proto::tile_table::{self, Slots};
 use neoui_proto::tiles::{self, Id};
 use neoui_proto::wifi::Network;
@@ -48,6 +48,18 @@ impl State {
     }
 }
 
+/// A built-in tile's label in `lang`: the tile's own short form (key `tile:<English>`) where the language has one
+/// (Russian "Mobile data" takes 2 lines on the wide tile only as "Моб. данные"), else the label's translation.
+fn builtin_label(lang: Lang, b: u16) -> SharedString {
+    let en = tile_table::builtin_label(b);
+    let short = alloc::format!("tile:{en}");
+    match tr(lang, &short) {
+        // no short form, or one not translated yet (its value is the English)
+        s if s == short || s == en => tr(lang, en).into(),
+        s => s.into(),
+    }
+}
+
 fn cell(st: &State, id: u16, wide: bool, (col, row): (u8, u8)) -> Option<TileCell> {
     let mut c = TileCell {
         id: i32::from(id),
@@ -58,13 +70,13 @@ fn cell(st: &State, id: u16, wide: bool, (col, row): (u8, u8)) -> Option<TileCel
         ..TileCell::default()
     };
     match Id::split(id)? {
-        Id::Builtin(b) => c.label = tile_table::builtin_label(b).into(),
+        Id::Builtin(b) => c.label = builtin_label(i18n::current(), b),
         Id::App { .. } => {
             let (key, o) = st.slots.owner_of(id)?;
             let name = neoui_proto::apps::find(key).map_or(key, |a| a.name);
             c.label = o.label.as_str().into();
             c.sub = o.subtitle.as_str().into();
-            c.owner = name.to_uppercase().as_str().into();
+            c.owner = t(name).to_uppercase().as_str().into();
             c.glyph = i32::from(o.glyph);
             c.kind = i32::from(o.kind);
             c.on = o.on;
@@ -86,8 +98,8 @@ fn rows(c: &[TileCell]) -> i32 {
     c.iter().map(|c| c.row + 1).max().unwrap_or(0)
 }
 
-/// Shows the order (the draft while editing) in `TilesModel`.
-fn project(ui: &Shell, st: &State) {
+/// Shows the order (the draft while editing) in `TilesModel`; again when the UI language changes (the labels).
+pub(crate) fn project(ui: &Shell, st: &State) {
     let g = ui.global::<TilesModel>();
     let saved = tile_table::drawn(&st.order, &st.slots);
     let shown = match &st.draft {
@@ -301,6 +313,13 @@ mod tests {
     use super::*;
     use alloc::vec;
     use neoui_proto::tiles::builtin;
+
+    #[test]
+    fn built_in_labels_in_the_language() {
+        assert_eq!(builtin_label(Lang::En, builtin::MOBILE), "Mobile data");
+        assert_eq!(builtin_label(Lang::Ru, builtin::MOBILE), "Моб. данные");
+        assert_eq!(builtin_label(Lang::Ru, builtin::DND), "Не беспокоить");
+    }
 
     #[test]
     fn the_editor_saves_once_and_keeps_one() {
