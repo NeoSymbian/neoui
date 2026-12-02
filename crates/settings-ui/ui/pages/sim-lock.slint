@@ -51,6 +51,8 @@ component PinField inherits Rectangle {
     in property <bool> autofocus;
     // KeyboardFocus.seq when this field took the focus (as the kit's FieldInput)
     property <int> took;
+    // the kit's TextField gets this from its TextInput; the label comes from the sheet
+    accessible-role: text-input;
     height: Theme.field-h;
     border-radius: Theme.radius-small;
     background: Theme.field;

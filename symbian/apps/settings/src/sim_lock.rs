@@ -4,8 +4,9 @@
 //! the card's answer (up to MODEMD's 15 s) never holds the UI.
 //!
 //! The PINs never live in Slint: each key of a PIN field comes here (`SetState.pin-key`) into a [`PinBuf`] (zeroed on
-//! clear and drop), and the field only draws dots. The buffers are wiped at submit, Back, hide and another page, and
-//! the worker's copy after the request. They never reach a log, the settings store, the row model's facts or search.
+//! clear and drop), and the field only draws dots (shortcut: each key still passes through Slint as a one-character
+//! event string, freed unwiped, until Slint has a secret key event). The buffers are wiped at submit, Back, hide and
+//! another page; the request's one copy is boxed (only its pointer moves) and wiped after the request. They never reach a log, the settings store, the row model's facts or search.
 //! The sheet freezes the card it opened on (epoch = card slot + application, generation, tries); the worker and MODEMD
 //! both refuse the request if any of them moved. MODEMD is authenticated by its SID before anything is sent. Nothing
 //! here retries: a lost answer is "Result unknown".
@@ -49,13 +50,11 @@ struct Job {
 #[derive(Default)]
 struct Shared {
     busy: bool,
-    job: Option<Job>,
-    /// the finished request: (result, protection asked for)
-    done: Option<(i32, Option<bool>)>,
+    /// boxed: a moved `Job` would leave its PINs behind in the slot it left
+    job: Option<Box<Job>>,
+    /// the finished request: (result, protection asked for, the card's tries read after it)
+    done: Option<(i32, Option<bool>, Option<u8>)>,
 }
-
-/// MODEMD's secure ID (= its UID3): NEOSET sends PINs only to the NeoModem server that process owns.
-const MODEMD_SID: u32 = 0xE000_3001;
 
 /// The sheet's three PIN fields.
 #[derive(Default)]
@@ -149,9 +148,10 @@ impl SimLock {
         let Some(shared) = self.shared else { return };
         let mut g = shared.lock();
         s.set_sim_busy(g.busy);
-        if let Some((r, on)) = g.done.take() {
+        if let Some((r, on, after)) = g.done.take() {
             dprintln!("settings: SIM PIN request finished ({})", r);
-            s.set_sim_outcome(sl::outcome(r, on, tries).into());
+            // the tries the worker read after the answer: this poll's status may predate it
+            s.set_sim_outcome(sl::outcome(r, on, after.or(tries)).into());
             if r != 0 {
                 // the card may have changed (a try used): a retry is for the card as MODEMD reads it next
                 let mut opened = self.opened.get();
@@ -207,10 +207,10 @@ impl SimLock {
     fn submit(&self, ui: &SettingsApp) {
         let s = ui.global::<SetState>();
         let change = s.get_sheet() == "sim-change";
-        let mut job = Job {
+        let mut job = Box::new(Job {
             on: (!change).then(|| s.get_sim_want_on()),
             ..Job::default()
-        };
+        });
         // copy the digits out, then empty the fields whatever happens next
         let copy = |p: &PinBuf, buf: &mut [u8; 8]| -> Result<usize, &'static str> {
             sl::check(p.as_bytes())?;
@@ -283,10 +283,10 @@ impl SimLock {
         s.set_sim_outcome(SharedString::new());
         // shortcut: the JoinHandle is dropped (as storage.rs's scan), a few bytes per request until e32 frees it
         let spawned = e32::thread::spawn(move || {
-            let (r, on) = work(shared);
+            let done = work(shared);
             let mut g = shared.lock();
             g.busy = false;
-            g.done = Some((r, on));
+            g.done = Some(done);
             0
         });
         if let Err(e) = spawned {
@@ -303,34 +303,35 @@ impl SimLock {
 }
 
 /// The worker: its own session, the status on it (MODEMD checks the session saw the epoch and generation it
-/// names), the same card and tries the user saw, then the one request. Its PINs are wiped before it returns.
-fn work(shared: &'static Mutex<Shared>) -> (i32, Option<bool>) {
+/// names), the same card and tries the user saw, then the one request, then the card's tries after it. Its PINs are
+/// wiped before it returns.
+fn work(shared: &'static Mutex<Shared>) -> (i32, Option<bool>, Option<u8>) {
     let Some(mut job) = shared.lock().job.take() else {
-        return (-18, None);
+        return (-18, None, None);
     };
     let on = job.on;
-    let r = send(&job);
+    let (r, after) = send(&job);
     wipe(&mut job);
-    (r, on)
+    (r, on, after)
 }
 
-fn send(job: &Job) -> i32 {
+fn send(job: &Job) -> (i32, Option<u8>) {
     let (major, minor, build) = modem_ipc::VERSION;
     let v = TVersion {
         major: major as u8,
         minor: minor as u8,
         build: build as u16,
     };
-    let Ok(session) = Session::connect_checked(modem_ipc::NAME, v, MODEMD_SID) else {
-        return -18;
+    let Ok(session) = Session::connect_checked(modem_ipc::NAME, v, modem_ipc::SERVER_SID) else {
+        return (-18, None);
     };
     match read(&session) {
         Some((st, Some(p)))
             if p.epoch == job.epoch
                 && st.generation == job.generation
                 && st.pin_attempts == job.tries => {}
-        Some((_, None)) => return -5, // a 2.8 MODEMD: no PIN changes
-        _ => return pin::STALE,
+        Some((_, None)) => return (-5, None), // a 2.8 MODEMD: no PIN changes
+        _ => return (pin::STALE, None),
     }
     let old = TPtrC8::new(&job.old[..job.old_n]);
     let new = TPtrC8::new(&job.new[..job.new_n]);
@@ -348,9 +349,12 @@ fn send(job: &Job) -> i32 {
             op::CHANGE_PIN
         }
     };
-    session
+    let r = session
         .send_receive(function, &args)
-        .map_or_else(|e| e, |_| 0)
+        .map_or_else(|e| e, |_| 0);
+    // MODEMD finishes a request only after reading the card again, so this is the count after the answer
+    let after = read(&session).and_then(|(st, _)| sl::attempts(st.pin_attempts));
+    (r, after)
 }
 
 fn wipe(job: &mut Job) {
