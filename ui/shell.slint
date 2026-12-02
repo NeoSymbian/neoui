@@ -58,11 +58,15 @@ import { SwitcherScreen } from "screens/switcher.slint";
 component Slot inherits Rectangle {
     in property <bool> active;
     visible: self.opacity > 0.01;
-    opacity: active ? 1 : 0;
-    animate opacity { duration: Theme.instant ? 0ms : Theme.open; easing: ease-out-quad; }
+    // with the UI server's transitions (Theme.instant) the plain values: even a 0 ms animation ends only at the next
+    // tick, one more redraw of the whole screen (W1)
+    property <float> fading: active ? 1 : 0;
+    animate fading { duration: Theme.open; easing: ease-out-quad; }
+    opacity: Theme.instant ? (active ? 1 : 0) : fading;
     // the content sits 16 dp lower while hidden and rises into place
-    property <length> lift: active ? 0 : 16 * Theme.dp;
-    animate lift { duration: Theme.instant ? 0ms : Theme.open; easing: ease-out-quad; }
+    property <length> rising: active ? 0 : 16 * Theme.dp;
+    animate rising { duration: Theme.open; easing: ease-out-quad; }
+    property <length> lift: Theme.instant ? (active ? 0 : 16 * Theme.dp) : rising;
     Rectangle {
         y: lift;
         width: parent.width;

@@ -368,6 +368,11 @@ pub struct Renderer {
     tiles: Rc<RefCell<tiles::State>>,
     /// (TP3) the media buttons' commands
     media: media::Commands,
+    /// the clock `new` was given
+    now_ms: fn() -> u64,
+    /// when the last [`Renderer::cancel_touch`] ran, while its second exit is due, and the touches held until then
+    cancelled_at: Option<u64>,
+    held: Vec<InputEvent>,
 }
 
 /// Slint's lines for a scrolled list's frame (smooth-ui S2d): the rows of `list` outside `draw` were moved into place
@@ -551,6 +556,9 @@ impl Renderer {
             thumbs: Vec::new(),
             tiles,
             media,
+            now_ms,
+            cancelled_at: None,
+            held: Vec::new(),
         })
     }
 
@@ -568,6 +576,17 @@ impl Renderer {
     /// Opens the shade (a swipe down on home, `shell.swipehome`).
     pub fn open_shade(&mut self) {
         self.ui.set_shade_open(true);
+    }
+
+    /// Closes the shade, its sheet and editor with it (the screen went off: transient UI doesn't outlive it).
+    pub fn close_shade(&mut self) {
+        self.ui.set_shade_open(false);
+    }
+
+    /// The shade (either stop, or a sheet over it) is open.
+    #[must_use]
+    pub fn shade_open(&self) -> bool {
+        self.ui.get_shade_open()
     }
 
     /// Shows app `screen` opened by app `from` (ipc `OPEN`): Back at its root returns to `from`.
@@ -1056,6 +1075,11 @@ impl Renderer {
         use neoui_proto::gesture::Gesture;
         let screen = self.screen();
         let switch_to = self.app_for(g);
+        // Home over the shade only closes it, as for an app's transient UI (Back goes through nav-back's own steps)
+        if g == Gesture::Home && self.shade_open() {
+            self.close_shade();
+            return;
+        }
         // the home editor: going home or to the apps is its Done (D10)
         if screen == "home" && self.home_editing() && g != Gesture::Back {
             self.ui
@@ -1315,6 +1339,7 @@ impl Renderer {
 
     pub fn render(&mut self, buf: &mut [u32], stride_px: usize) -> Damage {
         slint::platform::update_timers_and_animations();
+        self.finish_cancel();
         self.type_into_shell();
         // a group's ▾ (the callback can't reach the renderer): lay the cards out again
         if self.relayout.replace(false) {
@@ -1377,6 +1402,10 @@ impl Renderer {
         // shortcut: single pointer, all touch ids drive it; real multi-touch when Slint grows it.
         let event = match ev {
             InputEvent::Touch { x, y, phase, .. } => {
+                if self.cancelled_at.is_some() {
+                    self.held.push(ev); // after the second exit ([`Renderer::cancel_touch`])
+                    return;
+                }
                 let position = LogicalPosition::new(x as f32, y as f32);
                 let button = PointerEventButton::Left;
                 match phase {
@@ -1421,6 +1450,39 @@ impl Renderer {
     pub fn cancel_touch(&mut self) {
         self.window.dispatch_event(WindowEvent::PointerExited);
         self.stop_home_hold();
+        // A press a Flickable or SwipeGestureHandler still holds back (Slint forwards it to their children 100 ms
+        // later) survives the exit: Slint drops other events while it waits. It reached the widget later and grabbed
+        // the pointer, so the next touches went there, even on another screen (W1: the Apps menu's taps went to
+        // home's widgets). A second exit once it has arrived lets go of it; touches until then wait for it.
+        self.cancelled_at = Some((self.now_ms)());
+        // the touch being taken over may be one of those: only the finished ones stay
+        let done = self.held.iter().rposition(|e| {
+            matches!(
+                e,
+                InputEvent::Touch {
+                    phase: TouchPhase::Up,
+                    ..
+                }
+            )
+        });
+        self.held.truncate(done.map_or(0, |i| i + 1));
+    }
+
+    /// The second exit of [`Renderer::cancel_touch`], once Slint has forwarded any press it held back, then the
+    /// touches held meanwhile.
+    fn finish_cancel(&mut self) {
+        // Slint's forward delay (`i_slint_core::items::flickable::FORWARD_DELAY`) and 1 ms
+        const FORWARD_DELAY_MS: u64 = 101;
+        if self
+            .cancelled_at
+            .is_some_and(|t| (self.now_ms)() >= t + FORWARD_DELAY_MS)
+        {
+            self.cancelled_at = None;
+            self.window.dispatch_event(WindowEvent::PointerExited);
+            for ev in core::mem::take(&mut self.held) {
+                self.dispatch(ev);
+            }
+        }
     }
 
     /// The touch in progress won't be a long press on home (Edit home · Wallpaper): the UI server takes it, or will
@@ -1436,7 +1498,7 @@ impl Renderer {
 
     /// True while an animation runs, so the caller should keep rendering.
     pub fn has_active_animations(&self) -> bool {
-        self.window.has_active_animations()
+        self.window.has_active_animations() || self.cancelled_at.is_some()
     }
 }
 
