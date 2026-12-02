@@ -334,7 +334,7 @@ pub struct Post {
     /// `NOTIFY_SILENT_UPDATE` or ongoing: never an alert, and free.
     pub quiet: bool,
     /// (TP5, O1) A ringing call: a new Call-style card with `NOTIFY_STICKY` (`crate::calls::rings`). On an Urgent
-    /// channel it alerts past Do not disturb, ongoing or not, and costs no rate.
+    /// channel it alerts past Do not disturb, ongoing or not; it still counts against the rate.
     pub ring: bool,
 }
 
@@ -356,13 +356,9 @@ impl Alert {
 /// alert again (asked only when it would: [`Rate::take`]). DND keeps the card in the shade and holds the rest.
 #[must_use]
 pub fn alert(e: &Effective, post: Post, dnd: bool, rate: impl FnOnce() -> bool) -> Alert {
-    if e.accepts() && post.new && post.ring && e.importance == importance::URGENT {
-        return Alert {
-            banner: e.flags & flag::BANNER != 0,
-            sound: e.flags & flag::SOUND != 0,
-        };
-    }
-    if !e.accepts() || !post.new || post.quiet || dnd {
+    // an Urgent ring gets past DND and its ongoing flag, not the rate: an app can't ring past DND in a loop
+    let ring = post.ring && e.importance == importance::URGENT;
+    if !e.accepts() || !post.new || (!ring && (post.quiet || dnd)) {
         return Alert::default();
     }
     let a = Alert {
@@ -912,8 +908,9 @@ mod tests {
         assert!(r.take("files", 60_000), "the first one left the window");
     }
 
-    /// (TP5, O1) A ringing call on an Urgent channel gets past Do not disturb, its ongoing flag and the rate; on any
-    /// other channel, or as a replacement, it is an ordinary card.
+    /// (TP5, O1) A ringing call on an Urgent channel gets past Do not disturb and its ongoing flag, but not the rate
+    /// (a card removed and posted again in a loop would ring through DND); on any other channel, or as a replacement,
+    /// it is an ordinary card.
     #[test]
     fn an_urgent_ring_passes_dnd() {
         let e = effective(&Policy::default(), 1, Some(importance::URGENT), lock::SHOW);
@@ -922,8 +919,9 @@ mod tests {
             quiet: true,
             ring: true,
         };
-        let a = alert(&e, ring, true, || panic!("a ring costs no rate"));
+        let a = alert(&e, ring, true, || true);
         assert!(a.banner && a.sound);
+        assert!(!alert(&e, ring, true, || false).any(), "the rate holds it");
         let again = Post { new: false, ..ring };
         assert!(!alert(&e, again, false, || true).any());
         let default = effective(&Policy::default(), 1, Some(importance::DEFAULT), lock::SHOW);

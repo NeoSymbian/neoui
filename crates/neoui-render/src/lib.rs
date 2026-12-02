@@ -964,6 +964,17 @@ impl Renderer {
         self.ui.get_banner_shown()
     }
 
+    /// (TP5) The banner shows app `key`'s card `id`.
+    #[must_use]
+    pub fn banner_shows(&self, key: &str, id: u32) -> bool {
+        self.banner_shown()
+            && self
+                .banner
+                .borrow()
+                .as_ref()
+                .is_some_and(|(k, i)| k == key && *i == id)
+    }
+
     /// (TP4) Do not disturb's moon in the status bar.
     pub fn set_dnd(&mut self, on: bool) {
         self.ui.set_dnd(on);

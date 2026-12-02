@@ -74,6 +74,7 @@ fn banner_and_inline_reply() {
         vec![("messages".into(), 2, "On my way".into())]
     );
     assert!(!r.replying() && !r.banner_shown());
+    assert!(!r.banner_shows("messages", 2), "sent: the banner went");
     assert_eq!(r.keyboard_h(), 0, "the keyboard went with it");
 
     // Reply on the shade's card: the banner takes it with the field open
@@ -84,6 +85,8 @@ fn banner_and_inline_reply() {
     common::tap(&mut r, x, y);
     common::frame(&mut r, &mut buf, w, "reply from the shade");
     assert!(r.replying() && r.banner_shown());
+    // the banner took the card (a sticky one it showed would be let go: symbian calls_frame)
+    assert!(r.banner_shows("messages", 2) && !r.banner_shows("phone", 2));
     assert!(r.take_notes_opened().is_empty());
     common::write_png("tp4-reply-from-shade.png", &buf, w, h);
     // put away: a swipe sideways closes the field and its keyboard

@@ -931,7 +931,13 @@ fn main() -> i32 {
             // and buzz; the banner goes after notify.bannert seconds
             if let Some(p) = host.policies.pending.take() {
                 let covered = (phone.in_call() && ui.screen() == "phone") || ui.keyboard_h() > 0;
-                if p.banner && !covered && scr.is_on() {
+                // (TP5) a sticky banner (a ringing call) isn't replaced by an ordinary one
+                let held = !p.sticky
+                    && host
+                        .calls
+                        .sticky
+                        .is_some_and(|(k, id)| ui.banner_shows(k, id));
+                if p.banner && !covered && !held && scr.is_on() {
                     ui.set_banner(Some((p.key, p.id)));
                     let secs = host
                         .settings
@@ -1145,6 +1151,11 @@ fn main() -> i32 {
                 );
             }
             if !scr.is_on() {
+                // (TP4, TP6) a reply being written and the island held open don't outlive the screen
+                if ui.replying() {
+                    ui.set_banner(None);
+                }
+                ui.fold_island();
                 touches.clear(); // a sleeping touchscreen sends no lifts; the rings go at the next frame
                 close_restore |= peek.is_some(); // (G2) nor a peek's: it would wait for one at wake
                 peek::abort(&mut peek, &mut ui);

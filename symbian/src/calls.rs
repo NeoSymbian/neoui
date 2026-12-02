@@ -24,7 +24,7 @@ use neoui_render::Renderer;
 pub struct Calls {
     held: Held<&'static str>,
     replies: Replies<&'static str>,
-    /// the banner shows this sticky card (it stays until the card stops ringing)
+    /// the banner shows this sticky card (it stays while the card keeps `NOTIFY_STICKY`)
     pub sticky: Option<(&'static str, u32)>,
     /// a call rang while the phone was in use: until when (ms) the shell waits for NEOPHONE's card
     wait: Option<u64>,
@@ -127,12 +127,19 @@ impl Host {
         let screen = ui.screen();
         if calls::full_screen(screen_on, locked, screen == "home") || screen == "phone" {
             dprintln!("neoui: call full screen");
-            ui.show("phone", "call");
-            self.calls.wait = None;
+            self.call_full_screen(ui);
         } else {
             dprintln!("neoui: call rings in use, waiting for its card");
             self.calls.wait = Some(ms + calls::CARD_WAIT_MS);
         }
+    }
+
+    /// The call screen comes up: a banner (and a reply being written in it, with its keyboard) goes, else it would
+    /// cover the call screen and keep its touches from it.
+    fn call_full_screen(&mut self, ui: &mut Renderer) {
+        ui.set_banner(None);
+        ui.show("phone", "call");
+        self.calls.wait = None;
     }
 
     /// Each pass of the main loop: a ringing call's banner (or the call screen when its card didn't come or can't
@@ -152,18 +159,19 @@ impl Host {
                 self.calls.wait = None;
             } else if ms >= until || ui.keyboard_h() > 0 {
                 dprintln!("neoui: call full screen (no banner)");
-                ui.show("phone", "call");
-                self.calls.wait = None;
+                self.call_full_screen(ui);
             }
         }
+        // the sticky banner lasts while its card keeps NOTIFY_STICKY (a call: until answered or ended) and the banner
+        // still shows it (not swiped, not taken by a reply on another card)
         if let Some((k, id)) = self.calls.sticky {
-            let rings = self
-                .notifications
-                .iter()
-                .any(|(key, n)| *key == k && n.id == id && calls::rings(n));
-            if !rings || !ui.banner_shown() {
+            let sticky = self.notifications.iter().any(|(key, n)| {
+                *key == k && n.id == id && n.flags & neoui_proto::page::NOTIFY_STICKY != 0
+            });
+            let shows = ui.banner_shows(k, id);
+            if !sticky || !shows {
                 self.calls.sticky = None;
-                if !rings {
+                if shows {
                     ui.set_banner(None);
                 }
             }
