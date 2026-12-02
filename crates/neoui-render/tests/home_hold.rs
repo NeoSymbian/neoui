@@ -15,8 +15,9 @@ fn long_press_only_when_held_still() {
     r.show("home", "");
     common::frame(&mut r, &mut buf, w, "home");
     let calm = buf.clone();
-    // the empty part of page 0, between the music card and the page dots
-    let (x, y) = (540, 1680);
+    // the empty part of page 0, between the date and the agenda card (1680, once empty, is the music card now: the
+    // last press opened Music, through the grab a cancelled press left behind, and passed for a long press)
+    let (x, y) = (540, 560);
     let touch = |r: &mut neoui_render::Renderer, y: i32, phase| {
         r.dispatch(InputEvent::Touch { id: 0, x, y, phase });
     };
