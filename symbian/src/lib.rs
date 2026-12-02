@@ -1071,7 +1071,7 @@ fn main() -> i32 {
             // a ringing call, or a service's OPEN_WAKE (an alarm, 1.19)
             let (ring, alarm) = (phone.take_ring(), core::mem::take(&mut host.wake));
             host.lock_woke(ring, alarm, &ui.screen()); // (TP8) a call or an alarm shows over the lock
-            let woke = if ring | alarm | host.lock.take_urgent() {
+            let woke = if ring | alarm.is_some() | host.lock.take_urgent() {
                 scr.wake(ms)
             } else {
                 None

@@ -21,7 +21,7 @@ use neoui_proto::lock::{
     Record, SALT_LEN, Step,
 };
 use neoui_proto::notification_policy::lock as level;
-use neoui_proto::page::NOTIFY_PRIVATE;
+use neoui_proto::page::{NOTIFY_ONGOING, NOTIFY_PRIVATE};
 use neoui_proto::settings::{Caller, Value, keys};
 use neoui_render::Renderer;
 use neoui_render::lock::{DialogText, LockEvent};
@@ -39,6 +39,8 @@ pub struct LockScreen {
     pin: Pin,
     message: String,
     dialog: Option<Enrol>,
+    /// The service whose `OPEN_WAKE` (an alarm) is over the lock screen: its ringing cards end it.
+    waker: Option<&'static str>,
     /// An Urgent card asked for the screen.
     urgent: bool,
     /// What the renderer shows: (layer, pad), (digits, line), the dialog's step, the cards.
@@ -50,9 +52,17 @@ pub struct LockScreen {
 
 impl LockScreen {
     /// Reads `lock.dat`: a PIN locks the phone from boot. A damaged file is kept aside (`lock.bad`) and the phone
-    /// has no PIN: it was written whole or not at all (staged, then replaced), so damage means the drive's own.
+    /// has no PIN: it was written whole or not at all (staged, then replaced), so damage means the drive's own. FAT's
+    /// replace is a delete then a rename: a power cut between them leaves only `lock.new`, which then counts.
     pub fn boot() -> Self {
-        let record = match read() {
+        let read = match read(PATH) {
+            Err(err::KERR_NOT_FOUND) => read(STAGING).inspect(|_| {
+                let r = Fs::connect().and_then(|fs| fs.replace_file(STAGING, PATH));
+                dprintln!("neoui: lock PIN file restored from lock.new ({:?})", r);
+            }),
+            r => r,
+        };
+        let record = match read {
             Ok(b) => match Record::decode(&b) {
                 Some(r) => Some(r),
                 None => {
@@ -77,6 +87,7 @@ impl LockScreen {
             pin: Pin::default(),
             message: String::new(),
             dialog: None,
+            waker: None,
             urgent: false,
             shown: None,
             entry: None,
@@ -108,6 +119,8 @@ impl LockScreen {
     fn save(&self) -> Result<(), i32> {
         let fs = Fs::connect()?;
         let Some(r) = &self.record else {
+            // a stage left by a failed save must not bring the PIN back at boot (see `boot`)
+            let _ = fs.delete(STAGING);
             return match fs.delete(PATH) {
                 Ok(()) | Err(err::KERR_NOT_FOUND | err::KERR_PATH_NOT_FOUND) => Ok(()),
                 Err(e) => Err(e),
@@ -119,12 +132,17 @@ impl LockScreen {
                 Err(e) => return Err(e),
             }
         }
-        {
-            let f = File::replace(&fs, STAGING, mode::SHARE_EXCLUSIVE)?;
+        // the file is closed before it replaces lock.dat
+        let staged = File::replace(&fs, STAGING, mode::SHARE_EXCLUSIVE).and_then(|f| {
             f.write(&r.encode())?;
             f.flush()?;
+            Ok(())
+        });
+        let done = staged.and_then(|()| fs.replace_file(STAGING, PATH));
+        if done.is_err() {
+            let _ = fs.delete(STAGING);
         }
-        fs.replace_file(STAGING, PATH)
+        done
     }
 
     fn save_logged(&self, what: &str) {
@@ -134,9 +152,9 @@ impl LockScreen {
     }
 }
 
-fn read() -> Result<Vec<u8>, i32> {
+fn read(path: &str) -> Result<Vec<u8>, i32> {
     let fs = Fs::connect()?;
-    let f = File::open(&fs, PATH, mode::READ | mode::SHARE_READERS_ONLY)?;
+    let f = File::open(&fs, path, mode::READ | mode::SHARE_READERS_ONLY)?;
     let mut b = alloc::vec![0; RECORD_LEN + 1];
     let n = f.read_at(0, &mut b)?;
     b.truncate(n);
@@ -164,13 +182,11 @@ fn now_s() -> i64 {
     e32::time::utc_now().0
 }
 
-fn check_line(c: Check) -> String {
+/// What a check says; `wait` is the record's wait after it (s).
+fn check_line(c: Check, wait: u64) -> String {
     match c {
         Check::Right => String::new(),
-        Check::Wrong { left: 0 } => format!(
-            "Wrong PIN · wait {} s",
-            rules::wait_after(rules::FREE_TRIES)
-        ),
+        Check::Wrong { left: 0 } => format!("Wrong PIN · wait {wait} s"),
         Check::Wrong { left: 1 } => "Wrong PIN · 1 try before a wait".into(),
         Check::Wrong { left } => format!("Wrong PIN · {left} tries before a wait"),
         Check::Wait(0) => "The PIN can't be checked".into(),
@@ -199,13 +215,21 @@ impl Host {
         }
     }
 
-    /// (TP8) What woke the screen: a ringing call or a service's `OPEN_WAKE` (an alarm) shows over the lock screen
-    /// (`screen`, what `OPEN` brought up).
-    pub fn lock_woke(&mut self, ring: bool, alarm: bool, screen: &str) {
+    /// (TP8) What woke the screen: a ringing call or a service's `OPEN_WAKE` (an alarm, `alarm` the service) shows
+    /// over the lock screen (`screen`, what `OPEN` brought up). Either closes the PIN dialog, which would cover it.
+    pub fn lock_woke(&mut self, ring: bool, alarm: Option<&'static str>, screen: &str) {
+        let l = &mut self.lock;
         if ring {
-            self.lock.lock.woke_for("phone");
-        } else if alarm {
-            self.lock.lock.woke_for(screen);
+            l.lock.woke_for("phone");
+            l.waker = None;
+        } else if let Some(service) = alarm {
+            l.lock.woke_for(screen);
+            l.waker = Some(service);
+        }
+        if (ring || alarm.is_some()) && l.dialog.take().is_some() {
+            l.pin.clear();
+            l.message.clear();
+            dprintln!("neoui: lock PIN dialog closed by a call or an alarm");
         }
     }
 
@@ -248,8 +272,16 @@ impl Host {
                 self.lock_pad_event(ev, ui, phone);
             }
         }
-        let shown = self.lock.lock.frame(&ui.screen(), phone.in_call());
-        let pad = self.lock.lock.pad();
+        let rings = self.lock.waker.map_or(0, |w| {
+            self.notifications
+                .iter()
+                .filter(|(k, n)| *k == w && n.flags & NOTIFY_ONGOING != 0)
+                .count()
+        });
+        // the SIM PIN prompt goes over the lock layer, its number pad (the system keyboard) under it: the layer
+        // waits (apps aren't composed under the prompt, and it is the shell's own)
+        let shown = self.lock.lock.frame(&ui.screen(), phone.in_call(), rings) && !phone.modal();
+        let pad = shown && self.lock.lock.pad();
         if self.lock.shown != Some((shown, pad)) {
             if self.lock.shown.is_some_and(|(s, _)| s != shown) {
                 dprintln!("neoui: lock {}", if shown { "shown" } else { "gone" });
@@ -363,13 +395,14 @@ impl Host {
             l.lock.unlock();
             return;
         };
-        let c = rec.check(&l.pin, now_s());
+        let now = now_s();
+        let c = rec.check(&l.pin, now);
         l.pin.clear();
         if c == Check::Right {
             l.lock.unlock();
             dprintln!("neoui: unlocked (PIN)");
         } else {
-            l.message = check_line(c);
+            l.message = check_line(c, rec.wait_s(now));
             dprintln!("neoui: lock PIN refused ({} wrong in a row)", rec.failures);
         }
         l.save_logged("a PIN check");
@@ -412,21 +445,29 @@ impl Host {
                 } else {
                     [0; SALT_LEN]
                 };
-                let out = d.submit(&l.pin, l.record.as_mut(), now_s(), salt, ITERATIONS);
+                let now = now_s();
+                let out = d.submit(&l.pin, l.record.as_mut(), now, salt, ITERATIONS);
                 l.pin.clear();
+                let wait = l.record.as_ref().map_or(0, |r| r.wait_s(now));
                 l.message = match &out {
                     Outcome::Short => "4 to 8 digits".into(),
                     Outcome::Mismatch => "The PINs didn't match. Choose a PIN again.".into(),
-                    Outcome::Refused(c) => check_line(*c),
+                    Outcome::Refused(c) => check_line(*c, wait),
                     _ => String::new(),
                 };
                 match out {
                     Outcome::Refused(_) => l.save_logged("a wrong PIN"),
                     Outcome::Done(rec) => {
                         let set = rec.is_some();
-                        l.record = rec;
+                        let old = core::mem::replace(&mut l.record, rec);
+                        // a PIN that isn't on the drive would be gone at the next boot: the old one stays
+                        if let Err(e) = l.save() {
+                            l.record = old;
+                            l.message = format!("The PIN couldn't be saved ({e}). Try again.");
+                            dprintln!("neoui: lock PIN file not saved ({}): unchanged", e);
+                            return;
+                        }
                         l.dialog = None;
-                        l.save_logged("the PIN dialog");
                         // a removed PIN leaves the swipe lock (lock.on), a new one locks from the next screen-off
                         dprintln!("neoui: lock PIN {}", if set { "set" } else { "removed" });
                     }

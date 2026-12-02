@@ -257,8 +257,8 @@ pub struct Host {
     pub requested_screen: Option<&'static str>,
     /// With [`Self::requested_screen`] from `OPEN`: the app that opened it (Back at its root returns there).
     pub requested_from: Option<&'static str>,
-    /// A service's `OPEN` with `OPEN_WAKE` (1.19): the main loop turns the screen on.
-    pub wake: bool,
+    /// A service's `OPEN` with `OPEN_WAKE` (1.19), and which: the main loop turns the screen on.
+    pub wake: Option<&'static str>,
     /// (TP9) Settings asked for the PIN dialog (`ACTION_LOCK_DIALOG`'s mode): the main loop opens it (lock.rs).
     pub lock_dialog: Option<u8>,
     /// (D6) Finger 0's presses delivered to an app, and which app got the last one: a `CONTROL_FEEDBACK` answers one.
@@ -351,7 +351,7 @@ impl Host {
             front: None,
             requested_screen: None,
             requested_from: None,
-            wake: false,
+            wake: None,
             lock_dialog: None,
             presses: neoui_proto::effects::PressGate::default(),
             press_app: None,
@@ -696,7 +696,7 @@ impl Host {
         // a service has no screen to return to: Back at the app's root goes home (not to a stale origin)
         self.requested_from = Some(if service { "home" } else { from });
         if service && flags & proto::OPEN_WAKE != 0 {
-            self.wake = true; // ui.show closes the shade
+            self.wake = Some(from); // ui.show closes the shade
         }
     }
 

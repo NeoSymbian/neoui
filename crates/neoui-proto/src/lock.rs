@@ -344,6 +344,10 @@ pub struct Lock {
     pad: bool,
     /// The app a ringing call ("phone") or an alarm (a service's `OPEN_WAKE`) brought over the lock screen.
     over: Option<String>,
+    /// The waking service's ringing cards last frame: one fewer means its ring ended.
+    rings: usize,
+    /// The screen went off since the last frame.
+    off: bool,
 }
 
 impl Lock {
@@ -369,6 +373,7 @@ impl Lock {
         }
         self.pad = false;
         self.over = None;
+        self.off = true;
     }
 
     #[must_use]
@@ -380,21 +385,31 @@ impl Lock {
     pub fn woke_for(&mut self, app: &str) {
         if self.locked {
             self.over = Some(app.into());
+            self.rings = 0;
             self.pad = false;
         }
     }
 
-    fn over_showing(&self, screen: &str, in_call: bool) -> bool {
-        self.over
-            .as_deref()
-            .is_some_and(|o| o == screen && (o != "phone" || in_call))
-    }
-
-    /// Once per frame with the screen in front (`ui.screen()`) and whether a call is up: the call or alarm that was
-    /// over the lock screen has ended once its app left the front (or the call ended). True while the lock layer
-    /// covers the screen.
-    pub fn frame(&mut self, screen: &str, in_call: bool) -> bool {
-        if self.over.is_some() && !self.over_showing(screen, in_call) {
+    /// Once per frame with the screen in front (`ui.screen()`), whether a call is up and how many ringing (ongoing)
+    /// cards the service that woke for an alarm has: the call or alarm over the lock screen has ended once its app
+    /// left the front, the call ended, or one of those cards went (Dismiss, Snooze: the app stays in front, its own
+    /// screens must not). A call on screen when the screen went off stays over it (End must not need the PIN). True
+    /// while the lock layer covers the screen.
+    pub fn frame(&mut self, screen: &str, in_call: bool, rings: usize) -> bool {
+        if core::mem::take(&mut self.off) && self.locked && in_call && screen == "phone" {
+            self.over = Some(screen.into());
+        }
+        let live = self.over.as_deref().is_some_and(|o| {
+            o == screen
+                && if o == "phone" {
+                    in_call
+                } else {
+                    rings >= self.rings
+                }
+        });
+        if live {
+            self.rings = rings;
+        } else {
             self.over = None;
         }
         self.locked && self.over.is_none()
@@ -679,40 +694,61 @@ mod tests {
         assert!(!Lock::boot(false).locked() && Lock::boot(true).locked());
         let mut l = Lock::boot(false);
         l.screen_off(false, false);
-        assert!(!l.frame("home", false));
+        assert!(!l.frame("home", false, 0));
         // lock.on off can't bypass a PIN
         l.screen_off(false, true);
-        assert!(l.frame("home", false));
+        assert!(l.frame("home", false, 0));
         l.swiped(true);
         assert!(l.pad() && l.locked());
         l.cancel_pad();
         assert!(!l.pad());
         l.unlock();
         l.screen_off(true, false);
-        assert!(l.frame("settings", false));
+        assert!(l.frame("settings", false, 0));
         l.swiped(false);
-        assert!(!l.frame("settings", false));
+        assert!(!l.frame("settings", false, 0));
     }
 
     #[test]
     fn a_call_or_alarm_shows_over_it_and_returns_to_it() {
         let mut l = Lock::boot(true);
         l.woke_for("phone");
-        assert!(!l.frame("phone", true), "the ringing call over the lock");
+        assert!(!l.frame("phone", true, 0), "the ringing call over the lock");
         l.swiped(true);
         assert!(!l.pad(), "no pad over the call");
-        assert!(l.frame("phone", false), "the call ended: locked again");
+        assert!(l.frame("phone", false, 0), "the call ended: locked again");
         assert!(
-            l.frame("phone", true),
+            l.frame("phone", true, 0),
             "a later call screen doesn't skip it"
         );
         l.woke_for("clock");
-        assert!(!l.frame("clock", false));
-        assert!(l.frame("home", false), "the alarm's app left");
+        assert!(!l.frame("clock", false, 0));
+        assert!(l.frame("home", false, 0), "the alarm's app left");
+        // the ring is dismissed and its card goes: the app stays in front, the lock comes back over it
+        l.woke_for("calendar");
+        assert!(!l.frame("calendar", false, 0), "OPEN comes before the card");
+        assert!(!l.frame("calendar", false, 1));
+        assert!(!l.frame("calendar", false, 2), "a second ring");
+        assert!(l.frame("calendar", false, 1), "one ring ended");
+        assert!(l.frame("calendar", false, 2), "not over again");
         // unlocked: nothing is over anything
         l.unlock();
         l.woke_for("clock");
-        assert!(!l.frame("home", false));
+        assert!(!l.frame("home", false, 0));
+    }
+
+    #[test]
+    fn a_call_on_screen_at_power_off_stays_over_the_lock() {
+        let mut l = Lock::boot(true);
+        l.unlock();
+        l.screen_off(true, true);
+        assert!(!l.frame("phone", true, 0), "End needs no PIN");
+        assert!(l.frame("phone", false, 0), "the call ended: locked");
+        // a call left for another screen is behind the lock like the rest
+        l.unlock();
+        l.screen_off(true, true);
+        assert!(l.frame("home", true, 0));
+        assert!(l.frame("phone", true, 0));
     }
 
     #[test]
