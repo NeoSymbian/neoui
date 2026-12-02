@@ -37,7 +37,8 @@ use alloc::vec::Vec;
 use core::cell::{Cell, RefCell};
 use core::time::Duration;
 use e32::dprintln;
-use neoapp::{App, AppEvent, Page as AppPage, Query};
+use neoapp::{App, AppEvent, Lang, Page as AppPage, Query, t, tr};
+use neoui_proto::i18n::current;
 use neoui_proto::ipc as proto;
 use neoui_proto::settings::Value;
 use neoui_proto::settings::keys;
@@ -79,6 +80,11 @@ enum Asked {
     Reset(u8),
 }
 
+/// (O2) `en` (with a `{code}`) in the UI language, the error code filled in.
+pub(crate) fn coded(en: &str, code: i32) -> String {
+    t(en).replace("{code}", &alloc::format!("{code}"))
+}
+
 struct Ctx {
     app: Rc<App>,
     ui: slint::Weak<SettingsApp>,
@@ -99,6 +105,8 @@ struct Ctx {
     /// the keyboard as last asked of the shell (KeyboardFocus open, seq, mode)
     kb: Cell<(bool, i32, i32)>,
     d4: apps_detail::D4,
+    /// (O2) the UI language (`ui.language`), for the strings built here
+    lang: Cell<Lang>,
 }
 
 fn run() -> Result<(), i32> {
@@ -121,16 +129,19 @@ fn run() -> Result<(), i32> {
         kb: Cell::new((false, 0, 0)),
         rows: row_model::Rows::default(),
         d4: apps_detail::D4::default(),
+        lang: Cell::new(Lang::En),
     });
     // watch first: a change between the first read and the watch would be missed
     if let Err(e) = app.watch_settings("") {
         dprintln!("settings: watch failed {}", e);
     }
+    // (O2) before the first strings are made: they are made in it
+    ctx.lang.set(app.language());
     store::fill_fixed(&ui);
     let rom: Vec<AppRow> = neoui_proto::apps::listed()
         .map(|a| AppRow {
             key: a.key.into(),
-            name: a.name.into(),
+            name: t(a.name).into(),
             old: false,
             settings: a.settings.is_some(),
         })
@@ -169,7 +180,11 @@ fn run() -> Result<(), i32> {
                 row_model::fresh(&ctx);
                 ctx.open(Page::from_id(page).unwrap_or(Page::Root).from_outside());
             }
-            AppEvent::Settings { .. } => store::load(&app, &ui),
+            AppEvent::Settings { .. } => {
+                // the language first: load makes its strings in it
+                ctx.relang();
+                store::load(&app, &ui);
+            }
             // TP4: the shell's policy (INFO 7) moved on
             AppEvent::SettingsInfo { kind: 7, .. } => notifications::refresh(&app, &ui),
             AppEvent::SettingsInfo { .. } => apps_detail::tick(&ctx, &ui, ctx.page.get(), true),
@@ -199,7 +214,7 @@ fn run() -> Result<(), i32> {
                 }
                 Some(Asked::Forget(ssid)) => {
                     if i == 0 && ctx.wifi.borrow_mut().forget(&ssid).is_err() {
-                        let _ = app.note("Couldn't forget the network", "");
+                        let _ = app.note(t("Couldn't forget the network"), "");
                     }
                     ctx.tick(true);
                 }
@@ -207,7 +222,7 @@ fn run() -> Result<(), i32> {
                     let r = app.settings_action_with(proto::ACTION_STOP, key.as_bytes());
                     dprintln!("settings: stop {} ({:?})", key, r);
                     if r.is_err() {
-                        let _ = app.note("Couldn't stop the app", "");
+                        let _ = app.note(t("Couldn't stop the app"), "");
                     }
                     ctx.tick(true);
                 }
@@ -219,13 +234,13 @@ fn run() -> Result<(), i32> {
                     };
                     dprintln!("settings: clear data of {} ({:?})", key, r);
                     let _ = app.note(
-                        match (&r, key) {
+                        t(match (&r, key) {
                             // the app clears its own after it reads the event: it logs what it did
                             (Ok(()), "clock") => "Clock is clearing its data",
                             (Ok(()), _) => "Data cleared",
                             (Err(-18), _) => "Busy; try again in a moment", // KErrNotReady
                             _ => "Couldn't clear the data",
-                        },
+                        }),
                         "",
                     );
                     ctx.tick(true);
@@ -237,7 +252,8 @@ fn run() -> Result<(), i32> {
                     let r = app.settings_action_with(proto::ACTION_RESET, &[what]);
                     dprintln!("settings: reset {} ({:?})", what, r);
                     if r.is_err() {
-                        let _ = app.note("Couldn't finish the reset; the phone didn't restart", "");
+                        let _ =
+                            app.note(t("Couldn't finish the reset; the phone didn't restart"), "");
                     }
                 }
                 _ => {}
@@ -311,12 +327,40 @@ impl Ctx {
         }
     }
 
+    /// (O2) `ui.language` changed: the `@tr` strings follow by themselves, the page's title is set again, the fixed
+    /// choices, the apps' and profiles' names (a built-in's default name is translated) are made again; the rest
+    /// follows from the next load, tick or page.
+    fn relang(&self) {
+        let (old, new) = (self.lang.get(), self.app.language());
+        let Some(ui) = self.ui() else { return };
+        if old == new {
+            return;
+        }
+        self.lang.set(new);
+        store::fill_fixed(&ui);
+        store::profiles(&self.app, &ui);
+        apps_detail::refresh(self, &ui);
+        let s = ui.global::<SetState>();
+        let mut app = s.get_app_current();
+        if let Some(a) = neoui_proto::apps::find(&app.key).filter(|_| !app.old) {
+            app.name = t(a.name).into();
+            s.set_app_current(app);
+        }
+        let title = self.page.get().title();
+        match self.page.get() {
+            Page::Profile => s.set_title(s.get_profile_current().name),
+            Page::AppDetail => s.set_title(s.get_app_current().name),
+            _ if s.get_title() == tr(old, title) => s.set_title(tr(new, title).into()),
+            _ => {}
+        }
+    }
+
     fn open(&self, page: Page) {
         let Some(ui) = self.ui() else { return };
         let s = ui.global::<SetState>();
         self.page.set(page);
         s.set_page(i32::from(page.id()));
-        s.set_title(page.title().into());
+        s.set_title(tr(self.lang.get(), page.title()).into());
         s.set_sheet(SharedString::new());
         s.set_found(SharedString::new());
         self.modem.borrow().sim.clear(&ui); // (D11) a typed PIN never outlives its sheet
@@ -338,7 +382,7 @@ impl Ctx {
         notifications::opened(&s, page);
         if page == Page::AppDetail {
             s.set_title(s.get_app_current().name);
-            s.set_app_clear(asks::clear_what(s.get_app_current().key.as_str()).into());
+            s.set_app_clear(t(asks::clear_what(s.get_app_current().key.as_str())).into());
             apps_detail::opened(self, s.get_app_current().key.as_str());
         }
         self.tick(true);
@@ -472,7 +516,7 @@ impl Ctx {
             Err(_) => Some("Couldn't change the profile"),
         };
         if let Some(text) = text {
-            let _ = self.app.note(text, "");
+            let _ = self.app.note(t(text), "");
         }
         if let Some(ui) = self.ui() {
             store::profiles(&self.app, &ui);
@@ -540,7 +584,7 @@ impl Ctx {
     fn ask(&self, text: String, confirm: &str, asked: Asked) {
         let q = Query {
             text,
-            buttons: alloc::vec![String::from(confirm), String::from("Cancel")],
+            buttons: alloc::vec![String::from(t(confirm)), String::from(t("Cancel"))],
             destructive: true,
         };
         match self.app.query(&q) {
@@ -549,7 +593,7 @@ impl Ctx {
             }
             Err(e) => {
                 dprintln!("settings: the question was refused ({})", e);
-                let _ = self.app.note("Couldn't ask; nothing changed", "");
+                let _ = self.app.note(t("Couldn't ask; nothing changed"), "");
             }
         }
     }
@@ -580,7 +624,7 @@ impl Ctx {
             }
             _ => "History unavailable or could not be saved; live readings remain available",
         };
-        s.set_battery_storage(storage.into());
+        s.set_battery_storage(t(storage).into());
         let bars = history.map(|h| h.bars).unwrap_or_default();
         s.set_battery_history(ModelRc::new(VecModel::from(bars)));
     }
@@ -627,8 +671,9 @@ impl Ctx {
                 // the name as shown, at most 32 characters (3 bytes each lossy): within the QUERY's 160 bytes
                 let name: String = String::from_utf8_lossy(&ssid).chars().take(32).collect();
                 let q = Query {
-                    text: alloc::format!("Forget {name}? Joining it again will need its password."),
-                    buttons: alloc::vec![String::from("Forget"), String::from("Cancel")],
+                    text: t("Forget {name}? Joining it again will need its password.")
+                        .replace("{name}", &name),
+                    buttons: alloc::vec![String::from(t("Forget")), String::from(t("Cancel"))],
                     destructive: true,
                 };
                 match app.query(&q) {
@@ -641,7 +686,7 @@ impl Ctx {
             "wifi-sign-in" => {
                 if let Err(e) = app.settings_action(proto::ACTION_SIGN_IN) {
                     dprintln!("settings: sign in -> {}", e);
-                    let _ = app.note("This network no longer asks to sign in", "");
+                    let _ = app.note(t("This network no longer asks to sign in"), "");
                 }
             }
             "sound" => self.sound.start(value),
@@ -697,9 +742,11 @@ impl Ctx {
             }
             "pad-reset" => {
                 let q = Query {
-                    text: "Forget the pad each classic app was last used with? Each one gets its first pad again."
-                        .into(),
-                    buttons: alloc::vec![String::from("Reset"), String::from("Cancel")],
+                    text: t(
+                        "Forget the pad each classic app was last used with? Each one gets its first pad again.",
+                    )
+                    .into(),
+                    buttons: alloc::vec![String::from(t("Reset")), String::from(t("Cancel"))],
                     destructive: true,
                 };
                 if app.query(&q).is_ok() {
@@ -709,11 +756,11 @@ impl Ctx {
             "clip-clear" => {
                 let cleared = app.set_clipboard("");
                 let _ = app.note(
-                    if cleared {
+                    t(if cleared {
                         "Clipboard cleared"
                     } else {
                         "Couldn't clear the clipboard"
-                    },
+                    }),
                     "",
                 );
             }
@@ -813,8 +860,8 @@ impl Ctx {
             "profile-delete" => {
                 let p = s.get_profile_current();
                 let q = Query {
-                    text: alloc::format!("Delete the profile {}?", p.name),
-                    buttons: alloc::vec![String::from("Delete"), String::from("Cancel")],
+                    text: t("Delete the profile {name}?").replace("{name}", p.name.as_str()),
+                    buttons: alloc::vec![String::from(t("Delete")), String::from(t("Cancel"))],
                     destructive: true,
                 };
                 if let (Ok(()), Ok(id)) = (app.query(&q), u8::try_from(p.id)) {
@@ -834,15 +881,19 @@ impl Ctx {
             }
             "app-stop" => {
                 if let Some(a) = neoui_proto::apps::find(value) {
-                    self.ask(asks::stop(a.name), "Stop", Asked::Stop(a.key));
+                    self.ask(asks::stop(current(), t(a.name)), "Stop", Asked::Stop(a.key));
                 }
             }
             "app-clear" => {
                 if let Some(a) = neoui_proto::apps::find(value)
-                    && !apps_detail::ask_clear(self, a.key, a.name)
+                    && !apps_detail::ask_clear(self, a.key, t(a.name))
                     && !asks::clear_what(a.key).is_empty()
                 {
-                    self.ask(asks::clear(a.name, a.key), "Delete", Asked::Clear(a.key));
+                    self.ask(
+                        asks::clear(current(), t(a.name), a.key),
+                        "Delete",
+                        Asked::Clear(a.key),
+                    );
                 }
             }
             "reset" => {
@@ -851,7 +902,11 @@ impl Ctx {
                     "settings" => proto::RESET_SETTINGS,
                     _ => return,
                 };
-                self.ask(asks::reset(what).into(), "Reset", Asked::Reset(what));
+                self.ask(
+                    asks::reset(current(), what).into(),
+                    "Reset",
+                    Asked::Reset(what),
+                );
             }
             "app-open" => {
                 let r = app.open(value, 0, "");
@@ -864,7 +919,7 @@ impl Ctx {
                 });
                 dprintln!("settings: open old app {} ({:?})", value, r);
                 if !matches!(r, Ok(Ok(()))) {
-                    let _ = app.note("Couldn't open the app", "");
+                    let _ = app.note(t("Couldn't open the app"), "");
                 }
             }
             // airplane mode on also turns Wi-Fi and Bluetooth off, once; either can be turned back on while it stays

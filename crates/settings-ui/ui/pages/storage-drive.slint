@@ -26,7 +26,7 @@ export component StorageDrivePage inherits NeoList {
                     font-weight: 600;
                 }
                 Text {
-                    text: "used";
+                    text: @tr("used");
                     color: Theme.text-secondary;
                     font-size: Theme.font-body;
                     vertical-alignment: bottom;
@@ -91,28 +91,28 @@ export component StorageDrivePage inherits NeoList {
         }
         Note { text: SetState.drive-status; }
 
-        SectionHeader { text: "Drive"; }
+        SectionHeader { text: @tr("Drive"); }
         ListRow {
             value-bright: true;
-            title: "File system";
+            title: @tr("File system");
             value: SetState.drive-fs;
         }
         ListRow {
             value-bright: true;
-            title: "Size";
+            title: @tr("Size");
             value: SetState.drive-size;
             divider: false;
         }
         Pair {
             Button {
-                text: "Open in Files";
+                text: @tr("Open in Files");
                 tint: #22b46a;
                 has-icon: true;
                 icon: @image-url("@neoui/icons/sys/folder.svg");
                 clicked => { SetState.act("app-open", "files"); }
             }
             if SetState.drive-current.letter == "E": Button {
-                text: "Eject for USB";
+                text: @tr("Eject for USB");
                 primary: false;
                 enabled: false;
                 has-icon: true;
@@ -120,7 +120,7 @@ export component StorageDrivePage inherits NeoList {
             }
         }
         if SetState.drive-current.letter == "E": Note {
-            text: "Eject unmounts E: here so a PC can use it. C: stays mounted, so the system and apps keep running. Not yet (FS6).";
+            text: @tr("Eject unmounts E: here so a PC can use it. C: stays mounted, so the system and apps keep running. Not yet (FS6).");
         }
     }
 }

@@ -116,7 +116,7 @@ export component StoragePage inherits NeoList {
     property <[color]> part-colours: [#8656e8, #3d8bfd, #7d838c, #2a2e35];
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Drives"; }
+        SectionHeader { text: @tr("Drives"); }
         for d[i] in SetState.drives: DriveItem {
             d: d;
             parts: d.title.starts-with("C:") ? SetState.storage-c-parts : [];
@@ -124,17 +124,17 @@ export component StoragePage inherits NeoList {
             divider: i < SetState.drives.length - 1;
         }
 
-        SectionHeader { text: "USB"; }
+        SectionHeader { text: @tr("USB"); }
         ListRow {
-            title: "Share E: over USB";
+            title: @tr("Share E: over USB");
             checked: SetState.found == "storage.usb";
-            subtitle: "Not yet (FS6) · E: would unmount here";
+            subtitle: @tr("Not yet (FS6) · E: would unmount here");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/usb.svg");
             divider: false;
         }
 
-        SectionHeader { text: "C: and E: by kind"; }
+        SectionHeader { text: @tr("C: and E: by kind"); }
         VerticalLayout {
             padding-left: Theme.margin;
             padding-right: Theme.margin;
@@ -189,7 +189,7 @@ export component StoragePage inherits NeoList {
                 wrap: word-wrap;
             }
             Button {
-                text: SetState.storage-counting ? "Counting…" : "Recount";
+                text: SetState.storage-counting ? @tr("Counting…") : @tr("Recount");
                 primary: false;
                 enabled: !SetState.storage-counting;
                 clicked => { SetState.act("storage-recount", ""); }
@@ -210,9 +210,9 @@ export component StoragePage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Open Files";
+            title: @tr("Open Files");
             checked: SetState.found == "storage.files";
-            subtitle: "Browse C:, E: and the rest";
+            subtitle: @tr("Browse C:, E: and the rest");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/folder.svg");
             chevron: true;

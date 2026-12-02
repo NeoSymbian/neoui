@@ -210,6 +210,10 @@ fn run() -> Result<(), i32> {
     let app = Rc::new(App::connect()?);
     let ui = KitApp::new().map_err(|_| -2)?;
     ui.global::<Theme>().set_dp(app.dp);
+    // (O2) the kit's strings in the UI language, now and on each change
+    if let Err(e) = app.watch_language() {
+        dprintln!("kit: language watch failed {}", e);
+    }
     let asked = Rc::new(Cell::new(Asked::Nothing));
     let demo = ui.global::<FileDemo>();
     let (a, q) = (app.clone(), asked.clone());
@@ -305,6 +309,9 @@ fn run() -> Result<(), i32> {
                 neoapp::kit_back!(ui);
             }
             AppEvent::Page { page } => ui.global::<GalleryState>().set_page(i32::from(page)),
+            AppEvent::Settings { .. } => {
+                app.language();
+            }
             // (TP5) the banner's Answer: the ringing card goes, the call goes on in the island
             AppEvent::Notified {
                 id: RING_CARD,

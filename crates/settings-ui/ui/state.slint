@@ -39,7 +39,7 @@ export global SetState {
     // 6 Home & navigation, 7 Sounds, 8 Battery, 9 Date & time, 10 Language & keyboard, 11 Developer, 12 About,
     // 13 Apps, 14 Old apps, 15 Privacy) and its title; the app sets both
     in property <int> page;
-    in property <string> title: "Settings";
+    in property <string> title: @tr("Settings");
     // the root as the Nokia grid (settings.root_grid, S01) or the list
     in property <bool> root-grid;
     // the root header's search: open, and what it found
@@ -111,7 +111,8 @@ export global SetState {
     in property <[string]> mics;
     in property <[string]> keyboard-names;
     in property <[string]> keyboard-hints;
-    in property <[string]> pad-strengths;
+    // `legacy.pad.strength` 0..=2; vibration's words, not the theme's or the font size's (their own context)
+    in property <[string]> pad-strengths: [@tr("Vibration strength" => "Light"), @tr("Vibration strength" => "Medium"), @tr("Vibration strength" => "Strong")];
     in property <[string]> pad-defaults;
     in property <[string]> pad-dirs-names;
     in property <[string]> pad-a-names;
@@ -243,6 +244,10 @@ export global SetState {
     in property <int> font-size: 1;
     in property <[string]> font-sizes;
     in property <[string]> font-scales;
+    // (O2) the display language (ui.language: 0 en, 1 hy, 2 ru) and the languages, each named in itself (never
+    // translated: the picker must be readable whatever language is on)
+    in property <int> language;
+    out property <[string]> languages: ["English", "Հայերեն", "Русский"];
 
     // D8: the clipboard toast (privacy.clip_notice)
     in-out property <bool> clip-notice: true;
@@ -277,7 +282,7 @@ export global SetState {
     in property <string> tiles-text: "7 tiles, 4 in the first stop";
     in property <bool> tiles-ok: true;
     in property <int> shell-tap;
-    in property <[string]> tap-choices: ["Shade first", "Control centre"];
+    in property <[string]> tap-choices: [@tr("Shade first"), @tr("Control centre")];
     in property <int> banner-time: 5;
     in property <string> banner-text: "5 s";
     in property <[string]> banner-times;
@@ -292,8 +297,8 @@ export global SetState {
     in property <bool> notify-sound-ours: true;
     in property <string> notify-sound-text;
     in-out property <ChannelRow> channel-current;
-    in property <[string]> importances: ["Urgent", "Default", "Low", "Silent", "Off"];
-    in property <[string]> importance-hints: ["Sound, pop-up banner", "Sound, status bar glyph, in the shade", "No sound, no glyph, in the shade", "Folded under Silent at the bottom", "Nothing from this channel"];
+    in property <[string]> importances: [@tr("Urgent"), @tr("Default"), @tr("Low"), @tr("Silent"), @tr("Off")];
+    in property <[string]> importance-hints: [@tr("Sound, pop-up banner"), @tr("Sound, status bar glyph, in the shade"), @tr("No sound, no glyph, in the shade"), @tr("Folded under Silent at the bottom"), @tr("Nothing from this channel")];
 
     // D10: Home & navigation: swipe down closes apps (nav.swipe_close), Open apps' columns (nav.switcher_cols, 2..3)
     // and their names, home's style (home.style: 0 Pages, 1 Lanes) with its names and lines; "edit-home" opens the
@@ -305,7 +310,7 @@ export global SetState {
     in property <[string]> home-styles: ["Pages", "Lanes"];
     // (POWER) power.style: 0 the full-screen sheet, 1 the short list
     in property <int> power-style;
-    in property <[string]> power-styles: ["Full screen", "Short list"];
+    in property <[string]> power-styles: [@tr("Full screen"), @tr("Short list")];
     in property <[string]> home-style-hints;
     // D11 (sim_lock.rs): the SIM PIN as MODEMD reports it (settings_app::sim_lock's summary and note), Use SIM PIN's
     // switch (on = asked for at start) and whether it and Change SIM PIN can be used, the card's tries ("" = it doesn't
@@ -334,8 +339,8 @@ export global SetState {
     in-out property <bool> lock-on: true;
     in property <bool> lock-pin-set;
     in property <int> notify-lock;
-    in property <[string]> notify-lock-names: ["Show all", "Hide content", "Off"];
-    out property <string> lock-style: lock-pin-set ? "PIN" : lock-on ? "Swipe" : "None";
+    in property <[string]> notify-lock-names: [@tr("Show all"), @tr("Hide content"), @tr("Off")];
+    out property <string> lock-style: lock-pin-set ? @tr("PIN") : lock-on ? @tr("Swipe") : @tr("None");
     in property <string> lock-time: "10:24";
     in property <string> lock-date: "Tuesday, 17 November";
 

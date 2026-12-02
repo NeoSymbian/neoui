@@ -79,7 +79,7 @@ export component AgendaSquare inherits Card {
         padding: Theme.card-pad;
         spacing: 8 * Theme.dp;
         Text {
-            text: "NEXT";
+            text: @tr("NEXT");
             color: Theme.text-dim;
             font-size: Theme.font-status * 0.9;
             font-weight: 600;
@@ -87,7 +87,7 @@ export component AgendaSquare inherits Card {
         }
 
         if Now.next-event-title == "": Text {
-            text: "No events";
+            text: @tr("No events");
             color: Theme.text-dim;
             font-size: Theme.font-body;
         }
@@ -135,14 +135,14 @@ export component FavouritesSquare inherits Card {
         }
 
         Text {
-            text: "Favourites";
+            text: @tr("Favourites");
             color: Theme.text;
             font-size: Theme.font-body;
             font-weight: 600;
         }
 
         Text {
-            text: "No favourites yet";
+            text: @tr("No favourites yet");
             color: Theme.text-dim;
             font-size: Theme.font-label;
             wrap: word-wrap;
@@ -192,7 +192,7 @@ export component MusicSquare inherits Card {
         }
 
         Text {
-            text: Media.on ? Media.title : "Nothing playing";
+            text: Media.on ? Media.title : @tr("Nothing playing");
             color: Theme.text;
             font-size: Theme.font-body;
             font-weight: 600;
@@ -200,7 +200,7 @@ export component MusicSquare inherits Card {
         }
 
         Text {
-            text: !Media.on ? "Music" : (Media.artist != "" ? Media.artist + " · " : "") + Media.app;
+            text: !Media.on ? @tr("Music") : (Media.artist != "" ? Media.artist + " · " : "") + Media.app;
             color: Theme.text-dim;
             font-size: Theme.font-label;
             overflow: elide;

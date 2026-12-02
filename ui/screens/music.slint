@@ -43,7 +43,7 @@ export component MusicScreen inherits Rectangle {
     if view == "": Rectangle {
         TabBar {
             y: 0;
-            tabs: ["Songs", "Albums", "Artists"];
+            tabs: [@tr("Songs"), @tr("Albums"), @tr("Artists")];
             current <=> root.tab;
         }
 

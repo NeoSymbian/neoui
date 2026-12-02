@@ -23,7 +23,7 @@ export component PhotosScreen inherits Rectangle {
         Text {
             x: Theme.margin + 4 * Theme.dp;
             y: 10 * Theme.dp;
-            text: "This week · " + Palette.tiles.length + " photos";
+            text: @tr("This week · {} photos", Palette.tiles.length);
             color: Theme.text-secondary;
             font-size: Theme.font-label;
             font-weight: 600;

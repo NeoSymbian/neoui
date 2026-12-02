@@ -17,6 +17,7 @@ use e32::ipc::{Session, TIpcArgs, TVersion};
 use e32::process::Process;
 use e32::sys::{TPtr8, TPtrC8};
 use modem_ipc::{LogEntry, Status, call, log, modem, op, rat, reg, sim};
+use neoui_proto::i18n::t;
 use neoui_proto::settings::keys;
 use neoui_render::Renderer;
 use phone_rules::dial::{self, Flags, Kind};
@@ -292,9 +293,9 @@ impl Phone {
         if self.disconnected {
             self.disconnected = false;
             self.shown = None;
-            ui.set_network(0, "No service", "");
-            ui.set_network_state("No service", false);
-            ui.set_phone_feedback(false, "Modem connection lost");
+            ui.set_network(0, t("No service"), "");
+            ui.set_network_state(t("No service"), false);
+            ui.set_phone_feedback(false, t("Modem connection lost"));
         }
         if let Some(s) = self.update.take() {
             self.show(ui, s);
@@ -351,12 +352,12 @@ impl Phone {
             ""
         };
         let network = match s.modem {
-            modem::FAILED => "No service",
-            modem::RECOVERING => "Recovering…",
-            modem::BOOTING => "Starting modem…",
-            _ if s.airplane && !s.radio_online => "Airplane mode",
+            modem::FAILED => t("No service"),
+            modem::RECOVERING => t("Recovering…"),
+            modem::BOOTING => t("Starting modem…"),
+            _ if s.airplane && !s.radio_online => t("Airplane mode"),
             _ if registered => s.operator.as_str(),
-            _ => "No service",
+            _ => t("No service"),
         };
         ui.set_network(
             if registered { s.bars as i32 } else { 0 },
@@ -365,18 +366,18 @@ impl Phone {
         );
         // the status bar names only what's wrong (tp-statusbar): airplane mode shows its plane instead
         let note = match s.modem {
-            modem::FAILED => "No service",
-            modem::RECOVERING => "Recovering…",
+            modem::FAILED => t("No service"),
+            modem::RECOVERING => t("Recovering…"),
             modem::BOOTING => "",
             _ if s.airplane && !s.radio_online => "",
             _ if registered => "",
             // no "SOS": emergency calls aren't placed yet, so the bar mustn't promise them
-            _ if s.sim == sim::ABSENT => "No SIM",
-            _ => "No service",
+            _ if s.sim == sim::ABSENT => t("No SIM"),
+            _ => t("No service"),
         };
         ui.set_network_state(note, registered && s.reg == reg::ROAMING);
         let feedback = if s.result < 0 {
-            format!("Action failed ({})", s.result)
+            t("Action failed ({code})").replace("{code}", &format!("{}", s.result))
         } else {
             alloc::string::String::new()
         };
@@ -415,7 +416,10 @@ impl Phone {
                 // The action name and completion are safe; the descriptor (PIN) is never logged.
                 dprintln!("neoui: phone {} -> {}", action, r);
                 if r < 0 {
-                    ui.set_phone_feedback(false, &format!("Could not complete action ({r})"));
+                    ui.set_phone_feedback(
+                        false,
+                        &t("Could not complete action ({code})").replace("{code}", &format!("{r}")),
+                    );
                 }
             }
         }
@@ -446,12 +450,16 @@ impl Phone {
                 let r = self.request("dial", &wire);
                 dprintln!("neoui: phone dial -> {}", r);
                 if r < 0 {
-                    ui.set_phone_feedback(false, &format!("Call failed ({r})"));
+                    ui.set_phone_feedback(
+                        false,
+                        &t("Call failed ({code})").replace("{code}", &format!("{r}")),
+                    );
                 }
             }
-            Kind::Emergency(_) => {
-                ui.set_phone_feedback(false, "Emergency calls are not supported on this phone yet")
-            }
+            Kind::Emergency(_) => ui.set_phone_feedback(
+                false,
+                t("Emergency calls are not supported on this phone yet"),
+            ),
             _ => {}
         }
     }

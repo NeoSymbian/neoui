@@ -10,6 +10,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::RefCell;
 
+use neoui_proto::i18n::t;
 use neoui_proto::page::REPLY_MAX;
 use slint::{ComponentHandle, Model};
 
@@ -26,11 +27,15 @@ pub(crate) struct State {
 /// front, that the user stays there; and whether Send is allowed (1–480 bytes, at most 10 SMS).
 #[must_use]
 pub fn counter(key: &str, text: &str, front: Option<&str>) -> (String, bool) {
-    let name = neoui_proto::apps::find(key).map_or(key, |a| a.name);
-    let stay = front.map_or(String::new(), |f| format!(", you stay in {f}"));
+    let name = neoui_proto::apps::find(key).map_or(key, |a| t(a.name));
+    let stay = front.map_or(String::new(), |f| {
+        t(", you stay in {app}").replace("{app}", f)
+    });
     if text.len() > REPLY_MAX {
         return (
-            format!("Too long · {} of {REPLY_MAX} bytes", text.len()),
+            t("Too long · {n} of {max} bytes")
+                .replace("{n}", &format!("{}", text.len()))
+                .replace("{max}", &format!("{REPLY_MAX}")),
             false,
         );
     }
@@ -38,14 +43,14 @@ pub fn counter(key: &str, text: &str, front: Option<&str>) -> (String, bool) {
     let line = if key == "messages" {
         let c = sms::count(text);
         ok &= !c.too_long();
-        format!(
-            "{} · {} left · {} SMS · sent by {name}{stay}",
-            if c.unicode { "Unicode" } else { "GSM" },
-            c.left,
-            c.parts
-        )
+        t("{charset} · {left} left · {parts} SMS · sent by {name}")
+            .replace("{charset}", if c.unicode { "Unicode" } else { "GSM" })
+            .replace("{left}", &format!("{}", c.left))
+            .replace("{parts}", &format!("{}", c.parts))
+            .replace("{name}", name)
+            + &stay
     } else {
-        format!("Sent by {name}{stay}")
+        t("Sent by {name}").replace("{name}", name) + &stay
     };
     (line, ok)
 }
@@ -53,7 +58,7 @@ pub fn counter(key: &str, text: &str, front: Option<&str>) -> (String, bool) {
 /// The app in front's name (the shell's own screens: none).
 fn front(ui: &Shell) -> Option<&'static str> {
     ui.get_app_front()
-        .then(|| neoui_proto::apps::find(ui.get_screen().as_str()).map(|a| a.name))
+        .then(|| neoui_proto::apps::find(ui.get_screen().as_str()).map(|a| t(a.name)))
         .flatten()
 }
 

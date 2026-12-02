@@ -10,6 +10,7 @@ use neoapp::App;
 use neoui_proto::clock::datetime::date_text;
 use neoui_proto::clock::face::LocalTime;
 use neoui_proto::clock::world::CATALOGUE;
+use neoui_proto::i18n::{current, t};
 use neoui_proto::settings::registry::{self, DefaultValue, keys};
 use neoui_proto::settings::{Key, Setting, Value};
 use neoui_proto::settings_app::choices::{self, KEYBOARDS, TIMEOUTS};
@@ -23,30 +24,29 @@ fn strings(v: impl IntoIterator<Item = impl Into<SharedString>>) -> ModelRc<Shar
     ))
 }
 
-/// The fixed choice names, once.
+/// The fixed choice names, in the UI language: at start and when it changes.
 pub fn fill_fixed(ui: &SettingsApp) {
     {
         use neoui_proto::sound_profile::tone;
         let s = ui.global::<SetState>();
-        s.set_ring_tones(strings(tone::ALL.iter().map(|t| tone::ring_name(*t))));
-        s.set_message_tones(strings(tone::ALL.iter().map(|t| tone::message_name(*t))));
+        s.set_ring_tones(strings(tone::ALL.iter().map(|x| t(tone::ring_name(*x)))));
+        s.set_message_tones(strings(tone::ALL.iter().map(|x| t(tone::message_name(*x)))));
     }
     let s = ui.global::<SetState>();
-    s.set_timeouts(strings(TIMEOUTS.iter().map(|(_, t)| *t)));
-    s.set_nav_modes(strings(choices::NAV_MODES.iter().map(|(n, _)| *n)));
-    s.set_nav_hints(strings(choices::NAV_MODES.iter().map(|(_, h)| *h)));
-    s.set_media_routes(strings(choices::MEDIA_ROUTES));
-    s.set_mics(strings(choices::MICS));
-    s.set_keyboard_names(strings(KEYBOARDS.iter().map(|(_, n, _)| *n)));
-    s.set_keyboard_hints(strings(KEYBOARDS.iter().map(|(_, _, h)| *h)));
-    s.set_pad_strengths(strings(choices::PAD_STRENGTHS));
-    s.set_pad_defaults(strings(choices::PAD_DEFAULTS));
-    s.set_pad_dirs_names(strings(choices::PAD_DIRS));
-    s.set_pad_a_names(strings(choices::PAD_A));
-    s.set_pad_b_names(strings(choices::PAD_B));
+    s.set_timeouts(strings(TIMEOUTS.iter().map(|(_, x)| t(x))));
+    s.set_nav_modes(strings(choices::NAV_MODES.iter().map(|(n, _)| t(n))));
+    s.set_nav_hints(strings(choices::NAV_MODES.iter().map(|(_, h)| t(h))));
+    s.set_media_routes(strings(choices::MEDIA_ROUTES.map(t)));
+    s.set_mics(strings(choices::MICS.map(t)));
+    s.set_keyboard_names(strings(KEYBOARDS.iter().map(|(_, n, _)| t(n))));
+    s.set_keyboard_hints(strings(KEYBOARDS.iter().map(|(_, _, h)| t(h))));
+    s.set_pad_defaults(strings(choices::PAD_DEFAULTS.map(t)));
+    s.set_pad_dirs_names(strings(choices::PAD_DIRS.map(t)));
+    s.set_pad_a_names(strings(choices::PAD_A.map(t)));
+    s.set_pad_b_names(strings(choices::PAD_B.map(t)));
     s.set_build(strings(neoapp::build::lines()));
     // D7: Font size's choices
-    s.set_font_sizes(strings(choices::FONT_SIZES.iter().map(|(n, _)| *n)));
+    s.set_font_sizes(strings(choices::FONT_SIZES.iter().map(|(n, _)| t(n))));
     s.set_font_scales(strings(choices::FONT_SIZES.iter().map(|(_, p)| *p)));
 }
 
@@ -88,7 +88,7 @@ fn local_now() -> LocalTime {
 
 /// (TP8) Today's date in the chosen format, as the lock screen's preview shows it.
 pub fn date_text_now() -> alloc::string::String {
-    date_text(&local_now(), 0)
+    date_text(current(), &local_now(), 0)
 }
 
 /// Date format: today's date in the chosen format and in each of the four (again each time the page reads it, so a
@@ -98,8 +98,8 @@ pub fn dates(app: &App, ui: &SettingsApp) {
     let format = get(app, keys::TIME_DATE_FORMAT);
     let today = local_now();
     s.set_date_format(format);
-    s.set_date_text(date_text(&today, format).into());
-    s.set_date_formats(strings((0..4).map(|f| date_text(&today, f))));
+    s.set_date_text(date_text(current(), &today, format).into());
+    s.set_date_formats(strings((0..4).map(|f| date_text(current(), &today, f))));
 }
 
 /// The root as the Nokia grid: the app's own key (`settings.*`, its namespace in `settings::access`; no registry row,
@@ -163,7 +163,7 @@ pub fn profiles(app: &App, ui: &SettingsApp) {
         .iter()
         .map(|x| ProfileRow {
             id: i32::from(x.id),
-            name: x.name.as_str().into(),
+            name: t(&x.name).into(),
             summary: p.summary(x).into(),
             tone_name: p.ring_name(x.ringtone).into(),
             ring: x.ring,
@@ -176,11 +176,7 @@ pub fn profiles(app: &App, ui: &SettingsApp) {
         })
         .collect();
     s.set_active_profile(i32::from(p.active));
-    s.set_active_profile_name(
-        p.get(p.active)
-            .map_or("General", |x| x.name.as_str())
-            .into(),
-    );
+    s.set_active_profile_name(p.get(p.active).map_or(t("General"), |x| t(&x.name)).into());
     s.set_active_profile_summary(
         p.get(p.active)
             .map(|x| p.summary(x))
@@ -220,7 +216,7 @@ pub fn load(app: &App, ui: &SettingsApp) {
     s.set_brightness(get(app, keys::DISPLAY_BRIGHTNESS) as f32 / 255.0);
     let timeout = get(app, keys::DISPLAY_TIMEOUT);
     s.set_timeout(timeout);
-    s.set_timeout_text(choices::timeout_text(timeout).into());
+    s.set_timeout_text(choices::timeout_text(current(), timeout).into());
     s.set_timeout_index(choices::timeout_index(timeout));
     s.set_power_style(get(app, keys::POWER_STYLE).clamp(0, 1));
     s.set_nav_mode(get(app, keys::NAV_MODE));
@@ -230,6 +226,12 @@ pub fn load(app: &App, ui: &SettingsApp) {
     s.set_status_seconds(get(app, keys::STATUS_SECONDS));
     s.set_shade_date(get(app, keys::SHADE_DATE));
     dates(app, ui);
+    // (O2) the picker's index: English, Armenian, Russian
+    s.set_language(match app.language() {
+        neoapp::Lang::En => 0,
+        neoapp::Lang::Hy => 1,
+        neoapp::Lang::Ru => 2,
+    });
     s.set_usb_debugging(get(app, keys::DEVELOPER_USB_DEBUGGING));
     s.set_show_touches(get(app, keys::DEVELOPER_SHOW_TOUCHES));
     s.set_key_vibrate(get(app, keys::KEYBOARD_VIBRATE));

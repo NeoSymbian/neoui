@@ -20,12 +20,15 @@ fn the_reset_question() {
         can_back: true,
         ..Page::default()
     });
-    let text = asks::reset(ipc::RESET_SETTINGS);
+    let text = asks::reset(neoui_proto::i18n::Lang::En, ipc::RESET_SETTINGS);
     assert!(
         text.starts_with("Reset settings? "),
         "the board's question first"
     );
-    assert!(asks::reset(ipc::RESET_NETWORK).starts_with("Reset network settings? "));
+    assert!(
+        asks::reset(neoui_proto::i18n::Lang::En, ipc::RESET_NETWORK)
+            .starts_with("Reset network settings? ")
+    );
     r.set_app_query(Some(&Query {
         text: text.into(),
         buttons: vec!["Reset".into(), "Cancel".into()],

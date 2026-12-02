@@ -321,7 +321,7 @@ export component KeyRow inherits Rectangle {
     HorizontalLayout {
         Key {
             icon: root.keyboard ? @image-url("../icons/sys/chevron_down.svg") : @image-url("../icons/sys/back.svg");
-            label: root.keyboard ? "Hide keyboard" : "Back";
+            label: root.keyboard ? @tr("Hide keyboard") : @tr("Back");
             dim: !root.can-back && !root.keyboard;
             clicked => {
                 root.back();
@@ -330,7 +330,7 @@ export component KeyRow inherits Rectangle {
 
         Key {
             icon: @image-url("../icons/sys/home.svg");
-            label: "Home";
+            label: @tr("Home");
             clicked => {
                 root.home();
             }
@@ -338,7 +338,7 @@ export component KeyRow inherits Rectangle {
 
         Key {
             icon: @image-url("../icons/sys/tabs.svg");
-            label: "Open apps";
+            label: @tr("Open apps");
             clicked => {
                 root.apps();
             }

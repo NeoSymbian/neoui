@@ -69,7 +69,7 @@ component Title inherits Text {
 // The header as a search field (40 high, radius 20, 12 dp in) and ✕ beside it (p2-contacts-search): results filter on
 // every change.
 export component SearchHeader inherits Rectangle {
-    in property <string> placeholder: "Search";
+    in property <string> placeholder: @tr("Search");
     in-out property <string> text;
     // #0b0c0e, as Header's `alt`
     in property <bool> alt;
@@ -125,7 +125,7 @@ export component SearchHeader inherits Rectangle {
 
         HeaderButton {
             icon: @image-url("../icons/sys/close.svg");
-            label: "Close search";
+            label: @tr("Close search");
             clicked => {
                 root.closed();
             }
@@ -155,7 +155,7 @@ export component SelectionHeader inherits Rectangle {
         padding-right: 4 * Theme.dp;
         HeaderButton {
             icon: @image-url("../icons/sys/close.svg");
-            label: "Leave selection";
+            label: @tr("Leave selection");
             tint: Theme.text;
             clicked => {
                 root.closed();
@@ -163,7 +163,7 @@ export component SelectionHeader inherits Rectangle {
         }
 
         Title {
-            text: root.count + " selected";
+            text: @tr("{} selected", root.count);
         }
 
         for a[i] in root.actions: HeaderButton {
@@ -177,7 +177,7 @@ export component SelectionHeader inherits Rectangle {
         }
         if root.menu.length > 0: HeaderButton {
             icon: @image-url("../icons/sys/more.svg");
-            label: "More options";
+            label: @tr("More options");
             clicked => {
                 sel-menu.show();
             }
@@ -212,7 +212,7 @@ export component Header inherits Rectangle {
     in property <int> menu-destructive: -1;
     // K03 defaults, each with its opt-out
     in property <bool> search: true;
-    in property <string> search-placeholder: "Search";
+    in property <string> search-placeholder: @tr("Search");
     in property <bool> tap-to-top: true;
     // #0b0c0e where the content scrolls under it
     in property <bool> alt;
@@ -303,7 +303,7 @@ export component Header inherits Rectangle {
         padding-right: 4 * Theme.dp;
         if root.has-back: HeaderButton {
             icon: @image-url("../icons/sys/back.svg");
-            label: "Back";
+            label: @tr("Back");
             tint: Theme.text;
             clicked => {
                 root.back();
@@ -350,7 +350,7 @@ export component Header inherits Rectangle {
 
         if root.search && root.search-first: HeaderButton {
             icon: @image-url("../icons/sys/search.svg");
-            label: "Search";
+            label: @tr("Search");
             clicked => {
                 root.searching = true;
             }
@@ -366,14 +366,14 @@ export component Header inherits Rectangle {
         }
         if root.search && !root.search-first: HeaderButton {
             icon: @image-url("../icons/sys/search.svg");
-            label: "Search";
+            label: @tr("Search");
             clicked => {
                 root.searching = true;
             }
         }
         if root.menu.length > 0: HeaderButton {
             icon: @image-url("../icons/sys/more.svg");
-            label: "More options";
+            label: @tr("More options");
             clicked => {
                 more.show();
             }
@@ -419,7 +419,7 @@ export component FormHeader inherits Rectangle {
     HorizontalLayout {
         HeaderButton {
             icon: @image-url("../icons/sys/close.svg");
-            label: "Cancel";
+            label: @tr("Cancel");
             tint: Theme.text;
             clicked => {
                 root.cancel();
@@ -437,7 +437,7 @@ export component FormHeader inherits Rectangle {
 
         if root.has-save: HeaderButton {
             icon: @image-url("../icons/sys/check.svg");
-            label: "Save";
+            label: @tr("Save");
             tint: Theme.accent;
             disabled: !root.can-save;
             clicked => {

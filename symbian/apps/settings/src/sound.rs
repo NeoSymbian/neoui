@@ -2,7 +2,6 @@
 //! Sounds → Media's test buttons (moved from the UI server with Settings): a test sound, or 5 s recorded and played
 //! back, on a thread of their own (the UI keeps running), reporting through a shared state the page shows.
 use alloc::boxed::Box;
-use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use e32::ipc::{Session, TIpcArgs, TVersion};
@@ -23,6 +22,7 @@ fn current() -> u32 {
 
 use core::sync::atomic::Ordering::SeqCst;
 use core::sync::atomic::{AtomicBool, AtomicI32, AtomicU32};
+use neoui_proto::i18n::t;
 
 /// (D6) The preview the Ringtone page shows: its tone (-1: none), how far it played (ms), and whether the user wants
 /// it paused (the worker sends PAUSE between its writes).
@@ -152,12 +152,12 @@ fn session() -> Result<Session, i32> {
 fn feedback(s: i32) -> String {
     match s {
         0 => String::new(),
-        1 => "Playing the test sound…".into(),
-        2 => "Recording 5 s: speak now…".into(),
-        3 => "Playing the recording back…".into(),
-        4 => "Done".into(),
-        -1 => "No audio service (MODEMD)".into(),
-        e => format!("Sound test failed ({e})"),
+        1 => t("Playing the test sound…").into(),
+        2 => t("Recording 5 s: speak now…").into(),
+        3 => t("Playing the recording back…").into(),
+        4 => t("Done").into(),
+        -1 => t("No audio service (MODEMD)").into(),
+        e => crate::coded("Sound test failed ({code})", e),
     }
 }
 

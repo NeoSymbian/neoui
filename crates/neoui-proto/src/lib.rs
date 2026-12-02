@@ -15,6 +15,7 @@ pub mod effects;
 pub mod gesture;
 pub mod home;
 pub mod hwkeys;
+pub mod i18n;
 pub mod ipc;
 pub mod island;
 pub mod lock;

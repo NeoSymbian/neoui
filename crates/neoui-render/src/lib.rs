@@ -27,9 +27,11 @@ use core::cell::{Cell, RefCell};
 use core::time::Duration;
 
 use neoui_proto::clock::face::Face;
+use neoui_proto::i18n::Lang;
 use neoui_proto::ipc::KEYBOARD_MODES;
 pub use neoui_proto::page::{Note, Notification, Page, Query};
 use neoui_proto::settings::Value;
+use neoui_proto::settings::keys::UI_LANGUAGE;
 use neoui_proto::{Damage, InputEvent, Rect, ScrollPlan, Scrolling, TouchPhase};
 use slint::platform::software_renderer::{
     LineBufferProvider, MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType,
@@ -248,7 +250,9 @@ fn shade_note(key: &str, n: &Notification, clock: (u64, i32, bool)) -> ShadeNote
     };
     ShadeNote {
         app_key: key.into(),
-        app: neoui_proto::apps::find(key).map_or(key, |a| a.name).into(),
+        app: neoui_proto::apps::find(key)
+            .map_or(key, |a| neoui_proto::i18n::t(a.name))
+            .into(),
         group: n.group.as_str().into(),
         title: n.title.as_str().into(),
         earlier: earlier.into(),
@@ -386,7 +390,14 @@ pub struct Renderer {
     /// (TP6) the island's rows and taps; (TP4) the inline reply's apps and sent replies
     island: island::State,
     reply: reply::State,
+    /// (O2) `ui.language`: Slint's bundled translation selected, and the Rust-built strings' language
+    lang: Lang,
+    /// the next frame draws the whole screen (a language change)
+    repaint_all: bool,
 }
+
+/// (O2) The display language's key: the renderer selects the translation itself.
+const LANGUAGE: &str = UI_LANGUAGE.name();
 
 /// Slint's lines for a scrolled list's frame (smooth-ui S2d): the rows of `list` outside `draw` were moved into place
 /// already ([`neoui_proto::shift_rows`]), so Slint skips them; everything else it draws as usual.
@@ -431,6 +442,8 @@ impl Renderer {
         }))
         .map_err(PlatformError::SetPlatformError)?;
         let ui = Shell::new()?;
+        // English until `ui.language` says otherwise: on a host Slint picks the bundled language from the system locale
+        let _ = slint::select_bundled_translation("en");
         // before anything draws: bindings that call these keep what they first returned
         let kb = keyboard::wire(&ui, clipboard);
         window.set_size(PhysicalSize::new(width, height));
@@ -578,6 +591,8 @@ impl Renderer {
             lock,
             island,
             reply,
+            lang: Lang::En,
+            repaint_all: false,
         })
     }
 
@@ -1229,12 +1244,38 @@ impl Renderer {
         settings::BINDINGS
             .iter()
             .map(|b| b.key)
-            .chain([home::KEY, tiles::KEY])
+            .chain([home::KEY, tiles::KEY, LANGUAGE])
+    }
+
+    /// (O2) The UI language: Slint's `@tr` strings switch at once (the next frame draws the whole screen), and
+    /// [`Renderer::lang`] gives it to the strings built in Rust.
+    pub fn set_lang(&mut self, lang: Lang) {
+        // build.rs bundles po/hy and po/ru (tests/lang.rs checks), so this can't fail
+        let _ = slint::select_bundled_translation(lang.code());
+        neoui_proto::i18n::set_current(lang);
+        if lang != self.lang {
+            self.lang = lang;
+            home::relabel(&self.ui);
+            tiles::project(&self.ui, &self.tiles.borrow());
+            self.repaint_all = true;
+        }
+    }
+
+    /// The UI language (`ui.language`), for the strings built in Rust (`neoui_proto::i18n::tr`).
+    pub fn lang(&self) -> Lang {
+        self.lang
     }
 
     /// Shows a setting's value (from the UI server's store). False when the shell doesn't show `key` or `value` has
     /// another type than the key's.
     pub fn apply_setting(&mut self, key: &str, value: &Value) -> bool {
+        if key == LANGUAGE {
+            let Value::Str(code) = value else {
+                return false;
+            };
+            self.set_lang(Lang::from_code(code));
+            return true;
+        }
         if key == home::KEY {
             let Value::Bytes(b) = value else { return false };
             home::stored(&self.ui, &mut self.home.borrow_mut(), b);
@@ -1251,6 +1292,9 @@ impl Renderer {
 
     /// The UI's current value of a shown setting.
     pub fn setting(&self, key: &str) -> Option<Value> {
+        if key == LANGUAGE {
+            return Some(Value::Str(self.lang.code().into()));
+        }
         if key == home::KEY {
             return Some(Value::Bytes(self.home.borrow().saved_bytes()));
         }
@@ -1420,7 +1464,8 @@ impl Renderer {
         let plan = self
             .scrolling
             .plan(buf, stride_px, screen, (dy, lists), list);
-        let full = plan == ScrollPlan::Full;
+        // taken first: a Full plan must not leave it set for the next frame
+        let full = core::mem::take(&mut self.repaint_all) | (plan == ScrollPlan::Full);
         if full {
             self.window.request_redraw();
         } else if plan != ScrollPlan::Normal {

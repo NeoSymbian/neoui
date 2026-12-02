@@ -44,7 +44,7 @@ export component Bubble inherits Rectangle {
             }
             info := Text {
                 // a failed message: its `meta` says why when the app gives one ("Not sent · no answer · tap to retry")
-                text: root.failed && root.meta == "" ? "⚠ Not sent · tap to retry" : root.meta;
+                text: root.failed && root.meta == "" ? @tr("⚠ Not sent · tap to retry") : root.meta;
                 wrap: word-wrap;
                 color: root.failed ? Theme.danger-text : #ffffff9e;
                 font-size: 11.5 * Theme.dp;
@@ -69,7 +69,7 @@ export component Bubble inherits Rectangle {
 // under them ("Unicode · 57 left · 1 SMS"; empty hides it).
 export component Composer inherits VerticalLayout {
     in-out property <string> text;
-    in property <string> placeholder: "Text message";
+    in property <string> placeholder: @tr("Text message");
     in property <string> counter;
     in property <bool> enabled: true;
     callback send(string);
@@ -119,7 +119,7 @@ export component Composer inherits VerticalLayout {
                 property <bool> on: root.enabled && root.text != "";
                 background: self.on ? (send-touch.pressed ? Theme.accent.darker(20%) : Theme.accent) : Theme.field;
                 accessible-role: button;
-                accessible-label: "Send";
+                accessible-label: @tr("Send");
                 Glyph {
                     source: @image-url("../icons/sys/send.svg");
                     size: 20 * Theme.dp;

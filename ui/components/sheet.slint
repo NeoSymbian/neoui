@@ -186,7 +186,7 @@ component PickerButtons inherits HorizontalLayout {
     padding-top: 8 * Theme.dp;
     spacing: 8 * Theme.dp;
     Button {
-        text: "Cancel";
+        text: @tr("Cancel");
         flat: true;
         clicked => {
             root.cancel();
@@ -194,7 +194,7 @@ component PickerButtons inherits HorizontalLayout {
     }
 
     Button {
-        text: "Set";
+        text: @tr("Set");
         clicked => {
             root.set();
         }
@@ -203,15 +203,15 @@ component PickerButtons inherits HorizontalLayout {
 
 // A month grid (weeks start on Monday, as Clock's day names do), month by month with ‹ ›.
 export component DatePicker inherits Sheet {
-    title: "Set date";
+    title: @tr("Set date");
     in-out property <int> year: 2026;
     // 1..=12
     in-out property <int> month: 1;
     in-out property <int> day: 1;
     callback set(int, int, int);
     property <[string]> names: [
-        "January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-        "November", "December"
+        @tr("January"), @tr("February"), @tr("March"), @tr("April"), @tr("May"), @tr("June"), @tr("July"), @tr("August"), @tr("September"), @tr("October"),
+        @tr("November"), @tr("December")
     ];
     property <int> days: root.days-in(root.year, root.month);
     // the grid cell (0..42) of day 1: its weekday, Monday = 0
@@ -286,7 +286,9 @@ export component DatePicker inherits Sheet {
     Rectangle {
         height: 7 * 40 * Theme.dp;
         property <length> cell-w: (self.width - 24 * Theme.dp) / 7;
-        for n[i] in ["M", "T", "W", "T", "F", "S", "S"]: Text {
+        // each initial's context is its day: T and S repeat in English, not in hy or ru
+        for n[i] in [@tr("Monday" => "M"), @tr("Tuesday" => "T"), @tr("Wednesday" => "W"), @tr("Thursday" => "T"),
+            @tr("Friday" => "F"), @tr("Saturday" => "S"), @tr("Sunday" => "S")]: Text {
             x: 12 * Theme.dp + i * parent.cell-w;
             y: 0;
             width: parent.cell-w;
@@ -370,7 +372,7 @@ component Wheel inherits Rectangle {
 
 // Two wheels (hours, minutes) on a selection band.
 export component TimePicker inherits Sheet {
-    title: "Set time";
+    title: @tr("Set time");
     in-out property <int> hour;
     in-out property <int> minute;
     callback set(int, int);

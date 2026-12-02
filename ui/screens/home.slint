@@ -71,7 +71,7 @@ component AgendaCard inherits Card {
         padding: Theme.card-pad;
         spacing: 8 * Theme.dp;
         Text {
-            text: "NEXT";
+            text: @tr("NEXT");
             color: Theme.text-dim;
             font-size: Theme.font-status * 0.9;
             font-weight: 600;
@@ -80,7 +80,7 @@ component AgendaCard inherits Card {
 
         if Now.next-event-title == "": Text {
             height: 40 * Theme.dp;
-            text: "No events";
+            text: @tr("No events");
             color: Theme.text-dim;
             font-size: Theme.font-body;
             vertical-alignment: center;
@@ -137,14 +137,14 @@ component FavouritesCard inherits Card {
             alignment: center;
             horizontal-stretch: 1;
             Text {
-                text: "Favourites";
+                text: @tr("Favourites");
                 color: Theme.text;
                 font-size: Theme.font-body;
                 font-weight: 600;
             }
 
             Text {
-                text: "No favourites yet";
+                text: @tr("No favourites yet");
                 color: Theme.text-dim;
                 font-size: Theme.font-label;
             }
@@ -429,7 +429,7 @@ export component HomeScreen inherits Rectangle {
                         width: 36 * Theme.dp;
                         height: 36 * Theme.dp;
                         accessible-role: button;
-                        accessible-label: "Remove";
+                        accessible-label: @tr("Remove");
                         accessible-action-default => { HomeModel.op("remove", c.page, c.index, 0, 0, ""); }
                         Rectangle {
                             width: 24 * Theme.dp;
@@ -467,7 +467,7 @@ export component HomeScreen inherits Rectangle {
 
                         if root.notes.length == 0: Text {
                             height: 48 * Theme.dp;
-                            text: "No notifications";
+                            text: @tr("No notifications");
                             color: Theme.text-dim;
                             font-size: Theme.font-body;
                             vertical-alignment: center;
@@ -534,7 +534,7 @@ export component HomeScreen inherits Rectangle {
                     }
                 }
                 if HomeModel.lane-cells.length == 0: Text {
-                    text: "Nothing on home yet: long-press here, then Edit home";
+                    text: @tr("Nothing on home yet: long-press here, then Edit home");
                     color: Theme.text-dim;
                     font-size: Theme.font-body;
                     horizontal-alignment: center;
@@ -609,7 +609,7 @@ export component HomeScreen inherits Rectangle {
                     border-width: max(1px, 1.5 * Theme.dp);
                     border-color: #ffffff55;
                     accessible-role: button;
-                    accessible-label: "Dock slot " + (slot + 1);
+                    accessible-label: @tr("Dock slot {}", slot + 1);
                     accessible-action-default => {
                         HomeModel.dock-slot = slot;
                         HomeModel.sheet = "dock";
@@ -631,7 +631,7 @@ export component HomeScreen inherits Rectangle {
             DockIcon {
                 compact: landscape;
                 icon: @image-url("../icons/apps/menu.svg");
-                label: "Apps";
+                label: @tr("Dock" => "Apps");
                 opacity: HomeModel.editing ? 0.4 : 1;
                 clicked => {
                     if !HomeModel.editing {
@@ -660,7 +660,7 @@ export component HomeScreen inherits Rectangle {
         right-aligned: false;
         at-x: max(8 * Theme.dp, min(root.width - Theme.menu-w - 8 * Theme.dp, hold.pressed-x - Theme.menu-w / 2));
         at-y: min(root.height - 2 * Theme.header-h - 16 * Theme.dp - root.dock-h, hold.pressed-y);
-        items: ["Edit home", "Wallpaper"];
+        items: [@tr("Edit home"), @tr("Wallpaper")];
         picked(i) => {
             if i == 0 {
                 HomeModel.op("enter", 0, 0, 0, 0, "");

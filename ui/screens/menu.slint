@@ -13,25 +13,25 @@ export struct App { name: string, key: string, icon: image }
 
 export global Apps {
     out property <[App]> all: [
-        { name: "Phone", key: "phone", icon: @image-url("../icons/apps/phone.svg") },
-        { name: "Messages", key: "messages", icon: @image-url("../icons/apps/messages.svg") },
-        { name: "Contacts", key: "contacts", icon: @image-url("../icons/apps/contacts.svg") },
-        { name: "Browser", key: "browser", icon: @image-url("../icons/apps/browser.svg") },
-        { name: "Camera", key: "camera", icon: @image-url("../icons/apps/camera.svg") },
-        { name: "Photos", key: "photos", icon: @image-url("../icons/apps/photos.svg") },
-        { name: "Music", key: "music", icon: @image-url("../icons/apps/music.svg") },
-        { name: "Calendar", key: "calendar", icon: @image-url("../icons/apps/calendar.svg") },
-        { name: "Clock", key: "clock", icon: @image-url("../icons/apps/clock.svg") },
-        { name: "Files", key: "files", icon: @image-url("../icons/apps/files.svg") },
-        { name: "Settings", key: "settings", icon: @image-url("../icons/apps/settings.svg") },
-        { name: "Terminal", key: "terminal", icon: @image-url("../icons/apps/terminal.svg") },
-        { name: "Dev tools", key: "devtools", icon: @image-url("../icons/apps/devtools.svg") },
-        { name: "Classic apps", key: "classic", icon: @image-url("../icons/apps/legacy.svg") },
-        { name: "UI kit", key: "kit", icon: @image-url("../icons/apps/devtools.svg") },
+        { name: @tr("Phone"), key: "phone", icon: @image-url("../icons/apps/phone.svg") },
+        { name: @tr("Messages"), key: "messages", icon: @image-url("../icons/apps/messages.svg") },
+        { name: @tr("Contacts"), key: "contacts", icon: @image-url("../icons/apps/contacts.svg") },
+        { name: @tr("Browser"), key: "browser", icon: @image-url("../icons/apps/browser.svg") },
+        { name: @tr("Camera"), key: "camera", icon: @image-url("../icons/apps/camera.svg") },
+        { name: @tr("Photos"), key: "photos", icon: @image-url("../icons/apps/photos.svg") },
+        { name: @tr("Music"), key: "music", icon: @image-url("../icons/apps/music.svg") },
+        { name: @tr("Calendar"), key: "calendar", icon: @image-url("../icons/apps/calendar.svg") },
+        { name: @tr("Clock"), key: "clock", icon: @image-url("../icons/apps/clock.svg") },
+        { name: @tr("Files"), key: "files", icon: @image-url("../icons/apps/files.svg") },
+        { name: @tr("Settings"), key: "settings", icon: @image-url("../icons/apps/settings.svg") },
+        { name: @tr("Terminal"), key: "terminal", icon: @image-url("../icons/apps/terminal.svg") },
+        { name: @tr("Dev tools"), key: "devtools", icon: @image-url("../icons/apps/devtools.svg") },
+        { name: @tr("Classic apps"), key: "classic", icon: @image-url("../icons/apps/legacy.svg") },
+        { name: @tr("UI kit"), key: "kit", icon: @image-url("../icons/apps/devtools.svg") },
     ];
     // the legacy bridge (LEGACY.EXE): not in the menu (Classic apps lists its apps), but named in Open apps while an
     // old app runs
-    out property <App> bridge: { name: "Classic apps", key: "legacy", icon: @image-url("../icons/apps/legacy.svg") };
+    out property <App> bridge: { name: @tr("Classic apps"), key: "legacy", icon: @image-url("../icons/apps/legacy.svg") };
     // in: each app's badge count (ipc BADGE; missed calls, unread messages), in the order of `all`; 0 = none
     in property <[int]> badges;
 }
@@ -128,7 +128,7 @@ export component MenuScreen inherits Rectangle {
         at-x: max(8 * Theme.dp, min(root.width - Theme.menu-w - 8 * Theme.dp, root.held-x - Theme.menu-w / 2));
         at-y: root.held-y;
         // shortcut: no "Add to dock" (home.md lists it: first free slot or replace one); the editor's dock slots do it
-        items: [root.held-pinned ? "Remove from home" : "Add to home"];
+        items: [root.held-pinned ? @tr("Remove from home") : @tr("Add to home")];
         picked(i) => {
             HomePin.op(root.held-pinned ? "remove-home" : "add-home", root.held);
         }

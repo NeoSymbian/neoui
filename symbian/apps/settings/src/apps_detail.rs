@@ -6,11 +6,11 @@
 //! never starts one. On a shell older than 1.20 the pages stay as they were (no sizes, the 1.17 Clear data).
 
 use crate::{Asked, Ctx};
-use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::{Cell, RefCell};
 use e32::dprintln;
 use neoui_proto::apps;
+use neoui_proto::i18n::{self, t};
 use neoui_proto::ipc as proto;
 use neoui_proto::settings_app::page::Page;
 use neoui_proto::settings_app::wire::{
@@ -115,12 +115,13 @@ fn outcome(ctx: &Ctx, ticket: u32, name: &str) {
         job.state,
         job.result
     );
-    let text = match job.state {
-        state::COMMITTED => alloc::format!("{name} data cleared"),
-        state::PARTIAL => alloc::format!("Some {name} data couldn't be cleared"),
-        state::INTERRUPTED => String::from("Clear interrupted; measure again before clearing"),
-        _ => alloc::format!("Couldn't clear {name} data"),
-    };
+    let text = t(match job.state {
+        state::COMMITTED => "{name} data cleared",
+        state::PARTIAL => "Some {name} data couldn't be cleared",
+        state::INTERRUPTED => "Clear interrupted; measure again before clearing",
+        _ => "Couldn't clear {name} data",
+    })
+    .replace("{name}", name);
     let _ = ctx.app.note(&text, "");
 }
 
@@ -135,14 +136,14 @@ fn show(ctx: &Ctx, ui: &SettingsApp) {
         .filter(|a| !found_any || find(a.key).is_some_and(|d| d.identity_source >= 2))
         .map(|a| AppRow {
             key: a.key.into(),
-            name: a.name.into(),
+            name: t(a.name).into(),
             old: false,
             settings: a.settings.is_some(),
         })
         .collect();
     let subs: Vec<SharedString> = if details.is_some() {
         rows.iter()
-            .map(|r| app_detail::list_subtitle(&r.key, find(&r.key)).into())
+            .map(|r| app_detail::list_subtitle(i18n::current(), &r.key, find(&r.key)).into())
             .collect()
     } else {
         Vec::new()
@@ -161,21 +162,25 @@ fn show(ctx: &Ctx, ui: &SettingsApp) {
     }
     let d = find(&current.key);
     s.set_app_size_shown(d.is_some());
-    let (sub, size) = d.map(app_detail::storage_used).unwrap_or_default();
+    let (sub, size) = d
+        .map(|d| app_detail::storage_used(i18n::current(), d))
+        .unwrap_or_default();
     s.set_app_size_sub(sub.into());
     s.set_app_size(size.into());
     s.set_app_identity(d.map(app_detail::identity).unwrap_or_default().into());
-    let (perm, perm_sub) = d.map(permissions::row).unwrap_or_default();
+    let (perm, perm_sub) = d
+        .map(|d| permissions::row(i18n::current(), d))
+        .unwrap_or_default();
     s.set_app_perm(perm.into());
     s.set_app_perm_sub(perm_sub.into());
     // Clear data: the scope an owner offers (1.20), else the 1.17 clear
     let offered = d.map_or(0, |d| d.clear_scope);
     s.set_app_clear(
-        if offered != 0 {
+        t(if offered != 0 {
             asks::scope_what(offered)
         } else {
             asks::clear_what(&current.key)
-        }
+        })
         .into(),
     );
 }
@@ -195,7 +200,7 @@ pub fn ask_clear(ctx: &Ctx, key: &'static str, name: &str) -> bool {
         return false;
     }
     ctx.ask(
-        asks::clear_scope(name, scope),
+        asks::clear_scope(i18n::current(), name, scope),
         "Delete",
         Asked::ClearScope(key, scope),
     );
@@ -210,7 +215,7 @@ pub fn clear(ctx: &Ctx, key: &'static str, scope: u32) {
         app: AppRef::Native(key),
         scope,
     };
-    let name = apps::find(key).map_or(key, |a| a.name);
+    let name = apps::find(key).map_or(key, |a| t(a.name));
     match ctx.app.settings_job(proto::ACTION_CLEAR, &req.encode()) {
         Ok(ticket) => {
             dprintln!("settings: clear {} of {} ticket {}", scope, key, ticket);
@@ -219,11 +224,11 @@ pub fn clear(ctx: &Ctx, key: &'static str, scope: u32) {
         Err(e) => {
             dprintln!("settings: clear {} of {} refused ({})", scope, key, e);
             let _ = ctx.app.note(
-                if e == KERR_NOT_SUPPORTED {
+                t(if e == KERR_NOT_SUPPORTED {
                     "Clear data isn't offered any more; nothing changed"
                 } else {
                     "Couldn't clear the data"
-                },
+                }),
                 "",
             );
         }

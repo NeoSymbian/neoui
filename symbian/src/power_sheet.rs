@@ -10,6 +10,7 @@ use alloc::vec::Vec;
 use e32::dprintln;
 use e32::fs::{File, Fs, mode};
 use e32::sys::err;
+use neoui_proto::i18n;
 use neoui_proto::page::Note;
 use neoui_proto::power_menu::{self, act};
 use neoui_proto::sound_profile;
@@ -35,7 +36,7 @@ pub struct Sheet {
 /// The sound profiles, the active one first (the short list shows as many as fit; the sheet names the first).
 fn show_profiles(ui: &mut Renderer, host: &Host) {
     let p = sound_profile::store::load(&host.settings);
-    let mut names: Vec<(u8, &str)> = p.list.iter().map(|x| (x.id, x.name.as_str())).collect();
+    let mut names: Vec<(u8, &str)> = p.list.iter().map(|x| (x.id, i18n::t(&x.name))).collect();
     names.sort_by_key(|(id, _)| *id != p.active);
     ui.set_power_profiles(&names, p.active);
 }
@@ -125,9 +126,9 @@ impl Sheet {
             r
         );
         let text = if r.is_ok() {
-            "Screenshot saved to Pictures"
+            i18n::t("Screenshot saved to Pictures")
         } else {
-            "Couldn't save the screenshot"
+            i18n::t("Couldn't save the screenshot")
         };
         host.note = Some((
             "shell",

@@ -202,14 +202,14 @@ export component HomeMedia inherits Rectangle {
             alignment: center;
             horizontal-stretch: 1;
             Text {
-                text: "Nothing playing";
+                text: @tr("Nothing playing");
                 color: Theme.text;
                 font-size: Theme.font-body;
                 font-weight: 600;
                 overflow: elide;
             }
             Text {
-                text: "Music";
+                text: @tr("Music");
                 color: Theme.text-dim;
                 font-size: Theme.font-label;
                 overflow: elide;
@@ -305,7 +305,7 @@ export component VolumeHud inherits Rectangle {
         HorizontalLayout {
             spacing: 6 * Theme.dp;
             Text {
-                text: Media.hud-call ? "Call" : "Media";
+                text: Media.hud-call ? @tr("Call") : @tr("Media");
                 color: Theme.text;
                 font-size: 12.5 * Theme.dp;
                 font-weight: 600;
@@ -313,13 +313,13 @@ export component VolumeHud inherits Rectangle {
             Text {
                 horizontal-stretch: 1;
                 min-width: 0;
-                text: !Media.hud-call && Media.live ? "· " + Media.title + ", from " + Media.app : "";
+                text: !Media.hud-call && Media.live ? @tr("· {}, from {}", Media.title, Media.app) : "";
                 color: Theme.text-secondary;
                 font-size: 12.5 * Theme.dp;
                 overflow: elide;
             }
             if !Media.hud-call: Text {
-                text: "Ring \{SystemSettings.ring-volume} · Silent " + (SystemSettings.silent ? "on" : "off");
+                text: @tr("Ring {} · Silent {}", SystemSettings.ring-volume, SystemSettings.silent ? @tr("on") : @tr("off"));
                 color: Theme.text-secondary;
                 font-size: 12.5 * Theme.dp;
             }

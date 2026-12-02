@@ -108,7 +108,7 @@ export component TextField inherits Rectangle {
         width: 40 * Theme.dp;
         height: parent.height;
         accessible-role: button;
-        accessible-label: root.shown ? "Hide password" : "Show password";
+        accessible-label: root.shown ? @tr("Hide password") : @tr("Show password");
         accessible-action-default => { root.shown = !root.shown; }
         Image {
             width: 22 * Theme.dp;
@@ -221,7 +221,7 @@ export component RoundButton inherits Rectangle {
 }
 
 export component SearchField inherits Rectangle {
-    in property <string> placeholder: "Search";
+    in property <string> placeholder: @tr("Search");
     in-out property <string> text;
     height: Theme.field-h;
     border-radius: self.height / 2;

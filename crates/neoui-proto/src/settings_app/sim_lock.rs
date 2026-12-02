@@ -6,6 +6,8 @@
 //! Settings never enters a PUK: a blocked SIM says so and points to the carrier. A request at one try left needs a
 //! second confirmation ([`gate`]); with no known count nothing is sent.
 
+use crate::i18n::{Lang, plural, tr};
+
 /// The SIM PIN as far as MODEMD can say.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lock {
@@ -189,34 +191,48 @@ pub fn check(pin: &[u8]) -> Result<(), &'static str> {
 }
 
 /// What a finished request means (NeoModem 2.9 results; `on`: the protection asked for, `None` for a new PIN),
-/// with the card's count after it.
+/// with the card's count after it, in `lang` (the other texts here are English, for the caller to put in it).
 #[must_use]
-pub fn outcome(result: i32, on: Option<bool>, tries: Option<u8>) -> alloc::string::String {
+pub fn outcome(
+    lang: Lang,
+    result: i32,
+    on: Option<bool>,
+    tries: Option<u8>,
+) -> alloc::string::String {
     use alloc::format;
     use alloc::string::String;
     let left = |n: Option<u8>| match n {
-        Some(1) => String::from("1 attempt left."),
-        Some(n) => format!("{n} attempts left."),
-        None => String::from("The SIM doesn't say how many attempts are left."),
+        Some(n) => plural(
+            lang,
+            u64::from(n),
+            ["{n} attempt left.", "{n} attempts left."],
+        )
+        .replace("{n}", &format!("{n}")),
+        None => String::from(tr(lang, "The SIM doesn't say how many attempts are left.")),
     };
+    let fixed = |en: &str| String::from(tr(lang, en));
     match result {
-        0 => String::from(match on {
+        0 => fixed(match on {
             Some(true) => "SIM PIN on. The phone asks for it when it starts.",
             Some(false) => "SIM PIN off.",
             None => "SIM PIN changed.",
         }),
-        -1012 => format!("Wrong PIN. {}", left(tries)),
-        -1035 => String::from(
-            "Wrong PIN. The SIM is blocked: unlock it with your carrier's PUK procedure.",
+        -1012 => format!("{} {}", tr(lang, "Wrong PIN."), left(tries)),
+        -1035 => {
+            fixed("Wrong PIN. The SIM is blocked: unlock it with your carrier's PUK procedure.")
+        }
+        -1036 => fixed("The SIM is blocked for good."),
+        -33 => fixed("Result unknown; check the SIM status. Nothing was sent again."),
+        -39 => fixed("The SIM or the modem changed; nothing was sent. Check and try again."),
+        -14 => fixed("The modem is busy; nothing was sent. Try again in a moment."),
+        -18 => fixed("The SIM isn't ready; nothing was sent."),
+        -46 => fixed("Only Settings may change the SIM PIN."),
+        -5 => fixed("This modem service can't change the SIM PIN."),
+        e => format!(
+            "{} {}",
+            tr(lang, "The SIM refused ({code}).").replace("{code}", &format!("{e}")),
+            left(tries)
         ),
-        -1036 => String::from("The SIM is blocked for good."),
-        -33 => String::from("Result unknown; check the SIM status. Nothing was sent again."),
-        -39 => String::from("The SIM or the modem changed; nothing was sent. Check and try again."),
-        -14 => String::from("The modem is busy; nothing was sent. Try again in a moment."),
-        -18 => String::from("The SIM isn't ready; nothing was sent."),
-        -46 => String::from("Only Settings may change the SIM PIN."),
-        -5 => String::from("This modem service can't change the SIM PIN."),
-        e => format!("The SIM refused ({e}). {}", left(tries)),
     }
 }
 
@@ -336,13 +352,16 @@ mod tests {
         assert!(check(b"0000").is_ok() && check(b"01234567").is_ok());
         assert!(check(b"123").is_err() && check(b"123456789").is_err() && check(b"12 4").is_err());
         assert_eq!(
-            outcome(-1012, Some(true), Some(2)),
+            outcome(Lang::En, -1012, Some(true), Some(2)),
             "Wrong PIN. 2 attempts left."
         );
-        assert_eq!(outcome(-1012, None, Some(1)), "Wrong PIN. 1 attempt left.");
-        assert!(outcome(-33, Some(false), None).starts_with("Result unknown"));
-        assert!(outcome(-1035, None, Some(0)).contains("PUK"));
-        assert_eq!(outcome(0, None, Some(3)), "SIM PIN changed.");
+        assert_eq!(
+            outcome(Lang::En, -1012, None, Some(1)),
+            "Wrong PIN. 1 attempt left."
+        );
+        assert!(outcome(Lang::En, -33, Some(false), None).starts_with("Result unknown"));
+        assert!(outcome(Lang::En, -1035, None, Some(0)).contains("PUK"));
+        assert_eq!(outcome(Lang::En, 0, None, Some(3)), "SIM PIN changed.");
         assert!(Lock::Blocked.note().contains("can't enter a PUK"));
     }
 

@@ -16,6 +16,7 @@ use e32::dprintln;
 use e32::fs::{File, Fs, mode};
 use e32::sys::err;
 use neoui_proto::apps;
+use neoui_proto::i18n::{current, plural, t};
 use neoui_proto::lock::{
     self as rules, CardIn, CardRow, Check, Enrol, ITERATIONS, Lock, Outcome, Pin, RECORD_LEN,
     Record, SALT_LEN, Step,
@@ -191,11 +192,20 @@ fn now_s() -> i64 {
 fn check_line(c: Check, wait: u64) -> String {
     match c {
         Check::Right => String::new(),
-        Check::Wrong { left: 0 } => format!("Wrong PIN · wait {wait} s"),
-        Check::Wrong { left: 1 } => "Wrong PIN · 1 try before a wait".into(),
-        Check::Wrong { left } => format!("Wrong PIN · {left} tries before a wait"),
-        Check::Wait(0) => "The PIN can't be checked".into(),
-        Check::Wait(s) => format!("Too many wrong PINs · try again in {s} s"),
+        Check::Wrong { left: 0 } => t("Wrong PIN · wait {s} s").replace("{s}", &format!("{wait}")),
+        Check::Wrong { left } => plural(
+            current(),
+            u64::from(left),
+            [
+                "Wrong PIN · {n} try before a wait",
+                "Wrong PIN · {n} tries before a wait",
+            ],
+        )
+        .replace("{n}", &format!("{left}")),
+        Check::Wait(0) => t("The PIN can't be checked").into(),
+        Check::Wait(s) => {
+            t("Too many wrong PINs · try again in {s} s").replace("{s}", &format!("{s}"))
+        }
     }
 }
 
@@ -353,7 +363,7 @@ impl Host {
             .zip(&times)
             .map(|((k, n), time)| CardIn {
                 key: k,
-                app: apps::find(k).map_or(k, |a| a.name),
+                app: apps::find(k).map_or(k, |a| t(a.name)),
                 level: self.effective(k, n.channel).lock,
                 private: n.flags & NOTIFY_PRIVATE != 0,
                 title: &n.title,
@@ -366,7 +376,7 @@ impl Host {
         } else {
             4
         };
-        rules::card_rows(&cards, max)
+        rules::card_rows(current(), &cards, max)
     }
 
     fn lock_pad_event(&mut self, ev: LockEvent, ui: &mut Renderer, phone: &mut Phone) {
@@ -387,7 +397,7 @@ impl Host {
             LockEvent::EmergencyCall(number) => {
                 // the dialer is the pad's: only an emergency number is dialled from a locked phone
                 if !phone.emergency(ui, &number) {
-                    ui.set_phone_feedback(false, "Only emergency numbers can be called");
+                    ui.set_phone_feedback(false, t("Only emergency numbers can be called"));
                 }
             }
             LockEvent::Digit(_) | LockEvent::Delete => {
@@ -467,8 +477,8 @@ impl Host {
                 l.pin.clear();
                 let wait = l.record.as_ref().map_or(0, |r| r.wait_s(now));
                 l.message = match &out {
-                    Outcome::Short => "4 to 8 digits".into(),
-                    Outcome::Mismatch => "The PINs didn't match. Choose a PIN again.".into(),
+                    Outcome::Short => t("4 to 8 digits").into(),
+                    Outcome::Mismatch => t("The PINs didn't match. Choose a PIN again.").into(),
                     Outcome::Refused(c) => check_line(*c, wait),
                     _ => String::new(),
                 };
@@ -480,7 +490,8 @@ impl Host {
                         // a PIN that isn't on the drive would be gone at the next boot: the old one stays
                         if let Err(e) = l.save() {
                             l.record = old;
-                            l.message = format!("The PIN couldn't be saved ({e}). Try again.");
+                            l.message = t("The PIN couldn't be saved ({code}). Try again.")
+                                .replace("{code}", &format!("{e}"));
                             dprintln!("neoui: lock PIN file not saved ({}): unchanged", e);
                             return;
                         }
@@ -499,24 +510,24 @@ impl Host {
 fn dialog_text((m, step): (u8, Step)) -> DialogText<'static> {
     match (m, step) {
         (rules::mode::REMOVE, _) => DialogText {
-            title: "Enter your PIN",
-            text: "To turn the screen lock PIN off.",
+            title: t("Enter your PIN"),
+            text: t("To turn the screen lock PIN off."),
             step: "",
         },
         (_, Step::Current) => DialogText {
-            title: "Enter your current PIN",
-            text: "Then you choose a new one.",
+            title: t("Enter your current PIN"),
+            text: t("Then you choose a new one."),
             step: "",
         },
         (_, Step::New) => DialogText {
-            title: "Choose a PIN",
-            text: "4 to 8 digits. You enter it when the phone wakes.",
-            step: "Step 1 of 2 · next you enter it again",
+            title: t("Choose a PIN"),
+            text: t("4 to 8 digits. You enter it when the phone wakes."),
+            step: t("Step 1 of 2 · next you enter it again"),
         },
         (_, Step::Confirm) => DialogText {
-            title: "Enter it again",
-            text: "4 to 8 digits. You enter it when the phone wakes.",
-            step: "Step 2 of 2",
+            title: t("Enter it again"),
+            text: t("4 to 8 digits. You enter it when the phone wakes."),
+            step: t("Step 2 of 2"),
         },
     }
 }

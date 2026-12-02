@@ -7,32 +7,32 @@ import { Note } from "../parts.slint";
 export component LicencesPage inherits NeoList {
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Software"; }
+        SectionHeader { text: @tr("Software"); }
         ListRow {
             value-bright: true;
             title: "NeoSymbian";
-            subtitle: "Apache-2.0 · the kernel port, the Rust crates and tools; GPL-3.0-only where they link Slint";
+            subtitle: @tr("Apache-2.0 · the kernel port, the Rust crates and tools; GPL-3.0-only where they link Slint");
         }
 
         ListRow {
 
             value-bright: true;
             title: "Symbian^3 (2010)";
-            subtitle: "EPL-1.0; files NeoSymbian changed: EPL-2.0 · the kernel and user side";
+            subtitle: @tr("EPL-1.0; files NeoSymbian changed: EPL-2.0 · the kernel and user side");
         }
 
         ListRow {
 
             value-bright: true;
             title: "Slint";
-            subtitle: "GPL-3.0-only · the UI toolkit, and the UI server and apps that link it";
+            subtitle: @tr("GPL-3.0-only · the UI toolkit, and the UI server and apps that link it");
         }
 
-        SectionHeader { text: "Fonts"; }
+        SectionHeader { text: @tr("Fonts"); }
         ListRow {
             value-bright: true;
             title: "NeoSans";
-            subtitle: "OFL-1.1 · Inter and Noto Sans Armenian, merged";
+            subtitle: @tr("OFL-1.1 · Inter and Noto Sans Armenian, merged");
         }
 
         ListRow {
@@ -46,10 +46,10 @@ export component LicencesPage inherits NeoList {
 
             value-bright: true;
             title: "Ubuntu Mono";
-            subtitle: "Ubuntu-font-1.0 · the terminal";
+            subtitle: @tr("Ubuntu-font-1.0 · the terminal");
             divider: false;
         }
 
-        Note { text: "Each licence's text: spdx.org/licenses/<id>.html (Ubuntu Font Licence: ubuntu.com/legal/font-licence)."; }
+        Note { text: @tr("Each licence's text: spdx.org/licenses/<id>.html (Ubuntu Font Licence: ubuntu.com/legal/font-licence)."); }
     }
 }

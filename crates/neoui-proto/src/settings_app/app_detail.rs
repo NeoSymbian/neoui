@@ -5,6 +5,7 @@
 //! as zero, a partial one reads "at least", and nothing is inferred from the board.
 
 use super::wire::{AppDetail, DriveUsage, coverage};
+use crate::i18n::{Lang, tr};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -42,10 +43,10 @@ fn letter(drive: u8) -> char {
 /// Where the app is installed: "ROM" on Z:, else its drive ("C:"); "ROM" when the shell didn't find it (the catalogue's
 /// apps are ROM apps).
 #[must_use]
-pub fn place(d: Option<&AppDetail>) -> String {
+pub fn place(lang: Lang, d: Option<&AppDetail>) -> String {
     match d.and_then(|d| d.drives.iter().find(|u| u.installed.is_some())) {
         Some(u) if u.drive != 25 => format!("{}:", letter(u.drive)),
-        _ => String::from("ROM"),
+        _ => String::from(tr(lang, "ROM")),
     }
 }
 
@@ -66,45 +67,39 @@ fn total(d: &AppDetail) -> u64 {
 /// Messages keeps "SMS kept by the modem server" while its texts aren't counted. A measurement that ran and found
 /// nothing says "no data", partial or not.
 #[must_use]
-pub fn list_subtitle(key: &str, d: Option<&AppDetail>) -> String {
-    let place = place(d);
+pub fn list_subtitle(lang: Lang, key: &str, d: Option<&AppDetail>) -> String {
+    let place = place(lang, d);
     let what = match d.map(|d| (d.coverage, d)) {
-        Some((coverage::MEASURING, _)) => String::from("counting…"),
+        Some((coverage::MEASURING, _)) => String::from(tr(lang, "counting…")),
         _ if key == "messages" && d.is_none_or(|d| d.coverage != coverage::COMPLETE) => {
-            String::from("SMS kept by the modem server")
+            String::from(tr(lang, "SMS kept by the modem server"))
         }
-        None | Some((coverage::UNKNOWN, _)) => String::from("not measured yet"),
-        Some((coverage::FAILED, _)) => String::from("size unavailable"),
+        None | Some((coverage::UNKNOWN, _)) => String::from(tr(lang, "not measured yet")),
+        Some((coverage::FAILED, _)) => String::from(tr(lang, "size unavailable")),
         Some((c, d)) => {
             let sum = total(d);
             if sum == 0 {
-                String::from("no data")
+                String::from(tr(lang, "no data"))
             } else {
-                let kind = if d
+                let logs = d
                     .drives
                     .iter()
-                    .all(|u| u.data.unwrap_or(0) == 0 && u.cache.unwrap_or(0) == 0)
-                {
-                    "logs"
-                } else {
-                    "data"
-                };
+                    .all(|u| u.data.unwrap_or(0) == 0 && u.cache.unwrap_or(0) == 0);
                 let on: Vec<String> = d
                     .drives
                     .iter()
                     .filter(|u| mutable(u) > 0)
                     .map(|u| format!("{}:", letter(u.drive)))
                     .collect();
-                format!(
-                    "{}{} {kind} on {}",
-                    if c == coverage::PARTIAL {
-                        "at least "
-                    } else {
-                        ""
-                    },
-                    size_text(sum),
-                    on.join(" and ")
-                )
+                let template = match (c == coverage::PARTIAL, logs) {
+                    (false, false) => "{size} data on {drives}",
+                    (false, true) => "{size} logs on {drives}",
+                    (true, false) => "at least {size} data on {drives}",
+                    (true, true) => "at least {size} logs on {drives}",
+                };
+                tr(lang, template)
+                    .replace("{size}", &size_text(sum))
+                    .replace("{drives}", &on.join(tr(lang, " and ")))
             }
         }
     };
@@ -125,8 +120,8 @@ pub fn identity(d: &AppDetail) -> String {
 /// The app page's "Storage used" row: its subtitle ("Data 12.6 MB · cache 35.6 MB", a part on another drive than C:
 /// says which) and its value ("48.2 MB", "At least 2.4 MB").
 #[must_use]
-pub fn storage_used(d: &AppDetail) -> (String, String) {
-    let plain = |s: &str| (String::from(s), String::new());
+pub fn storage_used(lang: Lang, d: &AppDetail) -> (String, String) {
+    let plain = |s: &str| (String::from(tr(lang, s)), String::new());
     match d.coverage {
         coverage::MEASURING => return plain("Counting…"),
         coverage::UNKNOWN => return plain("Not measured yet"),
@@ -140,37 +135,40 @@ pub fn storage_used(d: &AppDetail) -> (String, String) {
         return if partial {
             plain("No data found")
         } else {
-            (String::from("No data"), size_text(0))
+            (String::from(tr(lang, "No data")), size_text(0))
         };
     }
     let mut parts: Vec<String> = Vec::new();
-    for (name, get) in [
+    // each part's text, on C: and on another drive
+    for (names, get) in [
         (
-            "data",
+            ["data {size}", "data {size} on {drive}"],
             (|u: &DriveUsage| u.data) as fn(&DriveUsage) -> Option<u64>,
         ),
-        ("cache", |u| u.cache),
-        ("logs", |u| u.logs),
+        (["cache {size}", "cache {size} on {drive}"], |u| u.cache),
+        (["logs {size}", "logs {size} on {drive}"], |u| u.logs),
     ] {
         for u in &d.drives {
             let n = get(u).unwrap_or(0);
             if n == 0 {
                 continue;
             }
-            let on = if u.drive == 2 {
-                String::new()
-            } else {
-                format!(" on {}:", letter(u.drive))
-            };
-            parts.push(format!("{name} {}{on}", size_text(n)));
+            parts.push(
+                tr(lang, names[usize::from(u.drive != 2)])
+                    .replace("{size}", &size_text(n))
+                    .replace("{drive}", &format!("{}:", letter(u.drive))),
+            );
         }
     }
-    let mut sub = parts.join(" · ");
-    if let Some(first) = sub.get(..1) {
-        sub = first.to_uppercase() + &sub[1..];
-    }
+    let sub = parts.join(" · ");
+    // the first letter in upper case (any script)
+    let mut chars = sub.chars();
+    let sub: String = chars
+        .next()
+        .map(|c| c.to_uppercase().chain(chars).collect())
+        .unwrap_or_default();
     let value = if partial {
-        format!("At least {}", size_text(sum))
+        tr(lang, "At least {size}").replace("{size}", &size_text(sum))
     } else {
         size_text(sum)
     };

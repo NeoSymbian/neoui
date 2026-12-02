@@ -26,6 +26,7 @@ use core::task::{Context, Poll, Waker};
 use e32::dprintln;
 use e32::fs::{Fs, NotifyChange, notify};
 use e32::sync::Mutex;
+use neoui_proto::i18n;
 use neoui_proto::settings_app::storage::{self as st, KINDS, Outcome, Tally};
 use settings_ui::{DriveRow, PartRow, SetState, SettingsApp};
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -168,8 +169,8 @@ impl Storage {
         let Ok(list) = Fs::connect().and_then(|fs| fs.drives().map(|l| (fs, l))) else {
             s.set_drives(ModelRc::new(VecModel::from(alloc::vec![row(
                 None,
-                "Drives".into(),
-                "Not available".into(),
+                i18n::t("Drives").into(),
+                i18n::t("Not available").into(),
                 "",
                 -1.0
             )])));
@@ -187,12 +188,13 @@ impl Storage {
         for i in order.filter(|&i| list[i] != 0) {
             let letter = char::from(b'A' + i as u8);
             let (name, plain) = st::drive_names(letter);
-            let title = format!("{letter}: {name}");
+            let plain = i18n::t(plain);
+            let title = format!("{letter}: {}", i18n::t(name));
             let Ok(v) = fs.volume(i as i32) else {
                 rows.push(row(
                     Some(letter),
                     title,
-                    "Not available".into(),
+                    i18n::t("Not available").into(),
                     plain,
                     -1.0,
                 ));
@@ -202,7 +204,7 @@ impl Storage {
             // the mounted file system (FAT32, or Rom/Rofs/Composite on Z:): unknown leaves the plain note
             let fs_name = fs.file_system_sub_type(i as i32).unwrap_or_default();
             fs_names.push((letter, fs_name.clone()));
-            let note = st::drive_note(letter, &fs_name);
+            let note = st::drive_note(i18n::current(), letter, &fs_name);
             let vol = Vol::of(&v);
             let (size, used) = (vol.size, vol.used);
             // the ROM: its size (nothing is free on a read-only drive); the rest: used of total
@@ -215,7 +217,7 @@ impl Storage {
                 (st::size_text(size), -1.0)
             } else {
                 (
-                    st::used_text(used, size),
+                    st::used_text(i18n::current(), used, size),
                     if size > 0 {
                         used as f32 / size as f32
                     } else {
@@ -250,7 +252,7 @@ impl Storage {
         // C: explicitly (the board's "C: 3.1 GB free"): the drive the phone runs out of
         s.set_storage_free(
             if list[2] != 0 && vols[0].size > 0 {
-                format!("C: {} free", st::size_text(vols[0].free))
+                i18n::t("C: {size} free").replace("{size}", &st::size_text(vols[0].free))
             } else {
                 String::new()
             }
@@ -488,7 +490,7 @@ impl Storage {
         ] {
             let share = bytes as f32 / total;
             parts.push(PartRow {
-                name: name.into(),
+                name: i18n::t(name).into(),
                 size: st::size_text(bytes).into(),
                 start,
                 share,
@@ -498,7 +500,7 @@ impl Storage {
         let kinds: Vec<PartRow> = KINDS
             .iter()
             .map(|&k| PartRow {
-                name: k.name().into(),
+                name: i18n::t(k.name()).into(),
                 size: st::size_text(t.files[k as usize]).into(),
                 start: 0.0,
                 share: 0.0,
@@ -523,7 +525,7 @@ impl Storage {
             {
                 let share = bytes as f32 / c.size as f32;
                 c_parts.push(PartRow {
-                    name: name.into(),
+                    name: i18n::t(name).into(),
                     size: st::size_text(bytes).into(),
                     start,
                     share,
@@ -538,34 +540,44 @@ impl Storage {
         s.set_storage_partial(!partial.is_empty());
         s.set_storage_status(
             if running {
-                format!("Counting… {} folders", t.folders)
+                i18n::t("Counting… {n} folders").replace("{n}", &format!("{}", t.folders))
             } else if let Some(e) = error {
-                format!("Couldn't count ({e}); Recount tries again")
+                i18n::t("Couldn't count ({code}); Recount tries again")
+                    .replace("{code}", &format!("{e}"))
             } else if !dropped.is_empty() {
                 let mut text = String::new();
                 for (d, why) in &dropped {
-                    text += &format!("{d}: {why}; ");
+                    text += &format!("{d}: {}; ", i18n::t(why));
                 }
-                text + "Recount tries again"
+                text + i18n::t("Recount tries again")
             } else if let (true, Some(at)) = (counted, &at) {
-                let mut text = format!("Last counted {at}");
+                let mut text = i18n::t("Last counted {at}").replace("{at}", at);
                 for d in &partial {
-                    text += &format!(" · {d}: partial");
+                    text += &format!(" · {d}: {}", i18n::t("partial"));
                 }
                 text
             } else {
-                String::from("Not counted yet")
+                String::from(i18n::t("Not counted yet"))
             }
             .into(),
         );
         s.set_storage_unreadable(
             match (t.unreadable, t.skipped) {
                 (0, 0) => String::new(),
-                (1, 0) => String::from("1 folder couldn't be read"),
-                (n, 0) => format!("{n} folders couldn't be read"),
-                (n, k) => format!(
-                    "{n} folders couldn't be read, {k} weren't entered (too many or too deep)"
-                ),
+                (n, 0) => i18n::plural(
+                    i18n::current(),
+                    u64::from(n),
+                    [
+                        "{n} folder couldn't be read",
+                        "{n} folders couldn't be read",
+                    ],
+                )
+                .replace("{n}", &format!("{n}")),
+                (n, k) => i18n::t(
+                    "{n} folders couldn't be read, {k} weren't entered (too many or too deep)",
+                )
+                .replace("{n}", &format!("{n}"))
+                .replace("{k}", &format!("{k}")),
             }
             .into(),
         );

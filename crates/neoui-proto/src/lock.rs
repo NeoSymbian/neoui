@@ -10,6 +10,7 @@
 //! - [`Enrol`]: `LOCK_DIALOG`'s two-step enrolment, change and removal.
 //! - [`card_rows`]: the cards the lock screen shows, by `notify.lock` and each card's own policy.
 
+use crate::i18n::{Lang, plural, tr};
 use crate::notification_policy::lock as level;
 use alloc::format;
 use alloc::string::String;
@@ -481,7 +482,7 @@ pub struct CardRow {
 /// The lock screen's rows from the cards (newest first), one per app (its newest card, with the app's count), at
 /// most `max`, and how many cards more ("+3 more"). Cards the policy keeps off the lock screen don't count.
 #[must_use]
-pub fn card_rows(cards: &[CardIn<'_>], max: usize) -> (Vec<CardRow>, usize) {
+pub fn card_rows(lang: Lang, cards: &[CardIn<'_>], max: usize) -> (Vec<CardRow>, usize) {
     let shown: Vec<&CardIn<'_>> = cards.iter().filter(|c| c.level != level::OFF).collect();
     let mut rows: Vec<(CardRow, usize)> = Vec::new();
     for c in &shown {
@@ -491,8 +492,8 @@ pub fn card_rows(cards: &[CardIn<'_>], max: usize) -> (Vec<CardRow>, usize) {
         }
         let line = match c.level {
             level::COUNTS => String::new(),
-            level::HIDE_CONTENT => hidden(c.title),
-            _ if c.private => hidden(c.title),
+            level::HIDE_CONTENT => hidden(lang, c.title),
+            _ if c.private => hidden(lang, c.title),
             _ => {
                 let newest = c.text.rsplit('\n').next().unwrap_or("");
                 match (c.title.is_empty(), newest.is_empty()) {
@@ -521,11 +522,8 @@ pub fn card_rows(cards: &[CardIn<'_>], max: usize) -> (Vec<CardRow>, usize) {
                 r.head = format!("{} · {}", r.head, n);
             }
             if r.line.is_empty() {
-                r.line = if n == 1 {
-                    "1 notification".into()
-                } else {
-                    format!("{n} notifications")
-                };
+                r.line = plural(lang, n as u64, ["{n} notification", "{n} notifications"])
+                    .replace("{n}", &format!("{n}"));
             }
             r
         })
@@ -533,11 +531,11 @@ pub fn card_rows(cards: &[CardIn<'_>], max: usize) -> (Vec<CardRow>, usize) {
     (rows, more)
 }
 
-fn hidden(title: &str) -> String {
+fn hidden(lang: Lang, title: &str) -> String {
     if title.is_empty() {
-        "Content hidden".into()
+        tr(lang, "Content hidden").into()
     } else {
-        format!("{title} · content hidden")
+        tr(lang, "{title} · content hidden").replace("{title}", title)
     }
 }
 
@@ -796,7 +794,7 @@ mod tests {
             c("browser", "Browser", level::SHOW, "Downloaded", "a.pdf"),
             c("browser", "Browser", level::SHOW, "Downloaded", "b.pdf"),
         ];
-        let (rows, more) = card_rows(&cards, 2);
+        let (rows, more) = card_rows(Lang::En, &cards, 2);
         assert_eq!(rows.len(), 2);
         assert_eq!(
             (rows[0].head.as_str(), rows[0].line.as_str()),
@@ -805,7 +803,7 @@ mod tests {
         assert_eq!(rows[1].line, "Lunch with Ben · 13:00");
         // Phone (1) and Browser (2): Files is off the lock screen
         assert_eq!(more, 3);
-        let (all, more) = card_rows(&cards, 9);
+        let (all, more) = card_rows(Lang::En, &cards, 9);
         assert_eq!(more, 0);
         assert_eq!(
             (all[2].head.as_str(), all[2].line.as_str()),
@@ -816,6 +814,9 @@ mod tests {
             private: true,
             ..c("messages", "Messages", level::SHOW, "", "secret")
         };
-        assert_eq!(card_rows(&[private], 1).0[0].line, "Content hidden");
+        assert_eq!(
+            card_rows(Lang::En, &[private], 1).0[0].line,
+            "Content hidden"
+        );
     }
 }

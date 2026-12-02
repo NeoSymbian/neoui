@@ -9,12 +9,12 @@ import { SetState, ZoneRow } from "../state.slint";
 export component DateTimePage inherits NeoList {
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Network time"; }
+        SectionHeader { text: @tr("Network time"); }
         ListRow {
             value-bright: true;
-            title: "Automatic time";
+            title: @tr("Automatic time");
             checked: SetState.found == "time.auto";
-            subtitle: "Last set: " + SetState.synced;
+            subtitle: @tr("Last set: {}", SetState.synced);
             has-switch: true;
             switch-on <=> SetState.time-auto;
             switch-toggled(v) => { SetState.act("time.auto", v ? "1" : "0"); }
@@ -23,9 +23,9 @@ export component DateTimePage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Automatic time zone";
+            title: @tr("Automatic time zone");
             checked: SetState.found == "time.auto_zone";
-            subtitle: "From the mobile network";
+            subtitle: @tr("From the mobile network");
             has-switch: true;
             switch-on <=> SetState.time-auto-zone;
             switch-toggled(v) => { SetState.act("time.auto_zone", v ? "1" : "0"); }
@@ -34,10 +34,10 @@ export component DateTimePage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Time zone";
+            title: @tr("Time zone");
             checked: SetState.found == "time.zone";
             subtitle: SetState.zone;
-            value: SetState.time-auto-zone ? "Network" : "";
+            value: SetState.time-auto-zone ? @tr("Network") : "";
             chevron: !SetState.time-auto-zone;
             divider: false;
             clicked => {
@@ -49,10 +49,10 @@ export component DateTimePage inherits NeoList {
             }
         }
 
-        SectionHeader { text: "Format"; }
+        SectionHeader { text: @tr("Format"); }
         ListRow {
             value-bright: true;
-            title: "24-hour time";
+            title: @tr("24-hour time");
             checked: SetState.found == "time.24h";
             has-switch: true;
             switch-on <=> SetState.clock-24h;
@@ -62,9 +62,9 @@ export component DateTimePage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Seconds in the status bar";
+            title: @tr("Seconds in the status bar");
             checked: SetState.found == "time.seconds";
-            subtitle: "Uses more battery";
+            subtitle: @tr("Uses more battery");
             has-switch: true;
             switch-on <=> SetState.status-seconds;
             switch-toggled(v) => { SetState.act("status.seconds", v ? "1" : "0"); }
@@ -73,7 +73,7 @@ export component DateTimePage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Date in the shade";
+            title: @tr("Date in the shade");
             checked: SetState.found == "time.shade_date";
             has-switch: true;
             switch-on <=> SetState.shade-date;
@@ -83,7 +83,7 @@ export component DateTimePage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Date format";
+            title: @tr("Date format");
             checked: SetState.found == "time.format";
             value: SetState.date-text;
             chevron: true;
@@ -109,7 +109,7 @@ export component TimeZonePage inherits Rectangle {
             padding-right: Theme.margin;
             padding-top: 8 * Theme.dp;
             SearchField {
-                placeholder: "Search cities";
+                placeholder: @tr("Search cities");
                 text <=> SetState.city-query;
             }
         }
@@ -120,7 +120,7 @@ export component TimeZonePage inherits Rectangle {
             padding-top: 6 * Theme.dp;
             padding-bottom: 4 * Theme.dp;
             Text {
-                text: "Automatic time zone is off. A city brings its rule, summer time too.";
+                text: @tr("Automatic time zone is off. A city brings its rule, summer time too.");
                 color: Theme.text-secondary;
                 font-size: Theme.font-status;
                 wrap: word-wrap;
@@ -136,7 +136,7 @@ export component TimeZonePage inherits Rectangle {
                     background: t.pressed ? Theme.pressed : city.current ? Theme.selected : transparent;
                     accessible-role: button;
                     accessible-label: city.name + ", " + city.offset;
-                    accessible-description: city.current ? "Current" : "";
+                    accessible-description: city.current ? @tr("Current") : "";
                     accessible-action-default => {
                         SetState.act("zone-pick", i);
                         SetState.act("back", "");
@@ -187,7 +187,7 @@ export component TimeZonePage inherits Rectangle {
                         background: Theme.hairline;
                     }
                 }
-                if SetState.cities.length == 0: Note { text: "No city by that name."; }
+                if SetState.cities.length == 0: Note { text: @tr("No city by that name."); }
             }
         }
     }
@@ -196,7 +196,7 @@ export component TimeZonePage inherits Rectangle {
 export component KeyboardPage inherits NeoList {
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Keyboards"; }
+        SectionHeader { text: @tr("Keyboards"); }
         for name[i] in SetState.keyboard-names: ListRow {
             value-bright: true;
             title: name;
@@ -208,10 +208,10 @@ export component KeyboardPage inherits NeoList {
             switch-toggled(on) => { SetState.act("keyboard", (on ? "+" : "-") + i); }
         }
 
-        SectionHeader { text: "Typing"; }
+        SectionHeader { text: @tr("Typing"); }
         ListRow {
             value-bright: true;
-            title: "Current language";
+            title: @tr("Current language");
             checked: SetState.found == "kb.current";
             value: SetState.keyboard-names.length > SetState.keyboard ? SetState.keyboard-names[SetState.keyboard] : "";
             has-icon: true;
@@ -222,9 +222,9 @@ export component KeyboardPage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Same height for all languages";
+            title: @tr("Same height for all languages");
             checked: SetState.found == "kb.same_height";
-            subtitle: "Shorter ones get a row of digits";
+            subtitle: @tr("Shorter ones get a row of digits");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/keypad.svg");
             has-switch: true;
@@ -235,9 +235,9 @@ export component KeyboardPage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Keypress vibration";
+            title: @tr("Keypress vibration");
             checked: SetState.found == "kb.vibrate";
-            subtitle: "A short pulse on each key";
+            subtitle: @tr("A short pulse on each key");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/vibrate.svg");
             has-switch: true;
@@ -247,9 +247,9 @@ export component KeyboardPage inherits NeoList {
 
         ListRow {
             value-bright: true;
-            title: "Word suggestions";
+            title: @tr("Word suggestions");
             checked: SetState.found == "kb.suggest";
-            subtitle: "Common words above the keys";
+            subtitle: @tr("Common words above the keys");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/keyboard.svg");
             has-switch: true;
@@ -258,16 +258,17 @@ export component KeyboardPage inherits NeoList {
             divider: false;
         }
 
-        // D7: the menus' language, apart from the keyboards; English only until translations ship (no picker yet)
-        SectionHeader { text: "Language"; }
+        // D7/O2: the menus' language (ui.language), apart from the keyboards; the sheet picks it
+        SectionHeader { text: @tr("Language"); }
         ListRow {
             value-bright: true;
-            title: "Display language";
+            title: @tr("Display language");
             checked: SetState.found == "kb.display_language";
-            subtitle: "English · more languages later";
+            subtitle: SetState.languages[SetState.language];
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/world.svg");
             divider: false;
+            clicked => { SetState.sheet = "language"; }
         }
     }
 }
@@ -275,12 +276,12 @@ export component KeyboardPage inherits NeoList {
 export component PrivacyPage inherits NeoList {
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Clipboard"; }
+        SectionHeader { text: @tr("Clipboard"); }
         ListRow {
             value-bright: true;
-            title: "Clear clipboard";
+            title: @tr("Clear clipboard");
             checked: SetState.found == "privacy.clip";
-            subtitle: "Holds up to 2048 B";
+            subtitle: @tr("Holds up to 2048 B");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/copy.svg");
             clicked => { SetState.act("clip-clear", ""); }
@@ -289,9 +290,9 @@ export component PrivacyPage inherits NeoList {
         // D8: the shell's toast after an app reads it (privacy.clip_notice)
         ListRow {
             value-bright: true;
-            title: "Show when an app reads it";
+            title: @tr("Show when an app reads it");
             checked: SetState.found == "privacy.clip_notice";
-            subtitle: "Toast on CLIP_GET";
+            subtitle: @tr("Toast on CLIP_GET");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/bell.svg");
             has-switch: true;
@@ -301,12 +302,12 @@ export component PrivacyPage inherits NeoList {
         }
 
         // (SE4/D8) each app's capabilities are on its page (Apps → an app), read from the kernel or the ROM's rule
-        SectionHeader { text: "Apps"; }
+        SectionHeader { text: @tr("Apps"); }
         ListRow {
             value-bright: true;
-            title: "App permissions";
+            title: @tr("App permissions");
             checked: SetState.found == "privacy.permissions";
-            subtitle: "ROM apps: all · on each app's page";
+            subtitle: @tr("ROM apps: all · on each app's page");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/lock.svg");
             chevron: true;
@@ -315,12 +316,12 @@ export component PrivacyPage inherits NeoList {
         }
 
         // D8: what the phone logs stays on it: Dev tools' console shows it, and saves it only when asked
-        SectionHeader { text: "Diagnostics"; }
+        SectionHeader { text: @tr("Diagnostics"); }
         ListRow {
             value-bright: true;
-            title: "Usage & diagnostics";
+            title: @tr("Usage & diagnostics");
             checked: SetState.found == "privacy.diagnostics";
-            subtitle: "Nothing is sent";
+            subtitle: @tr("Nothing is sent");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/chart.svg");
             chevron: true;
@@ -328,6 +329,6 @@ export component PrivacyPage inherits NeoList {
             clicked => { SetState.act("devtools", "console"); }
         }
 
-        Note { text: "Apps in the ROM get every capability; apps on C: only those they declare. No automatic diagnostics upload: Dev tools shows the log and saves it only when you ask."; }
+        Note { text: @tr("Apps in the ROM get every capability; apps on C: only those they declare. No automatic diagnostics upload: Dev tools shows the log and saves it only when you ask."); }
     }
 }

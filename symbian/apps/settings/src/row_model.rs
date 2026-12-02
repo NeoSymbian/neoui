@@ -72,6 +72,7 @@ fn project(ctx: &Ctx, s: &SetState<'_>) {
         utc: None,
     };
     let mut f = adapter::facts(s, sample, r.epochs.get());
+    f.lang = ctx.lang.get();
     let seen = Seen::of(&f);
     let mut e = r.epochs.get();
     {
@@ -175,7 +176,9 @@ pub fn found(ctx: &Ctx, ui: &SettingsApp, token: &str) {
     let dest = resolve_hit(token, &hits, &ctx.rows.snap.borrow());
     let Ok(dest) = dest else {
         dprintln!("settings: result {} no longer available", token);
-        let _ = ctx.app.note("No longer available", "");
+        let _ = ctx
+            .app
+            .note(neoui_proto::i18n::t("No longer available"), "");
         publish(ctx);
         return;
     };
@@ -238,7 +241,7 @@ pub fn app_current(s: &SetState<'_>, key: &str) -> bool {
     };
     s.set_app_current(AppRow {
         key: a.key.into(),
-        name: a.name.into(),
+        name: neoui_proto::i18n::t(a.name).into(),
         old: false,
         settings: a.settings.is_some(),
     });

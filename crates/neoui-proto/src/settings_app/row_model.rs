@@ -57,6 +57,7 @@ use super::page::Page;
 use super::rows::{self, ProviderId, ROWS, Row, Search};
 use super::storage::{KINDS, Kind};
 use crate::battery::cycle;
+use crate::i18n::{Lang, tr};
 use crate::sound_profile::{self, Profile, tone};
 use alloc::collections::BTreeMap;
 use alloc::format;
@@ -439,6 +440,9 @@ pub enum Console {
 /// Everything the providers read, at one generation.
 #[derive(Clone, Debug, Default)]
 pub struct Facts {
+    /// (O2) the UI language the projection is shown in: titles, pages, the providers' own words and the root's
+    /// summaries (the device's values come in it already)
+    pub lang: Lang,
     pub sample: Sample,
     pub epochs: Epochs,
     /// settings, choices and readings the device formats, by row id; and for the root's summaries `radio.wifi`,
@@ -628,8 +632,16 @@ impl Provider for Builtin {
             },
             // D18: there is no update feed to check, so the row never pretends to; the slot as D2 read it
             "about.updates" => Reading::Value(match f.text("about.slot") {
-                Some(slot) if !slot.is_empty() => format!("Slot {slot} · {NO_UPDATE_SERVICE}"),
-                _ => format!("Slot unavailable · {NO_UPDATE_SERVICE}"),
+                Some(slot) if !slot.is_empty() => format!(
+                    "{} · {}",
+                    tr(f.lang, "Slot {slot}").replace("{slot}", slot),
+                    tr(f.lang, NO_UPDATE_SERVICE)
+                ),
+                _ => format!(
+                    "{} · {}",
+                    tr(f.lang, "Slot unavailable"),
+                    tr(f.lang, NO_UPDATE_SERVICE)
+                ),
             }),
             // D11: only the card supplies a try count (255 from MODEMD: none)
             "sim.attempts" => f
@@ -1068,7 +1080,13 @@ impl Provider for Channels {
             title: c.map_or_else(String::new, |c| c.name.clone()),
             path: app.map_or_else(
                 || String::from(Page::Notifications.title()),
-                |a| format!("Notifications · {}", a.name),
+                |a| {
+                    format!(
+                        "{} · {}",
+                        tr(f.lang, Page::Notifications.title()),
+                        tr(f.lang, &a.name)
+                    )
+                },
             ),
             aliases: &[],
         }
@@ -1184,11 +1202,13 @@ impl ProviderId {
     }
 }
 
-/// One row as everything shows it.
+/// One row as everything shows it, in the facts' language.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DisplayRow {
     pub key: RowKey,
     pub title: String,
+    /// (O2) the title in English, which search finds too
+    pub title_en: String,
     pub path: String,
     pub aliases: Vec<&'static str>,
     pub reading: Reading,
@@ -1251,9 +1271,13 @@ pub fn project(catalogue: &'static [Row], f: &Facts) -> RowSnapshot {
             let label = p.label(f, &key);
             let reading = p.read(f, &key);
             let availability = p.availability(f, &key);
-            let primary = reading.text();
+            // (O2) the catalogue's and the providers' words are English keys; the device's values pass unchanged
+            let lang = f.lang;
+            let primary = String::from(tr(lang, &reading.text()));
             let (detail, value_text) = match availability {
-                Availability::Disabled(why) => (String::from(why), String::from(why)),
+                Availability::Disabled(why) => {
+                    (String::from(tr(lang, why)), String::from(tr(lang, why)))
+                }
                 _ => {
                     let detail = p.detail(f, &key);
                     let text = if detail.is_empty() {
@@ -1268,8 +1292,9 @@ pub fn project(catalogue: &'static [Row], f: &Facts) -> RowSnapshot {
             aliases.extend_from_slice(label.aliases);
             rows.push(DisplayRow {
                 key,
-                title: label.title,
-                path: label.path,
+                title: String::from(tr(lang, &label.title)),
+                title_en: label.title,
+                path: String::from(tr(lang, &label.path)),
                 aliases,
                 reading,
                 primary,
@@ -1335,7 +1360,13 @@ pub fn search(snap: &RowSnapshot, query: &str) -> Vec<Hit> {
         .enumerate()
         .filter(|(_, r)| r.availability != Availability::Hidden && r.search != Search::Omit)
         .filter_map(|(i, r)| {
-            let title = fold(&r.title);
+            // (O2) the title as shown or in English, whichever matches better
+            let (shown, en) = (fold(&r.title), fold(&r.title_en));
+            let title = if en == q || (!shown.contains(&q) && en.contains(&q)) {
+                en
+            } else {
+                shown
+            };
             let tier = if title.contains(&q) {
                 0
             } else if r.aliases.iter().any(|a| fold(a).contains(&q)) {
@@ -1584,6 +1615,32 @@ mod tests {
         assert_eq!(RowKey::from_alias("nonsense"), None);
         let e = RowKey::with("storage.drive", InstanceId::Drive(4));
         assert_eq!(e.alias(), "storage.drive.E");
+    }
+
+    /// (O2) In another language a row shows the translation, keeps its English title, and is found by either.
+    #[test]
+    fn search_finds_the_shown_and_the_english_title() {
+        let mut f = facts();
+        f.lang = Lang::Ru;
+        let mut snap = project_all(&f);
+        let root = snap.get(&RowKey::of("root.wifi")).unwrap();
+        assert_eq!(
+            (root.title_en.as_str(), root.path.as_str()),
+            ("Wi-Fi", "Настройки")
+        );
+        let row = snap
+            .rows
+            .iter_mut()
+            .find(|r| r.key == RowKey::of("display.timeout"))
+            .unwrap();
+        row.title = "Тайм-аут экрана".into();
+        for q in ["тайм-аут", "Screen timeout"] {
+            assert_eq!(
+                search(&snap, q)[0].key,
+                RowKey::of("display.timeout"),
+                "{q}"
+            );
+        }
     }
 
     #[test]

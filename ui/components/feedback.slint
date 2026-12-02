@@ -147,7 +147,7 @@ export component EmptyState inherits State { }
 // In place of a list that failed to load: a reason and one Retry.
 export component ErrorState inherits State {
     icon: @image-url("../icons/sys/info.svg");
-    action: "Retry";
+    action: @tr("Retry");
 }
 
 // Loading rows shaped like the real list (after 300 ms without data, so a fast load shows nothing).

@@ -3,6 +3,7 @@
 //! opens or writes a file); the Settings app runs it on a low-priority thread through [`scan`], giving it the
 //! directory listing, so the walk, its limits and its sums are tested here.
 
+use crate::i18n::{Lang, tr};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -291,24 +292,28 @@ pub fn drive_kinds(used: u64, t: &Tally) -> [(&'static str, u64); 4] {
 /// a file system without sub types: `Rom`, `Rofs`, `Composite`), empty when unknown. The read-only Z: says what makes
 /// it up instead.
 #[must_use]
-pub fn drive_note(letter: char, fs: &str) -> String {
+pub fn drive_note(lang: Lang, letter: char, fs: &str) -> String {
     let (_, note) = drive_names(letter);
     if letter.eq_ignore_ascii_case(&'Z') {
-        return String::from(match fs {
-            "Composite" => "ROFS + core ROM · read-only",
-            "Rom" => "Core ROM · read-only",
-            "Rofs" => "ROFS · read-only",
-            _ => note,
-        });
+        return String::from(tr(
+            lang,
+            match fs {
+                "Composite" => "ROFS + core ROM · read-only",
+                "Rom" => "Core ROM · read-only",
+                "Rofs" => "ROFS · read-only",
+                _ => note,
+            },
+        ));
     }
-    match (note, fs) {
+    match (tr(lang, note), fs) {
         (n, "") => String::from(n),
         ("", f) => String::from(f),
         (n, f) => format!("{n} · {f}"),
     }
 }
 
-/// A drive as the page names it: (name, what it holds), by its letter.
+/// A drive as the page names it: (name, what it holds), by its letter; English, for the caller to put in the UI
+/// language.
 #[must_use]
 pub fn drive_names(letter: char) -> (&'static str, &'static str) {
     match letter.to_ascii_uppercase() {
@@ -349,12 +354,15 @@ pub fn size_text(bytes: u64) -> String {
 
 /// "12.4 of 41.8 GB" (the board's form: one unit when both share it), else "512 MB of 8 GB".
 #[must_use]
-pub fn used_text(used: u64, total: u64) -> String {
+pub fn used_text(lang: Lang, used: u64, total: u64) -> String {
     let (u, t) = (size_text(used), size_text(total));
-    match (u.rsplit_once(' '), t.rsplit_once(' ')) {
-        (Some((n, a)), Some((_, b))) if a == b => format!("{n} of {t}"),
-        _ => format!("{u} of {t}"),
-    }
+    let u = match (u.rsplit_once(' '), t.rsplit_once(' ')) {
+        (Some((n, a)), Some((_, b))) if a == b => n,
+        _ => &u,
+    };
+    tr(lang, "{used} of {total}")
+        .replace("{used}", u)
+        .replace("{total}", &t)
 }
 
 #[cfg(test)]
@@ -383,9 +391,12 @@ mod tests {
         assert_eq!(size_text(8 * 1024 * 1024 * 1024), "8 GB");
         assert_eq!(size_text(44_884_574_208), "41.8 GB");
         assert_eq!(size_text(150 * 1024 * 1024 * 1024), "150 GB");
-        assert_eq!(used_text(13_314_398_618, 44_884_574_208), "12.4 of 41.8 GB");
         assert_eq!(
-            used_text(512 * 1024 * 1024, 8 * 1024 * 1024 * 1024),
+            used_text(Lang::En, 13_314_398_618, 44_884_574_208),
+            "12.4 of 41.8 GB"
+        );
+        assert_eq!(
+            used_text(Lang::En, 512 * 1024 * 1024, 8 * 1024 * 1024 * 1024),
             "512 MB of 8 GB"
         );
     }
@@ -599,12 +610,21 @@ mod tests {
 
     #[test]
     fn notes_name_the_file_system() {
-        assert_eq!(drive_note('E', "FAT32"), "Media and documents · FAT32");
-        assert_eq!(drive_note('C', ""), "Settings, installed apps, app data");
-        assert_eq!(drive_note('Q', "FAT16"), "FAT16");
-        assert_eq!(drive_note('Z', "Composite"), "ROFS + core ROM · read-only");
-        assert_eq!(drive_note('z', "Rom"), "Core ROM · read-only");
-        assert_eq!(drive_note('Z', ""), "Read-only");
+        assert_eq!(
+            drive_note(Lang::En, 'E', "FAT32"),
+            "Media and documents · FAT32"
+        );
+        assert_eq!(
+            drive_note(Lang::En, 'C', ""),
+            "Settings, installed apps, app data"
+        );
+        assert_eq!(drive_note(Lang::En, 'Q', "FAT16"), "FAT16");
+        assert_eq!(
+            drive_note(Lang::En, 'Z', "Composite"),
+            "ROFS + core ROM · read-only"
+        );
+        assert_eq!(drive_note(Lang::En, 'z', "Rom"), "Core ROM · read-only");
+        assert_eq!(drive_note(Lang::En, 'Z', ""), "Read-only");
     }
 
     #[test]

@@ -27,6 +27,7 @@ use neoui_proto::Rect;
 // the screen keys that are separate processes, their EXEs and command lines: shared with Settings' Apps page
 use neoui_proto::apps::{self, APPS, CLASSIC, LEGACY};
 use neoui_proto::contract;
+use neoui_proto::i18n::t;
 use neoui_proto::ipc::{self as proto, AppEvent};
 use neoui_proto::page::{NOTE_MAX, NOTIFICATION_MAX, PAGE_MAX, QUERY_MAX, action};
 use neoui_proto::recents::Recents;
@@ -643,11 +644,11 @@ impl Host {
         let n = Notification {
             id: PORTAL_ENTRY,
             title: if arg.is_some() {
-                "Sign in to Wi-Fi network".into()
+                t("Sign in to Wi-Fi network").into()
             } else {
                 String::new()
             },
-            text: alloc::format!("'{network}' · tap to open"),
+            text: t("'{network}' · tap to open").replace("{network}", network),
             page: PORTAL_PAGE,
             ..Notification::default()
         };
@@ -1717,7 +1718,10 @@ impl Service for Host {
                     && self.settings.get(keys::PRIVACY_CLIP_NOTICE).unwrap_or(true)
                 {
                     let now = e32::time::millis();
-                    if self.clip_notices.read(m.client_sid(), now) {
+                    if self
+                        .clip_notices
+                        .read(neoui_proto::i18n::current(), m.client_sid(), now)
+                    {
                         self.clip_notice();
                     }
                 }

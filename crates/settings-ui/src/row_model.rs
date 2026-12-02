@@ -7,6 +7,7 @@ use crate::{SearchHit, SetState, split_match};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use neoui_proto::i18n::{Lang, tr};
 use neoui_proto::settings_app::row_model::{
     ApFact, AppFact, AppId, ChannelFact, Console, DriveFact, Epochs, Facts, Hit, KindsState,
     LinkFact, NotifyFact, RowSnapshot, Sample, SavedFact, Scalar, WifiField, project_all, search,
@@ -113,13 +114,16 @@ pub fn facts(s: &SetState<'_>, sample: Sample, epochs: Epochs) -> Facts {
             "about.slot",
             (!s.get_slot().is_empty()).then(|| Scalar::Text(String::from(s.get_slot().as_str()))),
         ),
-        // D7: Display's text size and wallpaper; the one display language until translations exist
+        // D7: Display's text size and wallpaper; (O2) the display language
         (
             "display.font_size",
             pick(s.get_font_sizes(), s.get_font_size()),
         ),
         ("display.wallpaper", text(s.get_wallpaper_name())),
-        ("kb.display_language", Some(Scalar::Text("English".into()))),
+        (
+            "kb.display_language",
+            pick(s.get_languages(), s.get_language()),
+        ),
         // D8: the clipboard toast
         ("privacy.clip_notice", on(s.get_clip_notice())),
         // D10: Home & navigation
@@ -220,7 +224,12 @@ pub fn facts(s: &SetState<'_>, sample: Sample, epochs: Epochs) -> Facts {
         .get_storage_kinds()
         .iter()
         .filter_map(|k| {
-            let kind = KINDS.into_iter().find(|x| x.name() == k.name.as_str())?;
+            // (O2) NEOSET shows the kind's name in the UI language
+            let kind = KINDS.into_iter().find(|x| {
+                [Lang::En, Lang::Hy, Lang::Ru]
+                    .into_iter()
+                    .any(|l| tr(l, x.name()) == k.name.as_str())
+            })?;
             Some((kind, String::from(k.size.as_str())))
         })
         .collect();

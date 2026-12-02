@@ -75,7 +75,7 @@ fn page_rows() -> BTreeSet<(&'static str, String)> {
                     .iter()
                     .find(|(c, _)| *c == name)
                     .map(|(_, p)| p.name());
-            } else if let (Some(p), Some(rest)) = (page, line.strip_prefix("title: \"")) {
+            } else if let (Some(p), Some(rest)) = (page, line.strip_prefix("title: @tr(\"")) {
                 out.insert((p, rest.split('"').next().unwrap().to_string()));
             }
         }
@@ -92,14 +92,16 @@ fn page_rows() -> BTreeSet<(&'static str, String)> {
         out.insert((Page::Keyboard.name(), name.to_string()));
     }
     // Storage's by-kind section is a search target though not a list row; About's slot is a key/value row (D2)
-    assert!(page_file("storage.slint").contains("SectionHeader { text: \"C: and E: by kind\"; }"));
+    assert!(
+        page_file("storage.slint").contains("SectionHeader { text: @tr(\"C: and E: by kind\"); }")
+    );
     out.insert((Page::Storage.name(), "C: and E: by kind".to_string()));
     // (D7) Wallpaper's picture sources are tiles, not list rows
     for tile in ["From Files", "From Photos"] {
-        assert!(page_file("appearance.slint").contains(&format!("name: \"{tile}\";")));
+        assert!(page_file("appearance.slint").contains(&format!("name: @tr(\"{tile}\");")));
         out.insert((Page::Wallpaper.name(), tile.to_string()));
     }
-    assert!(page_file("system.slint").contains("key: \"Active slot\";"));
+    assert!(page_file("system.slint").contains("key: @tr(\"Active slot\");"));
     out.insert((Page::About.name(), "Active slot".to_string()));
     out
 }
@@ -196,7 +198,7 @@ fn root_list() -> Vec<(String, Option<String>)> {
     let page = &page[..page.find("\n}\n").unwrap()];
     let mut out: Vec<(String, Option<String>)> = Vec::new();
     for line in page.lines().map(str::trim) {
-        if let Some(t) = line.strip_prefix("title: \"") {
+        if let Some(t) = line.strip_prefix("title: @tr(\"") {
             out.push((t.split('"').next().unwrap().into(), None));
         } else if let Some(v) = line.strip_prefix("value: ") {
             out.last_mut().unwrap().1 = Some(v.trim_end_matches(';').into());
@@ -231,7 +233,7 @@ fn the_grid_is_the_placements() {
         .lines()
         .filter_map(|l| {
             let l = l.trim().trim_start_matches('[').trim_start_matches('{');
-            let label = l.strip_prefix(" l: \"")?.split('"').next()?;
+            let label = l.strip_prefix(" l: @tr(\"")?.split('"').next()?;
             let p = l
                 .split("p: ")
                 .nth(1)?

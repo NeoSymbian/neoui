@@ -71,7 +71,7 @@ export component PowerMenu inherits Rectangle {
         }
 
         Button {
-            text: "Power off";
+            text: @tr("Power off");
             tint: #c0392b;
             x: 20 * Theme.dp;
             width: parent.width - 40 * Theme.dp;
@@ -82,7 +82,7 @@ export component PowerMenu inherits Rectangle {
         }
 
         Button {
-            text: "Restart";
+            text: @tr("Restart");
             x: 20 * Theme.dp;
             width: parent.width - 40 * Theme.dp;
             y: parent.height - 110 * Theme.dp - self.height / 2;
@@ -92,7 +92,7 @@ export component PowerMenu inherits Rectangle {
         }
 
         Button {
-            text: "Cancel";
+            text: @tr("Cancel");
             primary: false;
             x: 20 * Theme.dp;
             width: parent.width - 40 * Theme.dp;

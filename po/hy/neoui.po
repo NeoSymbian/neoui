@@ -1,0 +1,1835 @@
+# SPDX-License-Identifier: Apache-2.0
+# Armenian for the shell (SYSSTART), Settings (NEOSET) and the kit (O2). One msgid per English string; msgctxt only where
+# one English string needs two translations (the weekday initials, the Wi-Fi security "Open").
+# The build copies this file to every crate that compiles Slint (neoui_kit::translations_dir).
+msgid ""
+msgstr ""
+"Language: hy\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Cancel"
+msgstr "Չեղարկել"
+
+msgid "Emergency call"
+msgstr "Շտապ զանգ"
+
+msgid "Enter PIN"
+msgstr "Մուտքագրեք PIN-ը"
+
+msgid "Settings"
+msgstr "Կարգավորումներ"
+
+msgid "Swipe up to unlock"
+msgstr "Սահեցրեք վեր՝ ապակողպելու համար"
+
+# L1a
+msgid "⚠ Not sent · tap to retry"
+msgstr "⚠ Չուղարկվեց · հպեք՝ կրկնելու համար"
+
+msgid "Text message"
+msgstr "Հաղորդագրություն"
+
+msgid "Send"
+msgstr "Ուղարկել"
+
+msgid "Hide password"
+msgstr "Թաքցնել գաղտնաբառը"
+
+msgid "Show password"
+msgstr "Ցույց տալ գաղտնաբառը"
+
+msgid "Search"
+msgstr "Որոնում"
+
+msgid "Retry"
+msgstr "Կրկնել"
+
+msgid "Hide keyboard"
+msgstr "Թաքցնել ստեղնաշարը"
+
+msgid "Back"
+msgstr "Հետ"
+
+msgid "Home"
+msgstr "Գլխավոր"
+
+msgid "Open apps"
+msgstr "Բաց հավելվածներ"
+
+msgid "Close search"
+msgstr "Փակել որոնումը"
+
+msgid "Leave selection"
+msgstr "Չեղարկել ընտրությունը"
+
+msgid "{} selected"
+msgstr "Ընտրված է՝ {}"
+
+msgid "More options"
+msgstr "Այլ ընտրանքներ"
+
+msgid "Save"
+msgstr "Պահել"
+
+msgid "NEXT"
+msgstr "ՀԱՋՈՐԴԸ"
+
+msgid "No events"
+msgstr "Իրադարձություններ չկան"
+
+msgid "Favourites"
+msgstr "Ընտրյալներ"
+
+msgid "No favourites yet"
+msgstr "Ընտրյալներ դեռ չկան"
+
+msgid "Nothing playing"
+msgstr "Ոչինչ չի նվագարկվում"
+
+msgid "Music"
+msgstr "Երաժշտություն"
+
+msgid "Mute"
+msgstr "Խլացնել"
+
+msgid "Keypad"
+msgstr "Ստեղնաշար"
+
+msgid "Speaker"
+msgstr "Բարձրախոս"
+
+msgid "End"
+msgstr "Ավարտել"
+
+msgid "Call in progress"
+msgstr "Ընթացիկ զանգ"
+
+msgid "Select all"
+msgstr "Ընտրել բոլորը"
+
+msgid "Copy"
+msgstr "Պատճենել"
+
+msgid "Paste"
+msgstr "Տեղադրել"
+
+msgid "space"
+msgstr "բացատ"
+
+msgid "Done"
+msgstr "Պատրաստ"
+
+msgid "pause"
+msgstr "դադար"
+
+msgid "wait"
+msgstr "սպասել"
+
+msgid "Selected"
+msgstr "Ընտրված է"
+
+msgid "Call"
+msgstr "Զանգել"
+
+msgid "Delete"
+msgstr "Ջնջել"
+
+msgid "+{} more"
+msgstr "+{} այլ"
+
+msgid "Screen lock PIN"
+msgstr "Էկրանի կողպման PIN"
+
+msgid "Media"
+msgstr "Մեդիա"
+
+msgid "· {}, from {}"
+msgstr "· {}, {}-ից"
+
+msgid "Ring {} · Silent {}"
+msgstr "Զանգ՝ {} · Անձայն՝ {}"
+
+msgid "on"
+msgstr "միաց."
+
+msgid "off"
+msgstr "անջ."
+
+msgid "incoming call"
+msgstr "մուտքային զանգ"
+
+msgid "Reject"
+msgstr "Մերժել"
+
+msgid "Answer"
+msgstr "Պատասխանել"
+
+msgid "Reply to {}"
+msgstr "Պատասխան՝ {}"
+
+msgid "OK"
+msgstr "Լավ"
+
+msgid "On my way"
+msgstr "Ճանապարհին եմ"
+
+msgid "Call you later"
+msgstr "Հետո կզանգեմ"
+
+msgid "Keep holding…"
+msgstr "Շարունակեք պահել…"
+
+msgid "General"
+msgstr "Ընդհանուր"
+
+msgid "Power"
+msgstr "Սնուցում"
+
+msgid "Release to cancel"
+msgstr "Բաց թողեք՝ չեղարկելու համար"
+
+msgid "Hold Power off or Restart to confirm"
+msgstr "Հաստատելու համար պահեք «Անջատել» կամ «Վերագործարկել»"
+
+msgid "Power off"
+msgstr "Անջատել"
+
+msgid "Restart"
+msgstr "Վերագործարկել"
+
+msgid "Lock now"
+msgstr "Կողպել հիմա"
+
+msgid "Screenshot"
+msgstr "Սքրինշոթ"
+
+msgid "Airplane"
+msgstr "Ավիառեժիմ"
+
+msgid "On"
+msgstr "Միացված"
+
+msgid "Off"
+msgstr "Անջատված"
+
+msgid "Vibrate"
+msgstr "Թրթռոց"
+
+msgid "Silent"
+msgstr "Անձայն"
+
+msgid "Profile"
+msgstr "Պրոֆիլ"
+
+msgid "DEVELOPER"
+msgstr "ՄՇԱԿՈՂ"
+
+msgid "Fastboot"
+msgstr "Fastboot"
+
+msgid "Swipe down to close"
+msgstr "Սահեցրեք ներքև՝ փակելու համար"
+
+msgid "NOTIFICATIONS"
+msgstr "ԾԱՆՈՒՑՈՒՄՆԵՐ"
+
+msgid "See all {}"
+msgstr "Բոլորը ({})"
+
+msgid "LIVE"
+msgstr "ՈՒՂԻՂ"
+
+msgid "Clear all"
+msgstr "Մաքրել բոլորը"
+
+msgid "Manage notifications"
+msgstr "Կառավարել ծանուցումները"
+
+msgid "Manage"
+msgstr "Կառավարել"
+
+msgid "Set"
+msgstr "Սահմանել"
+
+msgid "Set date"
+msgstr "Սահմանել ամսաթիվը"
+
+msgid "Set time"
+msgstr "Սահմանել ժամը"
+
+msgid "Not connected"
+msgstr "Միացված չէ"
+
+msgid "No service"
+msgstr "Ծառայություն չկա"
+
+msgid "Wide · 2 cells"
+msgstr "Լայն · 2 վանդակ"
+
+msgid "Pull for all controls"
+msgstr "Քաշեք՝ բոլոր կարգավորիչները"
+
+msgid "Brightness"
+msgstr "Պայծառություն"
+
+msgid "Media volume"
+msgstr "Մեդիայի ձայն"
+
+msgid "Hold a tile for its settings · › for details"
+msgstr "Պահեք սալիկը՝ կարգավորումներ · ›՝ մանրամասներ"
+
+msgid "Edit tiles"
+msgstr "Փոխել սալիկները"
+
+msgid "Reset"
+msgstr "Զրոյացնել"
+
+msgid "Drag to reorder. Hold a tile to make it wide or small. The first 4 also show in the shade's first stop."
+msgstr "Քաշեք՝ հերթականությունը փոխելու համար։ Պահեք սալիկը՝ այն լայն կամ փոքր դարձնելու համար։ Առաջին 4-ն երևում են նաև վահանակի առաջին կանգառում։"
+
+msgid "DRAG HERE TO REMOVE · AVAILABLE"
+msgstr "ՔԱՇԵՔ ԱՅՍՏԵՂ՝ ՀԵՌԱՑՆԵԼՈՒ · ՀԱՍԱՆԵԼԻ"
+
+msgid "Labelled tiles come from apps."
+msgstr "Պիտակով սալիկները հավելվածներից են։"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "CONNECTED"
+msgstr "ՄԻԱՑՎԱԾ"
+
+msgid "AVAILABLE"
+msgstr "ՀԱՍԱՆԵԼԻ"
+
+msgid "WI-FI IS OFF"
+msgstr "WI-FI-Ն ԱՆՋԱՏՎԱԾ Է"
+
+msgid "Scanning"
+msgstr "Որոնում"
+
+msgid "Wi-Fi settings"
+msgstr "Wi-Fi-ի կարգավորումներ"
+
+msgid "Photo"
+msgstr "Լուսանկար"
+
+msgid "Video"
+msgstr "Տեսանյութ"
+
+msgid "Add to home"
+msgstr "Ավելացնել գլխավոր էկրանին"
+
+msgid "Previous page"
+msgstr "Նախորդ էջ"
+
+msgid "Page {} of {}"
+msgstr "Էջ {}/{}"
+
+msgid "Next page"
+msgstr "Հաջորդ էջ"
+
+msgid "Dock slot {}"
+msgstr "Դոկի դիրք {}"
+
+msgid "Widgets"
+msgstr "Վիջեթներ"
+
+msgid "Apps"
+msgstr "Հավելվածներ"
+
+msgid "Add {} {}"
+msgstr "Ավելացնել {} {}"
+
+msgid "Leave empty"
+msgstr "Թողնել դատարկ"
+
+msgid "Remove"
+msgstr "Հեռացնել"
+
+msgid "No notifications"
+msgstr "Ծանուցումներ չկան"
+
+msgid "Nothing on home yet: long-press here, then Edit home"
+msgstr "Գլխավոր էկրանը դատարկ է՝ երկար սեղմեք այստեղ, ապա՝ «Փոխել գլխավորը»"
+
+msgid "Edit home"
+msgstr "Փոխել գլխավորը"
+
+msgid "Wallpaper"
+msgstr "Պաստառ"
+
+msgid "Remove from home"
+msgstr "Հեռացնել գլխավորից"
+
+msgid "Songs"
+msgstr "Երգեր"
+
+msgid "Albums"
+msgstr "Ալբոմներ"
+
+msgid "Artists"
+msgstr "Կատարողներ"
+
+msgid "This week · {} photos"
+msgstr "Այս շաբաթ · {} լուսանկար"
+
+msgid "No open apps"
+msgstr "Բաց հավելվածներ չկան"
+
+msgid "Close {}"
+msgstr "Փակել {}"
+
+msgid "Options"
+msgstr "Ընտրանքներ"
+
+msgid "Close all"
+msgstr "Փակել բոլորը"
+
+msgid "Modem unavailable · Retry"
+msgstr "Մոդեմն անհասանելի է · Կրկնել"
+
+msgid "SIM blocked"
+msgstr "SIM-ն արգելափակված է"
+
+msgid "Unlock SIM"
+msgstr "Ապակողպել SIM-ը"
+
+msgid "{} PIN attempts remaining"
+msgstr "Մնացել է PIN-ի {} փորձ"
+
+msgid "Unlock the SIM with your carrier's PUK procedure."
+msgstr "Ապակողպեք SIM-ն օպերատորի PUK կոդով։"
+
+msgid "Enter the SIM PIN"
+msgstr "Մուտքագրեք SIM-ի PIN-ը"
+
+msgid "PIN"
+msgstr "PIN"
+
+msgid "Unlock"
+msgstr "Ապակողպել"
+
+msgid "Not now"
+msgstr "Ոչ հիմա"
+
+msgid "Buttons"
+msgstr "Կոճակներ"
+
+msgid "N9 gestures"
+msgstr "N9 ժեստեր"
+
+msgid "Gestures"
+msgstr "Ժեստեր"
+
+msgid "Phone"
+msgstr "Հեռախոս"
+
+msgid "Contacts"
+msgstr "Կոնտակտներ"
+
+msgid "Browser"
+msgstr "Դիտարկիչ"
+
+msgid "Camera"
+msgstr "Տեսախցիկ"
+
+msgid "Photos"
+msgstr "Լուսանկարներ"
+
+msgid "Now playing"
+msgstr "Հիմա հնչում է"
+
+msgid "Calendar"
+msgstr "Օրացույց"
+
+msgid "Clock"
+msgstr "Ժամացույց"
+
+msgid "Files"
+msgstr "Ֆայլեր"
+
+msgid "Terminal"
+msgstr "Տերմինալ"
+
+msgid "Dev tools"
+msgstr "Dev tools"
+
+msgid "UI kit"
+msgstr "UI հավաքածու"
+
+msgid "Classic apps"
+msgstr "Դասականներ"
+
+msgid "Messages"
+msgstr "Նամակներ"
+
+msgid "Night"
+msgstr "Գիշեր"
+
+msgid "Black"
+msgstr "Սև"
+
+msgid "Graphite"
+msgstr "Գրաֆիտ"
+
+msgid "Blue"
+msgstr "Կապույտ"
+
+msgid "Green"
+msgstr "Կանաչ"
+
+msgid "Plum"
+msgstr "Սալոր"
+
+msgid "Amber"
+msgstr "Սաթ"
+
+msgid "Dusk"
+msgstr "Մթնշաղ"
+
+msgid "January"
+msgstr "Հունվար"
+
+msgid "February"
+msgstr "Փետրվար"
+
+msgid "March"
+msgstr "Մարտ"
+
+msgid "April"
+msgstr "Ապրիլ"
+
+msgid "May"
+msgstr "Մայիս"
+
+msgid "June"
+msgstr "Հունիս"
+
+msgid "July"
+msgstr "Հուլիս"
+
+msgid "August"
+msgstr "Օգոստոս"
+
+msgid "September"
+msgstr "Սեպտեմբեր"
+
+msgid "October"
+msgstr "Հոկտեմբեր"
+
+msgid "November"
+msgstr "Նոյեմբեր"
+
+msgid "December"
+msgstr "Դեկտեմբեր"
+
+# L1a review: the date picker's weekday initials (msgctxt = the day: T and S repeat in English)
+msgctxt "Monday"
+msgid "M"
+msgstr "Ե"
+
+msgctxt "Tuesday"
+msgid "T"
+msgstr "Ե"
+
+msgctxt "Wednesday"
+msgid "W"
+msgstr "Չ"
+
+msgctxt "Thursday"
+msgid "T"
+msgstr "Հ"
+
+msgctxt "Friday"
+msgid "F"
+msgstr "Ու"
+
+msgctxt "Saturday"
+msgid "S"
+msgstr "Շ"
+
+msgctxt "Sunday"
+msgid "S"
+msgstr "Կ"
+
+# L1b: Settings (NEOSET), crates/settings-ui/ui
+
+msgid "{}, not yet"
+msgstr "{}, դեռ ոչ"
+
+msgid "Colours"
+msgstr "Գույներ"
+
+msgid "Pictures"
+msgstr "Նկարներ"
+
+msgid "From Files"
+msgstr "Ֆայլերից"
+
+msgid "From Photos"
+msgstr "Լուսանկարներից"
+
+msgid "A tap applies it to home at once. Pictures are JPEG, PNG, GIF, WebP or BMP from C: or E:, scaled to fill the screen. From Photos: not yet."
+msgstr "Հպումն անմիջապես կիրառում է այն գլխավոր էկրանին։ Նկարները JPEG, PNG, GIF, WebP կամ BMP են՝ C:-ից կամ E:-ից, ձգված ամբողջ էկրանով։ Լուսանկարներից՝ դեռ ոչ։"
+
+msgid "Preview"
+msgstr "Նախադիտում"
+
+msgid "Preview at {}"
+msgstr "Նախադիտում՝ {}"
+
+msgid "Running late, see you at 7?"
+msgstr "Ուշանում եմ, 7-ի՞ն հանդիպենք"
+
+msgid "Lists, messages and settings follow this size."
+msgstr "Ցանկերը, հաղորդագրություններն ու կարգավորումները հետևում են այս չափին։"
+
+msgid "Size"
+msgstr "Չափ"
+
+msgid "The status bar and the keys keep their size. Settings, home and the shade follow at once; other apps when they update."
+msgstr "Կարգավիճակի գոտին և ստեղները պահում են իրենց չափը։ Կարգավորումները, գլխավոր էկրանը և վահանակը փոխվում են անմիջապես, մյուս հավելվածները՝ թարմացվելիս։"
+
+msgid "Disconnect"
+msgstr "Անջատվել"
+
+msgid "Forget"
+msgstr "Մոռանալ"
+
+msgid "Use for"
+msgstr "Օգտագործել"
+
+msgid "Audio"
+msgstr "Աուդիո"
+
+msgid "Music and media · Not yet (D14)"
+msgstr "Երաժշտություն և մեդիա · Դեռ ոչ (D14)"
+
+msgid "Calls"
+msgstr "Զանգեր"
+
+msgid "Phone calls · Not yet (D14)"
+msgstr "Հեռախոսազանգեր · Դեռ ոչ (D14)"
+
+msgid "Input"
+msgstr "Ներածում"
+
+msgid "Not offered"
+msgstr "Չի առաջարկվում"
+
+msgid "Rename"
+msgstr "Վերանվանել"
+
+msgid "{} · Not yet (D14)"
+msgstr "{} · Դեռ ոչ (D14)"
+
+msgid "Not yet (D14): connections, profiles and names come with the Bluetooth stack."
+msgstr "Դեռ ոչ (D14)՝ միացումները, պրոֆիլները և անունները կգան Bluetooth ստեկի հետ։"
+
+msgid "Pair with {}?"
+msgstr "Զուգակցե՞լ {}-ի հետ"
+
+msgid "Check that {} shows the same code."
+msgstr "Ստուգեք, որ {}-ը ցույց է տալիս նույն կոդը։"
+
+msgid "Paired devices can reach your calls and audio. Not yet (D14): pairing comes with the Bluetooth stack."
+msgstr "Զուգակցված սարքերը հասանելիություն ունեն ձեր զանգերին և ձայնին։ Դեռ ոչ (D14)՝ զուգակցումը կգա Bluetooth ստեկի հետ։"
+
+msgid "Pair"
+msgstr "Զուգակցել"
+
+msgid "Wireless"
+msgstr "Անլար"
+
+msgid "Connected to {}"
+msgstr "Միացված է՝ {}"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "On · no driver yet"
+msgstr "Միացված · դրայվեր դեռ չկա"
+
+msgid "Mobile"
+msgstr "Բջջային"
+
+msgid "Mobile data"
+msgstr "Բջջային տվյալներ"
+
+msgid "Airplane mode"
+msgstr "Ավիառեժիմ"
+
+msgid "Turning radio off…"
+msgstr "Ռադիոն անջատվում է…"
+
+msgid "Radio off"
+msgstr "Ռադիոն անջատված է"
+
+msgid "Radio on"
+msgstr "Ռադիոն միացված է"
+
+msgid "Waiting for radio"
+msgstr "Ռադիոյի սպասում"
+
+msgid "Wi-Fi and Bluetooth can be turned back on while airplane mode stays on."
+msgstr "Wi-Fi-ն ու Bluetooth-ը կարելի է նորից միացնել՝ ավիառեժիմը չանջատելով։"
+
+msgid "SIM"
+msgstr "SIM"
+
+msgid "SIM card & operator"
+msgstr "SIM քարտ և օպերատոր"
+
+msgid "No operator"
+msgstr "Օպերատոր չկա"
+
+msgid "SIM card lock"
+msgstr "SIM քարտի կողպում"
+
+msgid "Data"
+msgstr "Տվյալներ"
+
+msgid "{} · roaming"
+msgstr "{} · ռոումինգ"
+
+msgid "Network mode"
+msgstr "Ցանցի ռեժիմ"
+
+msgid "Not yet (D13)"
+msgstr "Դեռ ոչ (D13)"
+
+msgid "Roaming"
+msgstr "Ռոումինգ"
+
+msgid "Access point names"
+msgstr "Մուտքի կետեր (APN)"
+
+msgid "Data usage"
+msgstr "Տվյալների օգտագործում"
+
+msgid "Visible to nearby devices"
+msgstr "Տեսանելի մոտակա սարքերին"
+
+msgid "Not yet (D14)"
+msgstr "Դեռ ոչ (D14)"
+
+msgid "Paired devices"
+msgstr "Զուգակցված սարքեր"
+
+msgid "No driver yet: the switch is saved and takes effect once Bluetooth works (B3). Pairing and devices come then."
+msgstr "Դրայվեր դեռ չկա՝ անջատիչը պահվում է և կգործի, երբ Bluetooth-ն աշխատի (B3)։ Զուգակցումն ու սարքերը կգան այդ ժամանակ։"
+
+msgid "Appearance"
+msgstr "Արտաքին տեսք"
+
+msgid "Dark theme"
+msgstr "Մուգ թեմա"
+
+msgid "Font size"
+msgstr "Տառաչափ"
+
+msgid "Screen timeout"
+msgstr "Էկրանի անջատում"
+
+msgid "Power menu"
+msgstr "Սնուցման ընտրացանկ"
+
+msgid "Navigation"
+msgstr "Նավարկում"
+
+msgid "Swipe down closes apps"
+msgstr "Սահեցումը ներքև փակում է հավելվածը"
+
+msgid "Gestures and N9 gestures only"
+msgstr "Միայն Ժեստեր և N9 ժեստեր"
+
+msgid "Top edge on an app"
+msgstr "Վերին եզրը հավելվածում"
+
+msgid "Open apps columns"
+msgstr "Բաց հավելվածների սյունակներ"
+
+msgid "Home style"
+msgstr "Գլխավոր էկրանի ոճ"
+
+msgid "Or long-press home"
+msgstr "Կամ երկար սեղմեք գլխավոր էկրանին"
+
+msgid "The top edge over an app closes it; a tap on the status bar opens the shade. Switching may resize open apps once."
+msgstr "Հավելվածի վրա վերին եզրը փակում է այն, իսկ կարգավիճակի գոտու հպումը բացում է վահանակը։ Փոխելիս բաց հավելվածների չափը կարող է մեկ անգամ փոխվել։"
+
+msgid "The top edge opens the shade in every mode. Switching may resize open apps once."
+msgstr "Վերին եզրը բոլոր ռեժիմներում բացում է վահանակը։ Փոխելիս բաց հավելվածների չափը կարող է մեկ անգամ փոխվել։"
+
+msgid "Active"
+msgstr "Ակտիվ"
+
+msgid "Profiles"
+msgstr "Պրոֆիլներ"
+
+msgid "Add profile"
+msgstr "Ավելացնել պրոֆիլ"
+
+msgid "The shade's Silent tile and the power menu switch profiles too."
+msgstr "Պրոֆիլները փոխում են նաև վահանակի «Անձայն» սալիկը և սնուցման ընտրացանկը։"
+
+msgid "Apps, games and the volume keys outside a call"
+msgstr "Հավելվածներ, խաղեր և ձայնի ստեղները զանգից դուրս"
+
+msgid "Quieter"
+msgstr "Ավելի ցածր"
+
+msgid "Louder"
+msgstr "Ավելի բարձր"
+
+msgid "Play media on"
+msgstr "Մեդիայի ելք"
+
+msgid "Microphone"
+msgstr "Խոսափող"
+
+msgid "For recordings (calls use the main one)"
+msgstr "Ձայնագրման համար (զանգերն օգտագործում են հիմնականը)"
+
+msgid "Test sound"
+msgstr "Փորձնական ձայն"
+
+msgid "Record and play back"
+msgstr "Ձայնագրել և լսել"
+
+msgid "{} · USB {}"
+msgstr "{} · USB {}"
+
+msgid "Battery voltage: {}"
+msgstr "Մարտկոցի լարում՝ {}"
+
+msgid "Reported by the PMIC · battery profile unverified"
+msgstr "Ըստ PMIC-ի · մարտկոցի պրոֆիլը ստուգված չէ"
+
+msgid "Battery level · last 24 hours"
+msgstr "Մարտկոցի լիցք · վերջին 24 ժամ"
+
+msgid "24 hours ago"
+msgstr "24 ժամ առաջ"
+
+msgid "Now"
+msgstr "Հիմա"
+
+msgid "0–100% · one sample per minute. Gaps mean no reading; history begins with real observations."
+msgstr "0–100% · րոպեում մեկ չափում։ Բացերը նշանակում են, որ ցուցմունք չկա, պատմությունը սկսվում է իրական չափումներից։"
+
+msgid "Saving"
+msgstr "Խնայում"
+
+msgid "Battery saver"
+msgstr "Էներգախնայում"
+
+msgid "Dims the screen"
+msgstr "Մգացնում է էկրանը"
+
+msgid "Show percentage"
+msgstr "Ցույց տալ տոկոսը"
+
+msgid "In the status bar"
+msgstr "Կարգավիճակի գոտում"
+
+msgid "Battery usage"
+msgstr "Մարտկոցի օգտագործում"
+
+msgid "Screen-on time: {}"
+msgstr "Էկրանի աշխատաժամ՝ {}"
+
+msgid "Level and time on battery"
+msgstr "Լիցքը և աշխատաժամը մարտկոցով"
+
+msgid "No data yet. The record starts with the first readings after the phone starts."
+msgstr "Տվյալներ դեռ չկան։ Գրառումը սկսվում է հեռախոսը միացնելուց հետո առաջին ցուցմունքներից։"
+
+msgid "Screen-on time"
+msgstr "Էկրանի աշխատաժամ"
+
+msgid "Not recorded yet"
+msgstr "Դեռ գրանցված չէ"
+
+msgid "By app"
+msgstr "Ըստ հավելվածի"
+
+msgid "Not yet (D16): shares per app need a calibrated energy model."
+msgstr "Դեռ ոչ (D16)՝ ըստ հավելվածի բաժինների համար պետք է չափաբերված էներգիայի մոդել։"
+
+msgid "Use {}"
+msgstr "Օգտագործել {}"
+
+msgid "Offline turns the mobile network, Wi-Fi and Bluetooth off, and sounds like General. Leaving it turns them back on."
+msgstr "«Անցանց»-ն անջատում է բջջային ցանցը, Wi-Fi-ն ու Bluetooth-ը, իսկ ձայները նույնն են, ինչ «Ընդհանուր»-ում։ Դուրս գալիս դրանք նորից միանում են։"
+
+msgid "Ringtone"
+msgstr "Զանգի մեղեդի"
+
+msgid "Calls vibrate only, so Vibrate stays on."
+msgstr "Զանգերը միայն թրթռում են, ուստի թրթռոցը մնում է միացված։"
+
+msgid "A tone you pick plays once, at the media volume; calls ring at the ring volume."
+msgstr "Ընտրած մեղեդին հնչում է մեկ անգամ՝ մեդիայի ձայնով, զանգերը՝ զանգի ձայնով։"
+
+msgid "Ring"
+msgstr "Զանգ"
+
+msgid "The ringtone sounds"
+msgstr "Զանգի մեղեդին հնչում է"
+
+msgid "Silent: no ringing"
+msgstr "Անձայն՝ առանց զանգի"
+
+msgid "Ring volume"
+msgstr "Զանգի ձայն"
+
+msgid "0 to 10"
+msgstr "0-ից 10"
+
+msgid "Messages & touch"
+msgstr "Հաղորդագրություններ և հպում"
+
+msgid "Message tone"
+msgstr "Հաղորդագրության ազդանշան"
+
+msgid "Keypad tones"
+msgstr "Ստեղների ձայներ"
+
+msgid "Vibrate on touch"
+msgstr "Թրթռոց հպելիս"
+
+msgid "Activate"
+msgstr "Ակտիվացնել"
+
+msgid "Change"
+msgstr "Փոխել"
+
+msgid "Rename profile"
+msgstr "Վերանվանել պրոֆիլը"
+
+msgid "Name"
+msgstr "Անուն"
+
+msgid "Add"
+msgstr "Ավելացնել"
+
+msgid "Rename or delete {}"
+msgstr "Վերանվանել կամ ջնջել {}"
+
+msgid "Pause {}"
+msgstr "Դադարեցնել {}"
+
+msgid "Play {}"
+msgstr "Նվագարկել {}"
+
+msgid "Built in"
+msgstr "Ներկառուցված"
+
+msgid "Vibrate only"
+msgstr "Միայն թրթռոց"
+
+msgid "Your sounds"
+msgstr "Ձեր ձայները"
+
+msgid "Add from Files"
+msgstr "Ավելացնել Ֆայլերից"
+
+msgid "WAV from C: or E:"
+msgstr "WAV՝ C:-ից կամ E:-ից"
+
+msgid "▶ plays a tone at the profile's ring volume (the media volume applies too); leaving the page stops it. A tap chooses it; on your sounds the More button (or a long press) renames or deletes one. Your sounds ring for 2 s, then again."
+msgstr "▶-ը նվագարկում է մեղեդին պրոֆիլի զանգի ձայնով (կիրառվում է նաև մեդիայի ձայնը), էջից դուրս գալը կանգնեցնում է այն։ Հպումն ընտրում է այն, իսկ ձեր ձայների «Ավելին» կոճակը (կամ երկար սեղմումը) վերանվանում կամ ջնջում է։ Ձեր ձայները հնչում են 2 վ, ապա՝ կրկին։"
+
+msgid "Deleting it puts the profiles that use it back on the built-in ringtone."
+msgstr "Ջնջելիս այն օգտագործող պրոֆիլները կվերադառնան ներկառուցված մեղեդուն։"
+
+msgid "Software"
+msgstr "Ծրագրակազմ"
+
+msgid "Apache-2.0 · the kernel port, the Rust crates and tools; GPL-3.0-only where they link Slint"
+msgstr "Apache-2.0 · միջուկի պորտը, Rust crate-երը և գործիքները, GPL-3.0-only՝ որտեղ կապվում են Slint-ի հետ"
+
+msgid "EPL-1.0; files NeoSymbian changed: EPL-2.0 · the kernel and user side"
+msgstr "EPL-1.0, NeoSymbian-ի փոխած ֆայլերը՝ EPL-2.0 · միջուկը և օգտատիրոջ կողմը"
+
+msgid "GPL-3.0-only · the UI toolkit, and the UI server and apps that link it"
+msgstr "GPL-3.0-only · UI գործիքակազմը, ինչպես նաև այն կապող UI սերվերը և հավելվածները"
+
+msgid "Fonts"
+msgstr "Տառատեսակներ"
+
+msgid "OFL-1.1 · Inter and Noto Sans Armenian, merged"
+msgstr "OFL-1.1 · Inter և Noto Sans Armenian, միավորված"
+
+msgid "Ubuntu-font-1.0 · the terminal"
+msgstr "Ubuntu-font-1.0 · տերմինալը"
+
+msgid "Each licence's text: spdx.org/licenses/<id>.html (Ubuntu Font Licence: ubuntu.com/legal/font-licence)."
+msgstr "Յուրաքանչյուր լիցենզիայի տեքստը՝ spdx.org/licenses/<id>.html (Ubuntu Font Licence՝ ubuntu.com/legal/font-licence)։"
+
+msgid "Lock screen"
+msgstr "Կողպէկրան"
+
+msgid "No lock screen"
+msgstr "Առանց կողպէկրանի"
+
+msgid "Swipe in from any edge"
+msgstr "Սահեցրեք ցանկացած եզրից"
+
+msgid "Lock screen style"
+msgstr "Կողպէկրանի ոճ"
+
+msgid "The PIN keeps the lock on"
+msgstr "PIN-ը պահում է կողպումը"
+
+msgid "Swipe up"
+msgstr "Սահեցում վեր"
+
+msgid "Swipe · any edge"
+msgstr "Սահեցում · ցանկացած եզր"
+
+msgid "The phone opens at once"
+msgstr "Հեռախոսը բացվում է անմիջապես"
+
+msgid "Double-tap to wake"
+msgstr "Կրկնակի հպում՝ արթնացնելու համար"
+
+msgid "Not yet (kernel)"
+msgstr "Դեռ ոչ (միջուկ)"
+
+msgid "Notifications on lock screen"
+msgstr "Ծանուցումները կողպէկրանին"
+
+msgid "Who sent them, not what"
+msgstr "Ով է ուղարկել, ոչ թե ինչ"
+
+msgid "Missed calls, messages"
+msgstr "Բաց թողնված զանգեր, հաղորդագրություններ"
+
+msgid "Security"
+msgstr "Անվտանգություն"
+
+msgid "Asked on wake"
+msgstr "Հարցվում է արթնանալիս"
+
+msgid "SIM PIN lock"
+msgstr "SIM PIN կողպում"
+
+msgid "Mobile network › SIM"
+msgstr "Բջջային ցանց › SIM"
+
+msgid "Top panel"
+msgstr "Վերին վահանակ"
+
+msgid "Tiles"
+msgstr "Սալիկներ"
+
+msgid "Edit"
+msgstr "Փոխել"
+
+msgid "Not yet (protocol 1.22)"
+msgstr "Դեռ ոչ (պրոտոկոլ 1.22)"
+
+msgid "Tap on the status bar"
+msgstr "Հպում կարգավիճակի գոտուն"
+
+msgid "Swipe down on home opens the shade"
+msgstr "Ներքև սահեցումը գլխավոր էկրանին բացում է վահանակը"
+
+msgid "Notifications"
+msgstr "Ծանուցումներ"
+
+msgid "App notifications"
+msgstr "Հավելվածների ծանուցումներ"
+
+msgid "Per app and per channel"
+msgstr "Ըստ հավելվածի և ալիքի"
+
+msgid "Do not disturb"
+msgstr "Չանհանգստացնել"
+
+msgid "Not yet (protocol 1.21)"
+msgstr "Դեռ ոչ (պրոտոկոլ 1.21)"
+
+msgid "Pop-up time"
+msgstr "Ցուցադրման տևողություն"
+
+msgid "How long a banner stays"
+msgstr "Որքան է մնում թռուցիկը"
+
+msgid "Show on lock screen"
+msgstr "Ցույց տալ կողպէկրանին"
+
+msgid "{} notifications"
+msgstr "{}՝ ծանուցումներ"
+
+msgid "This shell doesn't say what each app may do yet (protocol 1.21)."
+msgstr "Այս շելը դեռ չի ասում, թե ինչ կարող է անել յուրաքանչյուր հավելված (պրոտոկոլ 1.21)։"
+
+msgid "Allow notifications"
+msgstr "Թույլատրել ծանուցումները"
+
+msgid "Status bar icon, badge, shade"
+msgstr "Կարգավիճակի գոտու պատկերակ, նշան, վահանակ"
+
+msgid "Banners"
+msgstr "Թռուցիկներ"
+
+msgid "Urgent ones slide down for {} s"
+msgstr "Շտապներն երևում են {} վ"
+
+msgid "Sound"
+msgstr "Ձայն"
+
+msgid "Not yet (NeoModem)"
+msgstr "Դեռ ոչ (NeoModem)"
+
+msgid "Badge on the icon"
+msgstr "Նշան պատկերակին"
+
+msgid "Channels · declared by the app"
+msgstr "Ալիքներ · հայտարարված հավելվածի կողմից"
+
+msgid "The app declares no channels"
+msgstr "Հավելվածն ալիքներ չի հայտարարում"
+
+msgid "Do not disturb holds banners and sounds from apps. Incoming calls and SMS tones come from the modem and still ring."
+msgstr "«Չանհանգստացնել»-ը պահում է հավելվածների թռուցիկներն ու ձայները։ Մուտքային զանգերի և SMS-ների ձայները գալիս են մոդեմից և հնչում են։"
+
+msgid "Network time"
+msgstr "Ցանցի ժամ"
+
+msgid "Automatic time"
+msgstr "Ավտոմատ ժամ"
+
+msgid "Last set: {}"
+msgstr "Վերջին սահմանումը՝ {}"
+
+msgid "Automatic time zone"
+msgstr "Ավտոմատ ժամային գոտի"
+
+msgid "From the mobile network"
+msgstr "Բջջային ցանցից"
+
+msgid "Time zone"
+msgstr "Ժամային գոտի"
+
+msgid "Network"
+msgstr "Ցանց"
+
+msgid "Format"
+msgstr "Ձևաչափ"
+
+msgid "24-hour time"
+msgstr "24-ժամյա ձևաչափ"
+
+msgid "Seconds in the status bar"
+msgstr "Վայրկյանները կարգավիճակի գոտում"
+
+msgid "Uses more battery"
+msgstr "Ավելի շատ լիցք է ծախսում"
+
+msgid "Date in the shade"
+msgstr "Ամսաթիվը վահանակում"
+
+msgid "Date format"
+msgstr "Ամսաթվի ձևաչափ"
+
+msgid "Search cities"
+msgstr "Որոնել քաղաքներ"
+
+msgid "Automatic time zone is off. A city brings its rule, summer time too."
+msgstr "Ավտոմատ ժամային գոտին անջատված է։ Քաղաքը բերում է իր կանոնը, նաև ամառային ժամը։"
+
+msgid "Current"
+msgstr "Ընթացիկ"
+
+msgid "No city by that name."
+msgstr "Այդ անունով քաղաք չկա։"
+
+msgid "Keyboards"
+msgstr "Ստեղնաշարեր"
+
+msgid "Typing"
+msgstr "Մուտքագրում"
+
+msgid "Current language"
+msgstr "Ընթացիկ լեզու"
+
+msgid "Same height for all languages"
+msgstr "Նույն բարձրությունը բոլոր լեզուների համար"
+
+msgid "Shorter ones get a row of digits"
+msgstr "Ավելի ցածրերը ստանում են թվերի շարք"
+
+msgid "Keypress vibration"
+msgstr "Թրթռոց սեղմելիս"
+
+msgid "A short pulse on each key"
+msgstr "Կարճ ազդակ յուրաքանչյուր ստեղնի վրա"
+
+msgid "Word suggestions"
+msgstr "Բառերի առաջարկներ"
+
+msgid "Common words above the keys"
+msgstr "Հաճախակի բառեր ստեղների վերևում"
+
+msgid "Language"
+msgstr "Լեզու"
+
+msgid "Display language"
+msgstr "Ինտերֆեյսի լեզու"
+
+msgid "Clipboard"
+msgstr "Սեղմատախտակ"
+
+msgid "Clear clipboard"
+msgstr "Մաքրել սեղմատախտակը"
+
+msgid "Holds up to 2048 B"
+msgstr "Պահում է մինչև 2048 բայթ"
+
+msgid "Show when an app reads it"
+msgstr "Ցույց տալ, երբ հավելվածը կարդում է այն"
+
+msgid "Toast on CLIP_GET"
+msgstr "Հաղորդում CLIP_GET-ի դեպքում"
+
+msgid "App permissions"
+msgstr "Հավելվածների թույլտվություններ"
+
+msgid "ROM apps: all · on each app's page"
+msgstr "ROM հավելվածներ՝ բոլորը · յուրաքանչյուր հավելվածի էջում"
+
+msgid "Diagnostics"
+msgstr "Ախտորոշում"
+
+msgid "Usage & diagnostics"
+msgstr "Օգտագործում և ախտորոշում"
+
+msgid "Nothing is sent"
+msgstr "Ոչինչ չի ուղարկվում"
+
+msgid "Apps in the ROM get every capability; apps on C: only those they declare. No automatic diagnostics upload: Dev tools shows the log and saves it only when you ask."
+msgstr "ROM-ի հավելվածները ստանում են բոլոր հնարավորությունները, C:-ի հավելվածները՝ միայն իրենց հայտարարածները։ Ախտորոշումն ավտոմատ չի վերբեռնվում՝ «Dev tools»-ը ցույց է տալիս մատյանը և պահում այն միայն ձեր խնդրանքով։"
+
+msgid "Connections"
+msgstr "Կապեր"
+
+msgid "Mobile network"
+msgstr "Բջջային ցանց"
+
+msgid "Device"
+msgstr "Սարք"
+
+msgid "Display"
+msgstr "Էկրան"
+
+msgid "Home & navigation"
+msgstr "Գլխավոր և նավարկում"
+
+msgid "Sounds & profiles"
+msgstr "Ձայն և պրոֆիլ"
+
+msgid "Battery"
+msgstr "Մարտկոց"
+
+msgid "Storage"
+msgstr "Հիշողություն"
+
+msgid "Personal"
+msgstr "Անձնական"
+
+msgid "Lock screen & security"
+msgstr "Կողպէկրան և PIN"
+
+msgid "Date & time"
+msgstr "Ամսաթիվ և ժամ"
+
+msgid "Language & keyboard"
+msgstr "Լեզու և ստեղնաշար"
+
+msgid "Privacy"
+msgstr "Գաղտնիություն"
+
+msgid "System"
+msgstr "Համակարգ"
+
+msgid "Developer options"
+msgstr "Մշակողի համար"
+
+msgid "About phone"
+msgstr "Հեռախոսի մասին"
+
+msgid "Connectivity"
+msgstr "Կապ"
+
+msgid "Sounds"
+msgstr "Ձայներ"
+
+msgid "Time"
+msgstr "Ժամ"
+
+msgid "Developer"
+msgstr "Մշակող"
+
+msgid "About"
+msgstr "Տեղեկանք"
+
+msgid "{n} result"
+msgid_plural "{n} results"
+msgstr[0] "{n} արդյունք"
+msgstr[1] "{n} արդյունք"
+
+msgid "Type to search every setting."
+msgstr "Գրեք՝ բոլոր կարգավորումներում որոնելու համար։"
+
+msgid "Use SIM PIN"
+msgstr "Օգտագործել SIM PIN"
+
+msgid "Ask for the PIN when the phone starts"
+msgstr "Հարցնել PIN-ը հեռախոսը միացնելիս"
+
+msgid "Change SIM PIN"
+msgstr "Փոխել SIM PIN-ը"
+
+msgid "4 to 8 digits"
+msgstr "4-ից 8 թվանշան"
+
+msgid "Turn on Use SIM PIN first"
+msgstr "Նախ միացրեք «Օգտագործել SIM PIN»-ը"
+
+msgid "PIN attempts left"
+msgstr "Մնացած PIN փորձեր"
+
+msgid "Unknown"
+msgstr "Անհայտ"
+
+msgid "Waiting for the SIM's answer…"
+msgstr "Սպասում ենք SIM-ի պատասխանին…"
+
+msgid "Turn on SIM PIN"
+msgstr "Միացնել SIM PIN-ը"
+
+msgid "Turn off SIM PIN"
+msgstr "Անջատել SIM PIN-ը"
+
+msgid "{} A wrong PIN uses one; with none left the SIM needs your carrier's PUK, which Settings can't enter."
+msgstr "{} Սխալ PIN-ը ծախսում է մեկ փորձ, իսկ երբ փորձեր չեն մնում, SIM-ին պետք է օպերատորի PUK կոդը, որը Կարգավորումները չեն կարող մուտքագրել։"
+
+msgid "The SIM doesn't say how many attempts are left."
+msgstr "SIM-ը չի հայտնում, թե քանի փորձ է մնացել։"
+
+msgid "{n} attempt left."
+msgid_plural "{n} attempts left."
+msgstr[0] "Մնաց {n} փորձ։"
+msgstr[1] "Մնաց {n} փորձ։"
+
+msgid "Current PIN"
+msgstr "Ընթացիկ PIN"
+
+msgid "SIM PIN"
+msgstr "SIM PIN"
+
+msgid "Current SIM PIN"
+msgstr "Ընթացիկ SIM PIN"
+
+msgid "New PIN (4 to 8 digits)"
+msgstr "Նոր PIN (4–8 թվանշան)"
+
+msgid "New SIM PIN"
+msgstr "Նոր SIM PIN"
+
+msgid "New PIN again"
+msgstr "Նոր PIN-ը կրկին"
+
+msgid "New SIM PIN again"
+msgstr "Նոր SIM PIN-ը կրկին"
+
+msgid "Checking…"
+msgstr "Ստուգում…"
+
+msgid "Turn on"
+msgstr "Միացնել"
+
+msgid "Turn off"
+msgstr "Անջատել"
+
+msgid "used"
+msgstr "զբաղված"
+
+msgid "Drive"
+msgstr "Սկավառակ"
+
+msgid "File system"
+msgstr "Ֆայլային համակարգ"
+
+msgid "Open in Files"
+msgstr "Բացել Ֆայլերում"
+
+msgid "Eject for USB"
+msgstr "Հանել՝ USB-ի համար"
+
+msgid "Eject unmounts E: here so a PC can use it. C: stays mounted, so the system and apps keep running. Not yet (FS6)."
+msgstr "«Հանել»-ն այստեղ ապամոնտաժում է E:-ն, որպեսզի համակարգիչը կարողանա օգտագործել այն։ C:-ն մնում է մոնտաժված, ուստի համակարգը և հավելվածները շարունակում են աշխատել։ Դեռ ոչ (FS6)։"
+
+msgid "Drives"
+msgstr "Սկավառակներ"
+
+msgid "USB"
+msgstr "USB"
+
+msgid "Share E: over USB"
+msgstr "Տրամադրել E:-ն USB-ով"
+
+msgid "Not yet (FS6) · E: would unmount here"
+msgstr "Դեռ ոչ (FS6) · E:-ն այստեղ կապամոնտաժվեր"
+
+msgid "C: and E: by kind"
+msgstr "C: և E:՝ ըստ տեսակի"
+
+msgid "Counting…"
+msgstr "Հաշվում…"
+
+msgid "Recount"
+msgstr "Վերահաշվել"
+
+msgid "Open Files"
+msgstr "Բացել Ֆայլերը"
+
+msgid "Browse C:, E: and the rest"
+msgstr "Դիտել C:, E: և մնացածը"
+
+msgid "{n} app"
+msgid_plural "{n} apps"
+msgstr[0] "{n} հավելված"
+msgstr[1] "{n} հավելված"
+
+msgid "ROM · has its own settings"
+msgstr "ROM · ունի իր կարգավորումները"
+
+msgid "ROM"
+msgstr "ROM"
+
+msgid "S60 app"
+msgstr "S60 հավելված"
+
+msgid "{} of {} classic apps: the rest didn't fit in the Classic apps list either."
+msgstr "{} դասական ծրագիր {}-ից՝ մնացածը չտեղավորվեց նաև «Դասականներ» ցանկում։"
+
+msgid "Classic apps are listed once Classic apps has been opened since the phone started."
+msgstr "Դասական ծրագրերը ցուցակվում են, երբ հեռախոսը միացնելուց հետո «Դասականներ»-ը բացվել է։"
+
+msgid "Open Classic apps"
+msgstr "Բացել «Դասականներ»"
+
+msgid "This UI server can't list classic apps."
+msgstr "Այս UI սերվերը չի կարող ցուցակել դասական ծրագրերը։"
+
+msgid "Key pads for classic apps"
+msgstr "Ստեղնահարթակներ դասական ծրագրերի համար"
+
+msgid "Pads, buttons and vibration for S60 apps"
+msgstr "Հարթակներ, կոճակներ և թրթռոց S60 հավելվածների համար"
+
+msgid "Open {}"
+msgstr "Բացել {}"
+
+msgid "In the phone's ROM"
+msgstr "Հեռախոսի ROM-ում"
+
+msgid "Storage used"
+msgstr "Զբաղեցված հիշողություն"
+
+msgid "Clear data"
+msgstr "Մաքրել տվյալները"
+
+msgid "App"
+msgstr "Հավելված"
+
+msgid "Open app settings"
+msgstr "Բացել հավելվածի կարգավորումները"
+
+msgid "{} settings"
+msgstr "{}՝ կարգավորումներ"
+
+msgid "Stop app"
+msgstr "Կանգնեցնել հավելվածը"
+
+msgid "Running · closes it now; what isn't saved is lost"
+msgstr "Աշխատում է · կփակվի հիմա, չպահվածը կկորի"
+
+msgid "Not running"
+msgstr "Չի աշխատում"
+
+msgid "Permissions"
+msgstr "Թույլտվություններ"
+
+msgid "Capabilities"
+msgstr "Հնարավորություններ"
+
+msgid "Each reset asks first, then restarts the phone. Contacts, messages, alarms, files and apps stay."
+msgstr "Յուրաքանչյուր զրոյացում նախ հարցնում է, ապա վերագործարկում հեռախոսը։ Կոնտակտները, հաղորդագրությունները, զարթուցիչները, ֆայլերը և հավելվածները մնում են։"
+
+msgid "Reset network settings"
+msgstr "Զրոյացնել ցանցի կարգավորումները"
+
+msgid "Wi-Fi networks · BT, APN not yet (D19)"
+msgstr "Wi-Fi ցանցեր · BT, APN՝ դեռ ոչ (D19)"
+
+msgid "Reset settings"
+msgstr "Զրոյացնել կարգավորումները"
+
+msgid "Back to defaults; sound profiles stay"
+msgstr "Վերադարձ լռելյայնին, ձայնային պրոֆիլները մնում են"
+
+msgid "Erase"
+msgstr "Ջնջել"
+
+msgid "Erase C:"
+msgstr "Ջնջել C:-ն"
+
+msgid "Not yet (D19) · needs the recovery step"
+msgstr "Դեռ ոչ (D19) · պետք է վերականգնման քայլը"
+
+msgid "An S60 app, run by the Classic apps bridge."
+msgstr "S60 հավելված, որն աշխատում է «Դասականներ» կամրջով։"
+
+msgid "In the phone's ROM."
+msgstr "Հեռախոսի ROM-ում։"
+
+msgid "Open"
+msgstr "Բացել"
+
+# the Wi-Fi security choice (no password), not the verb
+msgctxt "Wi-Fi security"
+msgid "Open"
+msgstr "Բաց"
+
+msgid "App settings"
+msgstr "Հավելվածի կարգավորումներ"
+
+msgid "Vibration"
+msgstr "Թրթռոց"
+
+msgid "Key vibration"
+msgstr "Ստեղների թրթռոց"
+
+msgid "Vibration strength"
+msgstr "Թրթռոցի ուժգնություն"
+
+msgid "Pads"
+msgstr "Հարթակներ"
+
+msgid "Default pad for new apps"
+msgstr "Լռելյայն հարթակ նոր հավելվածների համար"
+
+msgid "Auto · games get Gamepad"
+msgstr "Ավտո · խաղերին՝ Gamepad"
+
+msgid "Gamepad directions"
+msgstr "Gamepad-ի ուղղություններ"
+
+msgid "Gamepad A button"
+msgstr "Gamepad-ի A կոճակ"
+
+msgid "Gamepad B button"
+msgstr "Gamepad-ի B կոճակ"
+
+msgid "Left-handed gamepad"
+msgstr "Ձախլիկի gamepad"
+
+msgid "Swaps the d-pad and the buttons"
+msgstr "Փոխում է d-pad-ի և կոճակների տեղերը"
+
+msgid "Open games in the console"
+msgstr "Բացել խաղերը կոնսոլում"
+
+msgid "Landscape: d-pad left, buttons right"
+msgstr "Հորիզոնական՝ d-pad-ը ձախ, կոճակներն աջ"
+
+msgid "Reset remembered pads"
+msgstr "Զրոյացնել հիշված հարթակները"
+
+msgid "Debugging"
+msgstr "Վրիպազերծում"
+
+msgid "USB debugging"
+msgstr "USB վրիպազերծում"
+
+msgid "Second USB port · phone.py sh"
+msgstr "Երկրորդ USB պորտ · phone.py sh"
+
+msgid "Logs"
+msgstr "Մատյաններ"
+
+msgid "Kernel log"
+msgstr "Միջուկի մատյան"
+
+msgid "Live, in Dev tools › Console"
+msgstr "Ուղիղ, «Dev tools» › Կոնսոլ"
+
+msgid "Save logs"
+msgstr "Պահել մատյանները"
+
+msgid "To E:\\logs (C:\\logs without E:), in Dev tools"
+msgstr "E:\\logs (առանց E:-ի՝ C:\\logs), «Dev tools»-ում"
+
+msgid "Console overlay"
+msgstr "Կոնսոլի շերտ"
+
+msgid "The kernel console over the screen"
+msgstr "Միջուկի կոնսոլն էկրանի վրա"
+
+msgid "Show touches"
+msgstr "Ցույց տալ հպումները"
+
+msgid "A dot under each finger"
+msgstr "Կետ յուրաքանչյուր մատի տակ"
+
+msgid "Tools"
+msgstr "Գործիքներ"
+
+msgid "Open Dev tools"
+msgstr "Բացել «Dev tools»"
+
+msgid "Devices, the kernel log, processes, saving logs"
+msgstr "Սարքեր, միջուկի մատյան, պրոցեսներ, մատյանների պահում"
+
+msgid "Developer preview · neoui"
+msgstr "Մշակողի նախադիտում · neoui"
+
+msgid "EKA2 on AArch64 (ILP32) · 2010 user side"
+msgstr "EKA2 AArch64-ի վրա (ILP32) · 2010-ի օգտատիրոջ կողմ"
+
+msgid "Model"
+msgstr "Մոդել"
+
+msgid "Kernel"
+msgstr "Միջուկ"
+
+msgid "User side"
+msgstr "Օգտատիրոջ կողմ"
+
+msgid "UI"
+msgstr "UI"
+
+msgid "Active slot"
+msgstr "Ակտիվ սլոտ"
+
+msgid "Build"
+msgstr "Կառուցում"
+
+msgid "Licences"
+msgstr "Լիցենզիաներ"
+
+msgid "Apache-2.0 · EPL · GPL-3.0 (Slint) · fonts"
+msgstr "Apache-2.0 · EPL · GPL-3.0 (Slint) · տառատեսակներ"
+
+msgid "Check for updates"
+msgstr "Ստուգել թարմացումները"
+
+msgid "Slot {} · Update service unavailable"
+msgstr "Սլոտ {} · Թարմացման ծառայությունն անհասանելի է"
+
+msgid "Slot unavailable · Update service unavailable"
+msgstr "Սլոտն անհասանելի է · Թարմացման ծառայությունն անհասանելի է"
+
+msgid "Network settings, settings"
+msgstr "Ցանցի կարգավորումներ, կարգավորումներ"
+
+msgid "Network name"
+msgstr "Ցանցի անուն"
+
+msgid "Password"
+msgstr "Գաղտնաբառ"
+
+msgid "The network doesn't show its name, so the phone asks for it by name when it scans. Save joins it."
+msgstr "Ցանցը չի ցուցադրում իր անունը, ուստի հեռախոսը որոնելիս այն փնտրում է անունով։ «Պահել»-ը միանում է դրան։"
+
+msgid "Not yet (D12): the Wi-Fi driver can't scan for a network by name yet."
+msgstr "Դեռ ոչ (D12)՝ Wi-Fi դրայվերը դեռ չի կարող ցանց որոնել անունով։"
+
+msgid "Current network"
+msgstr "Ընթացիկ ցանց"
+
+msgid "Available networks"
+msgstr "Հասանելի ցանցեր"
+
+msgid "Searching…"
+msgstr "Որոնում…"
+
+msgid "Looking for networks…"
+msgstr "Ցանցերի որոնում…"
+
+msgid "No networks found. Tap refresh to search again."
+msgstr "Ցանցեր չեն գտնվել։ Հպեք թարմացնելուն՝ կրկին որոնելու համար։"
+
+msgid "{n} hidden network nearby"
+msgid_plural "{n} hidden networks nearby"
+msgstr[0] "Մոտակայքում՝ {n} թաքնված ցանց"
+msgstr[1] "Մոտակայքում՝ {n} թաքնված ցանց"
+
+msgid "Add hidden network"
+msgstr "Ավելացնել թաքնված ցանց"
+
+msgid "Not yet (D12)"
+msgstr "Դեռ ոչ (D12)"
+
+msgid "Turn on Wi-Fi to see available networks."
+msgstr "Միացրեք Wi-Fi-ը՝ հասանելի ցանցերը տեսնելու համար։"
+
+msgid "Saved networks"
+msgstr "Պահված ցանցեր"
+
+msgid "The phone rejoins these networks when it sees them. It keeps each network's key, never the password."
+msgstr "Հեռախոսը կրկին միանում է այս ցանցերին, երբ տեսնում է դրանք։ Այն պահում է յուրաքանչյուր ցանցի բանալին, երբեք՝ գաղտնաբառը։"
+
+msgid "No saved networks. A network is saved once the phone joins it with its password."
+msgstr "Պահված ցանցեր չկան։ Ցանցը պահվում է, երբ հեռախոսը միանում է դրան գաղտնաբառով։"
+
+msgid "The Wi-Fi service here is too old to list its networks."
+msgstr "Այստեղի Wi-Fi ծառայությունը չափազանց հին է՝ իր ցանցերը ցուցակելու համար։"
+
+msgid "Stored in C:\\private\\e0004002\\wifi.dat"
+msgstr "Պահվում է C:\\private\\e0004002\\wifi.dat-ում"
+
+msgid "Signal {} · {} · {} · channel {}"
+msgstr "Ազդանշան {} · {} · {} · ալիք {}"
+
+msgid "Secured (WPA2/WPA3)"
+msgstr "Պաշտպանված (WPA2/WPA3)"
+
+msgid "Connected"
+msgstr "Միացված է"
+
+msgid "Connecting…"
+msgstr "Միանում է…"
+
+msgid "Connect"
+msgstr "Միանալ"
+
+msgid "Sign in"
+msgstr "Մուտք գործել"
+
+msgid "DEFAULT"
+msgstr "ԼՌԵԼՅԱՅՆ"
+
+msgid "ACTIVE PROFILE"
+msgstr "ԱԿՏԻՎ ՊՐՈՖԻԼ"
+
+msgid "Change {}"
+msgstr "Փոխել {}"
+
+msgid "Search settings"
+msgstr "Որոնել կարգավորումներում"
+
+msgid "View as list"
+msgstr "Դիտել ցանկով"
+
+msgid "View as grid"
+msgstr "Դիտել վանդակներով"
+
+msgid "None"
+msgstr "Ոչ մի"
+
+msgid "Swipe"
+msgstr "Սահեցում"
+
+msgid "Change PIN"
+msgstr "Փոխել PIN-ը"
+
+msgid "Remove PIN"
+msgstr "Հեռացնել PIN-ը"
+
+msgid "Big buttons; hold to power off or restart"
+msgstr "Մեծ կոճակներ, պահեք՝ անջատելու կամ վերագործարկելու համար"
+
+msgid "Profiles, Power off, Restart"
+msgstr "Պրոֆիլներ, Անջատել, Վերագործարկել"
+
+msgid "Weekday, day and month"
+msgstr "Շաբաթվա օր, օր և ամիս"
+
+msgid "Day.month.year"
+msgstr "Օր.ամիս.տարի"
+
+msgid "Year-month-day (ISO 8601)"
+msgstr "Տարի-ամիս-օր (ISO 8601)"
+
+msgid "Month/day/year"
+msgstr "Ամիս/օր/տարի"
+
+msgid "Pull again for all controls"
+msgstr "Քաշեք կրկին՝ բոլոր կարգավորիչները"
+
+msgid "Tiles, brightness and media at once"
+msgstr "Սալիկները, պայծառությունը և մեդիան միանգամից"
+
+msgid "Shade first"
+msgstr "Նախ վահանակը"
+
+msgid "Control centre"
+msgstr "Կառավարման կենտրոն"
+
+msgid "Urgent"
+msgstr "Շտապ"
+
+msgid "Default"
+msgstr "Լռելյայն"
+
+msgid "Low"
+msgstr "Ցածր"
+
+msgid "Sound, pop-up banner"
+msgstr "Ձայն, թռուցիկ"
+
+msgid "Sound, status bar glyph, in the shade"
+msgstr "Ձայն, նշան կարգավիճակի գոտում, վահանակում"
+
+msgid "No sound, no glyph, in the shade"
+msgstr "Առանց ձայնի և նշանի, վահանակում"
+
+msgid "Folded under Silent at the bottom"
+msgstr "Ծալված ներքևում՝ «Անձայն»-ի տակ"
+
+msgid "Nothing from this channel"
+msgstr "Ոչինչ այս ալիքից"
+
+msgid "Full screen"
+msgstr "Ամբողջ էկրանով"
+
+msgid "Short list"
+msgstr "Կարճ ցանկ"
+
+msgid "Show all"
+msgstr "Ցույց տալ բոլորը"
+
+msgid "Hide content"
+msgstr "Թաքցնել բովանդակությունը"
+
+# L2-ru review: one English word, two meanings
+msgctxt "Dock"
+msgid "Apps"
+msgstr "Ծրագրեր"
+
+msgctxt "Settings section"
+msgid "General"
+msgstr "Ընդհանուր"
+
+msgctxt "Vibration strength"
+msgid "Light"
+msgstr "Թույլ"
+
+msgctxt "Vibration strength"
+msgid "Medium"
+msgstr "Միջին"
+
+msgctxt "Vibration strength"
+msgid "Strong"
+msgstr "Ուժեղ"

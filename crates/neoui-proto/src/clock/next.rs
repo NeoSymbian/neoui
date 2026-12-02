@@ -6,8 +6,8 @@
 //! ignored, so DTSRV can append fields without a new version.
 
 use super::alarm::{DAY_NAMES, format_hm};
-use super::face::MONTHS;
 use super::wire::{Corrupt, Reader, Writer};
+use crate::i18n::{Lang, tr};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -64,21 +64,28 @@ impl Next {
     /// The clock face's next alarm: "Today 22:00", "Tomorrow 7:15 AM", "Mon 07:15"; empty when none (or past).
     /// `offset_secs` is the local offset from UTC now.
     #[must_use]
-    pub fn alarm_text(&self, now_utc: i64, offset_secs: i32, h24: bool) -> String {
-        when(self.alarm_at, false, now_utc, offset_secs, h24)
+    pub fn alarm_text(&self, lang: Lang, now_utc: i64, offset_secs: i32, h24: bool) -> String {
+        when(lang, self.alarm_at, false, now_utc, offset_secs, h24)
     }
 
     /// The agenda card's time of the next event: as [`Self::alarm_text`], or "Today · All day".
     #[must_use]
-    pub fn event_text(&self, now_utc: i64, offset_secs: i32, h24: bool) -> String {
-        when(self.event_at, self.event_all_day, now_utc, offset_secs, h24)
+    pub fn event_text(&self, lang: Lang, now_utc: i64, offset_secs: i32, h24: bool) -> String {
+        when(
+            lang,
+            self.event_at,
+            self.event_all_day,
+            now_utc,
+            offset_secs,
+            h24,
+        )
     }
 }
 
 /// "Today 22:00", "Tomorrow …", the weekday within a week, "9 Dec …" beyond it; empty for none or an earlier day.
 // shortcut: the local day uses today's offset, so across a summer-time change the time shown can be an hour off;
 // pass the offset at `at` once the shell knows the zone's rule for every instant.
-fn when(at: i64, all_day: bool, now_utc: i64, offset_secs: i32, h24: bool) -> String {
+fn when(lang: Lang, at: i64, all_day: bool, now_utc: i64, offset_secs: i32, h24: bool) -> String {
     if at == 0 {
         return String::new();
     }
@@ -89,17 +96,17 @@ fn when(at: i64, all_day: bool, now_utc: i64, offset_secs: i32, h24: bool) -> St
     );
     let name = match day - now_day {
         ..0 => return String::new(),
-        0 => String::from("Today"),
-        1 => String::from("Tomorrow"),
+        0 => String::from(tr(lang, "Today")),
+        1 => String::from(tr(lang, "Tomorrow")),
         // 1970-01-01 was a Thursday (DAY_NAMES starts on Monday)
-        2..7 => String::from(DAY_NAMES[(day + 3).rem_euclid(7) as usize]),
+        2..7 => String::from(tr(lang, DAY_NAMES[(day + 3).rem_euclid(7) as usize])),
         _ => {
             let (d, m) = day_month(day);
-            format!("{d} {}", &MONTHS[m as usize - 1][..3])
+            tr(lang, SHORT_DATES[m as usize - 1]).replace("{d}", &format!("{d}"))
         }
     };
     if all_day {
-        return format!("{name} · All day");
+        return format!("{name} · {}", tr(lang, "All day"));
     }
     let secs = local.rem_euclid(DAY);
     // both fit: secs < 86 400
@@ -108,6 +115,12 @@ fn when(at: i64, all_day: bool, now_utc: i64, offset_secs: i32, h24: bool) -> St
         format_hm((secs / 3600) as u8, (secs / 60 % 60) as u8, h24)
     )
 }
+
+/// (O2) "9 Dec", keyed per language (`{d}` is the day of the month).
+pub(crate) const SHORT_DATES: [&str; 12] = [
+    "{d} Jan", "{d} Feb", "{d} Mar", "{d} Apr", "{d} May", "{d} Jun", "{d} Jul", "{d} Aug",
+    "{d} Sep", "{d} Oct", "{d} Nov", "{d} Dec",
+];
 
 /// Day of the month and month (1-based) of `days` since 1970-01-01 (H. Hinnant's `civil_from_days`).
 fn day_month(days: i64) -> (i64, i64) {
@@ -139,31 +152,34 @@ mod tests {
     #[test]
     fn the_next_alarm_says_today_tomorrow_or_the_day() {
         assert_eq!(
-            alarm(MON + H + 1800).alarm_text(MON, 0, true),
+            alarm(MON + H + 1800).alarm_text(Lang::En, MON, 0, true),
             "Today 22:00"
         );
         let tue_0715 = MON + 10 * H + 45 * 60;
         assert_eq!(
-            alarm(tue_0715).alarm_text(MON, 0, false),
+            alarm(tue_0715).alarm_text(Lang::En, MON, 0, false),
             "Tomorrow 7:15 AM"
         );
         let fri = MON + 4 * 24 * H;
         let next_mon_0715 = tue_0715 + 6 * 24 * H;
-        assert_eq!(alarm(next_mon_0715).alarm_text(fri, 0, true), "Mon 07:15");
-        assert_eq!(alarm(0).alarm_text(MON, 0, true), "");
-        assert_eq!(alarm(MON - 24 * H).alarm_text(MON, 0, true), "");
+        assert_eq!(
+            alarm(next_mon_0715).alarm_text(Lang::En, fri, 0, true),
+            "Mon 07:15"
+        );
+        assert_eq!(alarm(0).alarm_text(Lang::En, MON, 0, true), "");
+        assert_eq!(alarm(MON - 24 * H).alarm_text(Lang::En, MON, 0, true), "");
     }
 
     #[test]
     fn the_local_offset_moves_the_day_and_the_time() {
         // at 20:30 UTC it is 23:30 on Monday in Moscow (+3 h), and 22:00 UTC is 01:00 on Tuesday there
         assert_eq!(
-            alarm(MON + H + 1800).alarm_text(MON, 3 * 3600, true),
+            alarm(MON + H + 1800).alarm_text(Lang::En, MON, 3 * 3600, true),
             "Tomorrow 01:00"
         );
         // and 20:30 UTC is still Monday 15:30 in New York (-5 h)
         assert_eq!(
-            alarm(MON).alarm_text(MON - H, -5 * 3600, false),
+            alarm(MON).alarm_text(Lang::En, MON - H, -5 * 3600, false),
             "Today 3:30 PM"
         );
     }
@@ -174,14 +190,22 @@ mod tests {
             event_at: MON + 30 * 24 * H,
             ..Next::default()
         };
-        assert_eq!(e.event_text(MON, 0, true), "9 Dec 20:30");
+        assert_eq!(e.event_text(Lang::En, MON, 0, true), "9 Dec 20:30");
         let midnight = MON - 20 * H - 1800;
         let all_day = Next {
             event_at: midnight + 24 * H,
             event_all_day: true,
             ..Next::default()
         };
-        assert_eq!(all_day.event_text(MON, 0, true), "Tomorrow · All day");
+        assert_eq!(
+            all_day.event_text(Lang::En, MON, 0, true),
+            "Tomorrow · All day"
+        );
+        assert_eq!(e.event_text(Lang::Ru, MON, 0, true), "9 дек. 20:30");
+        assert_eq!(
+            alarm(MON + H).alarm_text(Lang::Hy, MON, 0, true),
+            "Այսօր 21:30"
+        );
         assert_eq!(day_month(0), (1, 1));
         assert_eq!(day_month(MON.div_euclid(DAY)), (9, 11));
     }

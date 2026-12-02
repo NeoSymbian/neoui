@@ -2,8 +2,9 @@
 //! Settings -> Date & time: the date formats (the shade's date), the time zone as the page shows it and steps it,
 //! and the network time from an HTTP `Date:` header (docs/neoui-shell.md "Date & time").
 
-use super::face::{DAYS, LocalTime, MONTHS};
+use super::face::{LocalTime, MONTHS, date_line};
 use super::world::{CATALOGUE, City, find};
+use crate::i18n::{Lang, tr};
 use alloc::format;
 use alloc::string::String;
 
@@ -15,27 +16,22 @@ pub const DATE_FORMATS: [&str; 4] = [
     "11/13/2026",
 ];
 
-/// The date in format `format` (0..=3, see [`DATE_FORMATS`]; anything else is 0).
+/// The date in format `format` (0..=3, see [`DATE_FORMATS`]; anything else is 0), the first in `lang`.
 #[must_use]
-pub fn date_text(t: &LocalTime, format: i32) -> String {
+pub fn date_text(lang: Lang, t: &LocalTime, format: i32) -> String {
     let (y, m, d) = (t.year, t.month.clamp(1, 12), t.day);
     match format {
         1 => format!("{d:02}.{m:02}.{y}"),
         2 => format!("{y}-{m:02}-{d:02}"),
         3 => format!("{m:02}/{d:02}/{y}"),
-        _ => format!(
-            "{}, {} {}",
-            DAYS[(t.weekday % 7) as usize],
-            d,
-            MONTHS[(m - 1) as usize]
-        ),
+        _ => date_line(lang, t),
     }
 }
 
 /// "UTC+02:00 · Berlin (summer time)": the offset in force (seconds east of UTC) and the zone. `zone` (a catalogue
 /// city, `time.zone`) is named when its rule gives that offset at `utc`; else the first city on that offset then.
 #[must_use]
-pub fn zone_text(utc: i64, offset_s: i32, zone: &str) -> String {
+pub fn zone_text(lang: Lang, utc: i64, offset_s: i32, zone: &str) -> String {
     let sign = if offset_s < 0 { '-' } else { '+' };
     let m = offset_s.unsigned_abs() / 60;
     let text = format!("UTC{sign}{:02}:{:02}", m / 60, m % 60);
@@ -43,7 +39,9 @@ pub fn zone_text(utc: i64, offset_s: i32, zone: &str) -> String {
         .filter(|c| c.offset_at(utc) == offset_s)
         .or_else(|| CATALOGUE.iter().find(|c| c.offset_at(utc) == offset_s));
     match city {
-        Some(c) if c.is_dst(utc) => format!("{text} · {} (summer time)", c.name),
+        Some(c) if c.is_dst(utc) => {
+            format!("{text} · {}", tr(lang, "{city} (summer time)")).replace("{city}", c.name)
+        }
         Some(c) => format!("{text} · {}", c.name),
         None => text,
     }
@@ -128,33 +126,42 @@ mod tests {
     #[test]
     fn date_formats_match_their_samples() {
         for (i, sample) in DATE_FORMATS.iter().enumerate() {
-            assert_eq!(date_text(&FRI, i as i32), *sample);
+            assert_eq!(date_text(Lang::En, &FRI, i as i32), *sample);
         }
-        assert_eq!(date_text(&FRI, 9), DATE_FORMATS[0]);
+        assert_eq!(date_text(Lang::En, &FRI, 9), DATE_FORMATS[0]);
     }
 
     #[test]
     fn zones_show_and_step() {
         let winter = 1_794_513_000; // 2026-11-12
         let summer = 1_782_000_000; // 2026-06-21
-        assert_eq!(zone_text(winter, 4 * 3600, ""), "UTC+04:00 · Dubai");
         assert_eq!(
-            zone_text(winter, 4 * 3600, "Yerevan"),
+            zone_text(Lang::En, winter, 4 * 3600, ""),
+            "UTC+04:00 · Dubai"
+        );
+        assert_eq!(
+            zone_text(Lang::En, winter, 4 * 3600, "Yerevan"),
             "UTC+04:00 · Yerevan"
         );
         assert_eq!(
-            zone_text(winter, -(3 * 3600 + 1800), ""),
+            zone_text(Lang::En, winter, -(3 * 3600 + 1800), ""),
             "UTC-03:30 · St. John's"
         );
-        assert_eq!(zone_text(winter, -(2 * 3600 + 1800), ""), "UTC-02:30");
         assert_eq!(
-            zone_text(summer, 2 * 3600, "Berlin"),
+            zone_text(Lang::En, winter, -(2 * 3600 + 1800), ""),
+            "UTC-02:30"
+        );
+        assert_eq!(
+            zone_text(Lang::En, summer, 2 * 3600, "Berlin"),
             "UTC+02:00 · Berlin (summer time)"
         );
-        assert_eq!(zone_text(winter, 3600, "Berlin"), "UTC+01:00 · Berlin");
+        assert_eq!(
+            zone_text(Lang::En, winter, 3600, "Berlin"),
+            "UTC+01:00 · Berlin"
+        );
         // a zone whose rule disagrees with the clock (NITZ set another offset): the offset's own city
         assert_eq!(
-            zone_text(winter, 5 * 3600 + 45 * 60, "Berlin"),
+            zone_text(Lang::En, winter, 5 * 3600 + 45 * 60, "Berlin"),
             "UTC+05:45 · Kathmandu"
         );
         assert_eq!(next_zone("Yerevan", 4 * 3600, winter).name, "Tbilisi");

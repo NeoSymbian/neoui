@@ -244,7 +244,7 @@ export component Card inherits Rectangle {
                     background: k == 161 ? Theme.danger : Theme.ok;
                     opacity: key-touch.pressed ? 0.7 : 1;
                     accessible-role: button;
-                    accessible-label: k == 161 ? "Reject" : "Answer";
+                    accessible-label: k == 161 ? @tr("Reject") : @tr("Answer");
                     Glyph {
                         source: k == 161 ? @image-url("../icons/sys/end_call.svg") : @image-url("../icons/sys/call.svg");
                         size: 20 * Theme.dp;
@@ -481,7 +481,7 @@ export component Shade inherits Rectangle {
                 padding-left: 4 * Theme.dp;
                 padding-right: 4 * Theme.dp;
                 Text {
-                    text: "NOTIFICATIONS";
+                    text: @tr("NOTIFICATIONS");
                     color: Theme.text-dim;
                     font-size: Theme.font-status * 0.9;
                     font-weight: 600;
@@ -491,7 +491,7 @@ export component Shade inherits Rectangle {
                 }
                 // always: the list is where Clear all is
                 Text {
-                    text: "See all " + root.cards;
+                    text: @tr("See all {}", root.cards);
                     color: Theme.accent;
                     font-size: Theme.font-status * 0.95;
                     font-weight: 600;
@@ -527,7 +527,7 @@ export component Shade inherits Rectangle {
                 cards := VerticalLayout {
                     // (TP6) the activities at the top of Live (the media session has the player above)
                     if root.live-count > 0: Text {
-                        text: "LIVE";
+                        text: @tr("LIVE");
                         color: Theme.text-dim;
                         font-size: Theme.font-status * 0.9;
                         font-weight: 600;
@@ -580,7 +580,7 @@ export component Shade inherits Rectangle {
                     border-radius: self.height / 2;
                     background: clear-touch.pressed ? Theme.pressed : Theme.field;
                     clear-text := Text {
-                        text: "Clear all";
+                        text: @tr("Clear all");
                         color: Theme.text;
                         font-size: 14 * Theme.dp;
                         font-weight: 600;
@@ -599,10 +599,10 @@ export component Shade inherits Rectangle {
                     border-radius: self.height / 2;
                     background: manage-touch.pressed ? Theme.pressed : Theme.field;
                     accessible-role: button;
-                    accessible-label: "Manage notifications";
+                    accessible-label: @tr("Manage notifications");
                     accessible-action-default => { root.open-view("settings", "panel"); }
                     manage-text := Text {
-                        text: "Manage";
+                        text: @tr("Manage");
                         color: Theme.text;
                         font-size: 14 * Theme.dp;
                         font-weight: 600;

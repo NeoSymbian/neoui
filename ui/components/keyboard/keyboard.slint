@@ -313,7 +313,7 @@ export component Keyboard inherits Rectangle {
         height: bar;
         width: root.edit-bar && words.length == 0 ? self.preferred-width : 0;
         visible: root.edit-bar && words.length == 0;
-        for item[i] in ["Select all", "Copy", "Paste"]: Rectangle {
+        for item[i] in [@tr("Select all"), @tr("Copy"), @tr("Paste")]: Rectangle {
             width: label.preferred-width + 20 * Theme.dp;
             background: t.pressed ? Theme.pressed : transparent;
             border-radius: Theme.radius-small;
@@ -493,7 +493,7 @@ export component Keyboard inherits Rectangle {
         Key {
             x: (2.5 + globe) * unit + 3 * Theme.dp;
             width: (5 - globe) * unit - 6 * Theme.dp;
-            label: "space";
+            label: @tr("space");
             pressed-key => { root.press(" "); }
         }
         Key {

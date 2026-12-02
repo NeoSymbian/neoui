@@ -37,7 +37,7 @@ export global SystemSettings {
     in-out property <int> screen-timeout: 60;
     // 0 Buttons (the key row), 1 Gestures (the Thumb map), 2 N9 gestures (nav.mode; Navigation v2 D19)
     in-out property <int> nav-mode: 1;
-    out property <string> nav-mode-name: nav-mode == 0 ? "Buttons" : nav-mode == 2 ? "N9 gestures" : "Gestures";
+    out property <string> nav-mode-name: nav-mode == 0 ? @tr("Buttons") : nav-mode == 2 ? @tr("N9 gestures") : @tr("Gestures");
     in-out property <bool> usb-debugging: false;
     // (O5) the Power menu: 0 the full-screen sheet, 1 the short list
     in-out property <int> power-style: 0;
