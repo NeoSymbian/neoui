@@ -94,7 +94,7 @@ component HoldButton inherits Rectangle {
         width: parent.width;
         height: 15 * Theme.dp;
         horizontal-alignment: center;
-        text: "Keep holding…";
+        text: @tr("Keep holding…");
         color: Theme.text-secondary;
         font-size: 12 * Theme.dp;
     }
@@ -182,7 +182,7 @@ export component PowerSheet inherits Rectangle {
     // the screen under it, averaged (Renderer::set_power_backdrop); drawn stretched under the scrim
     in property <image> backdrop;
     // the active sound profile's name: the ring tile's label while a call rings
-    in property <string> profile-name: "General";
+    in property <string> profile-name: @tr("General");
     callback chosen(int);
     property <duration> hold: 1200ms;
     property <bool> developer: SystemSettings.usb-debugging;
@@ -251,7 +251,7 @@ export component PowerSheet inherits Rectangle {
             width: parent.width;
             height: 27 * Theme.dp;
             horizontal-alignment: center;
-            text: "Power";
+            text: @tr("Power");
             color: Theme.text;
             font-size: 22 * Theme.dp;
             font-weight: 600;
@@ -262,7 +262,7 @@ export component PowerSheet inherits Rectangle {
             width: parent.width;
             height: 16 * Theme.dp;
             horizontal-alignment: center;
-            text: root.holding ? "Release to cancel" : "Hold Power off or Restart to confirm";
+            text: root.holding ? @tr("Release to cancel") : @tr("Hold Power off or Restart to confirm");
             color: Theme.text-secondary;
             font-size: 13.5 * Theme.dp;
         }
@@ -272,7 +272,7 @@ export component PowerSheet inherits Rectangle {
             y: parent.big-y;
             tint: #e5484d;
             icon: @image-url("../icons/sys/power.svg");
-            label: "Power off";
+            label: @tr("Power off");
             hold: root.hold;
             confirmed => { root.chosen(Act.off); }
             cancelled => { root.chosen(Act.cancelled); }
@@ -283,7 +283,7 @@ export component PowerSheet inherits Rectangle {
             y: parent.big-y;
             tint: Theme.accent;
             icon: @image-url("../icons/sys/refresh.svg");
-            label: "Restart";
+            label: @tr("Restart");
             hold: root.hold;
             confirmed => { root.chosen(Act.restart); }
             cancelled => { root.chosen(Act.cancelled); }
@@ -297,28 +297,28 @@ export component PowerSheet inherits Rectangle {
             spacing: 8 * Theme.dp;
             RoundTile {
                 icon: @image-url("../icons/sys/lock.svg");
-                label: "Lock now";
+                label: @tr("Lock now");
                 clicked => { root.chosen(Act.lock); }
             }
 
             RoundTile {
                 icon: @image-url("../icons/sys/screenshot.svg");
-                label: "Screenshot";
+                label: @tr("Screenshot");
                 clicked => { root.chosen(Act.screenshot); }
             }
 
             RoundTile {
                 icon: @image-url("../icons/sys/plane.svg");
-                label: "Airplane";
-                sub: SystemSettings.airplane ? "On" : "Off";
+                label: @tr("Airplane");
+                sub: SystemSettings.airplane ? @tr("On") : @tr("Off");
                 on: SystemSettings.airplane;
                 clicked => { SystemSettings.airplane = !SystemSettings.airplane; }
             }
 
             RoundTile {
                 icon: root.ring == 0 ? @image-url("../icons/sys/volume.svg") : root.ring == 1 ? @image-url("../icons/sys/vibrate.svg") : @image-url("../icons/sys/silent.svg");
-                label: root.ring == 0 ? root.profile-name : root.ring == 1 ? "Vibrate" : "Silent";
-                sub: "Profile";
+                label: root.ring == 0 ? root.profile-name : root.ring == 1 ? @tr("Vibrate") : @tr("Silent");
+                sub: @tr("Profile");
                 on: root.ring != 0;
                 clicked => { root.chosen(Act.ring); }
             }
@@ -336,7 +336,7 @@ export component PowerSheet inherits Rectangle {
                 x: 0;
                 y: 0;
                 height: 14 * Theme.dp;
-                text: "DEVELOPER";
+                text: @tr("DEVELOPER");
                 color: Theme.text-dim;
                 font-size: 11.7 * Theme.dp;
                 font-weight: 600;
@@ -364,7 +364,7 @@ export component PowerSheet inherits Rectangle {
                     }
 
                     Text {
-                        text: "Fastboot";
+                        text: @tr("Fastboot");
                         color: Theme.text;
                         font-size: 14 * Theme.dp;
                         font-weight: 500;
@@ -401,7 +401,7 @@ export component PowerSheet inherits Rectangle {
                 }
 
                 Text {
-                    text: "Emergency call";
+                    text: @tr("Emergency call");
                     color: #ff8a8d;
                     font-size: 15 * Theme.dp;
                     font-weight: 600;
@@ -429,7 +429,7 @@ export component PowerSheet inherits Rectangle {
             }
 
             Text {
-                text: "Swipe down to close";
+                text: @tr("Swipe down to close");
                 color: Theme.text-dim;
                 font-size: 12.5 * Theme.dp;
                 vertical-alignment: center;

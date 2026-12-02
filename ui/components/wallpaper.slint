@@ -3,14 +3,14 @@
 // Settings app's picker draws them all. The same names and order as neoui-proto settings_app::choices::WALLPAPERS.
 export global Wallpapers {
     out property <[{key: string, name: string}]> all: [
-        { key: "night", name: "Night" },
-        { key: "black", name: "Black" },
-        { key: "graphite", name: "Graphite" },
-        { key: "blue", name: "Blue" },
-        { key: "green", name: "Green" },
-        { key: "plum", name: "Plum" },
-        { key: "amber", name: "Amber" },
-        { key: "dusk", name: "Dusk" },
+        { key: "night", name: @tr("Night") },
+        { key: "black", name: @tr("Black") },
+        { key: "graphite", name: @tr("Graphite") },
+        { key: "blue", name: @tr("Blue") },
+        { key: "green", name: @tr("Green") },
+        { key: "plum", name: @tr("Plum") },
+        { key: "amber", name: @tr("Amber") },
+        { key: "dusk", name: @tr("Dusk") },
     ];
 
     // a stored name's fill; an unknown one (an older or newer store) is Night, the default

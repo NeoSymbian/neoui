@@ -110,7 +110,7 @@ export component ListRow inherits Rectangle {
     // the chosen one of a list (the active sound profile): a ✓ in the accent at the end
     in property <bool> trailing-check;
     // what the ✓ means, for a screen reader ("Active")
-    in property <string> check-label: "Selected";
+    in property <string> check-label: @tr("Selected");
     // the trailing value in the brighter secondary colour (Settings' values)
     in property <bool> value-bright;
     // the icon on a coloured rounded tile (Settings' drive and page rows); transparent = a bare glyph

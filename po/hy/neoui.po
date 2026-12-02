@@ -23,3 +23,505 @@ msgstr "Կարգավորումներ"
 
 msgid "Swipe up to unlock"
 msgstr "Սահեցրեք վեր՝ ապակողպելու համար"
+
+# L1a
+msgid "⚠ Not sent · tap to retry"
+msgstr ""
+
+msgid "Text message"
+msgstr ""
+
+msgid "Send"
+msgstr ""
+
+msgid "Hide password"
+msgstr ""
+
+msgid "Show password"
+msgstr ""
+
+msgid "Search"
+msgstr ""
+
+msgid "Retry"
+msgstr ""
+
+msgid "Hide keyboard"
+msgstr ""
+
+msgid "Back"
+msgstr ""
+
+msgid "Home"
+msgstr ""
+
+msgid "Open apps"
+msgstr ""
+
+msgid "Close search"
+msgstr ""
+
+msgid "Leave selection"
+msgstr ""
+
+msgid "{} selected"
+msgstr ""
+
+msgid "More options"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "NEXT"
+msgstr ""
+
+msgid "No events"
+msgstr ""
+
+msgid "Favourites"
+msgstr ""
+
+msgid "No favourites yet"
+msgstr ""
+
+msgid "Nothing playing"
+msgstr ""
+
+msgid "Music"
+msgstr ""
+
+msgid "Mute"
+msgstr ""
+
+msgid "Keypad"
+msgstr ""
+
+msgid "Speaker"
+msgstr ""
+
+msgid "End"
+msgstr ""
+
+msgid "Call in progress"
+msgstr ""
+
+msgid "Select all"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "Paste"
+msgstr ""
+
+msgid "space"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "pause"
+msgstr ""
+
+msgid "wait"
+msgstr ""
+
+msgid "Selected"
+msgstr ""
+
+msgid "Call"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "+{} more"
+msgstr ""
+
+msgid "Screen lock PIN"
+msgstr ""
+
+msgid "Media"
+msgstr ""
+
+msgid "· {}, from {}"
+msgstr ""
+
+msgid "Ring {} · Silent {}"
+msgstr ""
+
+msgid "on"
+msgstr ""
+
+msgid "off"
+msgstr ""
+
+msgid "incoming call"
+msgstr ""
+
+msgid "Reject"
+msgstr ""
+
+msgid "Answer"
+msgstr ""
+
+msgid "Reply to {}"
+msgstr ""
+
+msgid "OK"
+msgstr ""
+
+msgid "On my way"
+msgstr ""
+
+msgid "Call you later"
+msgstr ""
+
+msgid "Keep holding…"
+msgstr ""
+
+msgid "General"
+msgstr ""
+
+msgid "Power"
+msgstr ""
+
+msgid "Release to cancel"
+msgstr ""
+
+msgid "Hold Power off or Restart to confirm"
+msgstr ""
+
+msgid "Power off"
+msgstr ""
+
+msgid "Restart"
+msgstr ""
+
+msgid "Lock now"
+msgstr ""
+
+msgid "Screenshot"
+msgstr ""
+
+msgid "Airplane"
+msgstr ""
+
+msgid "On"
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "Vibrate"
+msgstr ""
+
+msgid "Silent"
+msgstr ""
+
+msgid "Profile"
+msgstr ""
+
+msgid "DEVELOPER"
+msgstr ""
+
+msgid "Fastboot"
+msgstr ""
+
+msgid "Swipe down to close"
+msgstr ""
+
+msgid "NOTIFICATIONS"
+msgstr ""
+
+msgid "See all {}"
+msgstr ""
+
+msgid "LIVE"
+msgstr ""
+
+msgid "Clear all"
+msgstr ""
+
+msgid "Manage notifications"
+msgstr ""
+
+msgid "Manage"
+msgstr ""
+
+msgid "Set"
+msgstr ""
+
+msgid "Set date"
+msgstr ""
+
+msgid "Set time"
+msgstr ""
+
+msgid "Not connected"
+msgstr ""
+
+msgid "No service"
+msgstr ""
+
+msgid "Wide · 2 cells"
+msgstr ""
+
+msgid "Pull for all controls"
+msgstr ""
+
+msgid "Brightness"
+msgstr ""
+
+msgid "Media volume"
+msgstr ""
+
+msgid "Hold a tile for its settings · › for details"
+msgstr ""
+
+msgid "Edit tiles"
+msgstr ""
+
+msgid "Reset"
+msgstr ""
+
+msgid "Drag to reorder. Hold a tile to make it wide or small. The first 4 also show in the shade's first stop."
+msgstr ""
+
+msgid "DRAG HERE TO REMOVE · AVAILABLE"
+msgstr ""
+
+msgid "Labelled tiles come from apps."
+msgstr ""
+
+msgid "Wi-Fi"
+msgstr ""
+
+msgid "CONNECTED"
+msgstr ""
+
+msgid "AVAILABLE"
+msgstr ""
+
+msgid "WI-FI IS OFF"
+msgstr ""
+
+msgid "Scanning"
+msgstr ""
+
+msgid "Wi-Fi settings"
+msgstr ""
+
+msgid "Photo"
+msgstr ""
+
+msgid "Video"
+msgstr ""
+
+msgid "Add to home"
+msgstr ""
+
+msgid "Previous page"
+msgstr ""
+
+msgid "Page {} of {}"
+msgstr ""
+
+msgid "Next page"
+msgstr ""
+
+msgid "Dock slot {}"
+msgstr ""
+
+msgid "Widgets"
+msgstr ""
+
+msgid "Apps"
+msgstr ""
+
+msgid "Add {} {}"
+msgstr ""
+
+msgid "Leave empty"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "No notifications"
+msgstr ""
+
+msgid "Nothing on home yet: long-press here, then Edit home"
+msgstr ""
+
+msgid "Edit home"
+msgstr ""
+
+msgid "Wallpaper"
+msgstr ""
+
+msgid "Remove from home"
+msgstr ""
+
+msgid "Songs"
+msgstr ""
+
+msgid "Albums"
+msgstr ""
+
+msgid "Artists"
+msgstr ""
+
+msgid "This week · {} photos"
+msgstr ""
+
+msgid "No open apps"
+msgstr ""
+
+msgid "Close {}"
+msgstr ""
+
+msgid "Options"
+msgstr ""
+
+msgid "Close all"
+msgstr ""
+
+msgid "Modem unavailable · Retry"
+msgstr ""
+
+msgid "SIM blocked"
+msgstr ""
+
+msgid "Unlock SIM"
+msgstr ""
+
+msgid "{} PIN attempts remaining"
+msgstr ""
+
+msgid "Unlock the SIM with your carrier's PUK procedure."
+msgstr ""
+
+msgid "Enter the SIM PIN"
+msgstr ""
+
+msgid "PIN"
+msgstr ""
+
+msgid "Unlock"
+msgstr ""
+
+msgid "Not now"
+msgstr ""
+
+msgid "Buttons"
+msgstr ""
+
+msgid "N9 gestures"
+msgstr ""
+
+msgid "Gestures"
+msgstr ""
+
+msgid "Phone"
+msgstr ""
+
+msgid "Contacts"
+msgstr ""
+
+msgid "Browser"
+msgstr ""
+
+msgid "Camera"
+msgstr ""
+
+msgid "Photos"
+msgstr ""
+
+msgid "Now playing"
+msgstr ""
+
+msgid "Calendar"
+msgstr ""
+
+msgid "Clock"
+msgstr ""
+
+msgid "Files"
+msgstr ""
+
+msgid "Terminal"
+msgstr ""
+
+msgid "Dev tools"
+msgstr ""
+
+msgid "UI kit"
+msgstr ""
+
+msgid "Classic apps"
+msgstr ""
+
+msgid "Messages"
+msgstr ""
+
+msgid "Night"
+msgstr ""
+
+msgid "Black"
+msgstr ""
+
+msgid "Graphite"
+msgstr ""
+
+msgid "Blue"
+msgstr ""
+
+msgid "Green"
+msgstr ""
+
+msgid "Plum"
+msgstr ""
+
+msgid "Amber"
+msgstr ""
+
+msgid "Dusk"
+msgstr ""
+
+msgid "January"
+msgstr ""
+
+msgid "February"
+msgstr ""
+
+msgid "March"
+msgstr ""
+
+msgid "April"
+msgstr ""
+
+msgid "May"
+msgstr ""
+
+msgid "June"
+msgstr ""
+
+msgid "July"
+msgstr ""
+
+msgid "August"
+msgstr ""
+
+msgid "September"
+msgstr ""
+
+msgid "October"
+msgstr ""
+
+msgid "November"
+msgstr ""
+
+msgid "December"
+msgstr ""

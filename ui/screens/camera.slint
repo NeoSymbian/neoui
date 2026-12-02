@@ -58,7 +58,7 @@ export component CameraScreen inherits Rectangle {
             height: 24 * Theme.dp;
             alignment: center;
             spacing: 26 * Theme.dp;
-            for m[i] in ["Photo", "Video"]: Text {
+            for m[i] in [@tr("Photo"), @tr("Video")]: Text {
                 text: m.to-uppercase();
                 color: (i == 1) == video ? #f2c94c : Theme.text-dim;
                 font-size: Theme.font-status;

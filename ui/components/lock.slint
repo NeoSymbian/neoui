@@ -171,7 +171,7 @@ component LockPad inherits Rectangle {
     TextKey {
         x: root.left + 2 * root.step-x - 21 * Theme.dp;
         y: root.top + 3 * 70 * Theme.dp + 4 * Theme.dp;
-        text: Lock.emergency ? "Call" : "Delete";
+        text: Lock.emergency ? @tr("Call") : @tr("Delete");
         tint: Lock.emergency ? Theme.ok : #ffffff;
         clicked => {
             if Lock.emergency {
@@ -184,7 +184,7 @@ component LockPad inherits Rectangle {
     TextKey {
         x: 32 * Theme.dp;
         y: root.top + 4 * 70 * Theme.dp - 12 * Theme.dp;
-        text: Lock.emergency ? "Delete" : @tr("Emergency call");
+        text: Lock.emergency ? @tr("Delete") : @tr("Emergency call");
         tint: Lock.emergency ? #ffffff : #ff6b6b;
         clicked => {
             if Lock.emergency {
@@ -433,7 +433,7 @@ export component LockScreen inherits Rectangle {
                     border-radius: 13 * Theme.dp;
                     background: #1e2228;
                     more := Text {
-                        text: "+" + Lock.more + " more";
+                        text: @tr("+{} more", Lock.more);
                         color: Theme.text-secondary;
                         font-size: 13 * Theme.dp;
                     }
@@ -469,7 +469,7 @@ component DialogKey inherits Rectangle {
     if !root.has-icon: Text {
         text: root.text;
         color: #ffffff;
-        font-size: root.text == "Done" ? 15 * Theme.dp : 20 * Theme.dp;
+        font-size: root.text == @tr("Done") ? 15 * Theme.dp : 20 * Theme.dp;
     }
     if root.has-icon: Glyph {
         source: root.icon;
@@ -506,7 +506,7 @@ export component LockDialog inherits Rectangle {
                 }
             }
             Text {
-                text: "Screen lock PIN";
+                text: @tr("Screen lock PIN");
                 color: Theme.text;
                 font-size: 19 * Theme.dp;
                 font-weight: 600;
@@ -631,7 +631,7 @@ export component LockDialog inherits Rectangle {
             x: 3 * Theme.dp + 2 * (parent.width - 6 * Theme.dp) / 3;
             y: 36 * Theme.dp + 3 * 48 * Theme.dp;
             width: (parent.width - 6 * Theme.dp) / 3 - 6 * Theme.dp;
-            text: "Done";
+            text: @tr("Done");
             clicked => { Lock.submit(); }
         }
     }

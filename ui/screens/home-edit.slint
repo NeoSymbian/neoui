@@ -94,20 +94,20 @@ export component EditBar inherits Rectangle {
         spacing: 4 * Theme.dp;
         BarIcon {
             icon: @image-url("../icons/sys/add.svg");
-            label: "Add to home";
+            label: @tr("Add to home");
             clicked => { HomeModel.sheet = "add"; }
         }
 
         BarIcon {
             icon: @image-url("../icons/sys/chevron_left.svg");
-            label: "Previous page";
+            label: @tr("Previous page");
             enabled: root.page > 0;
             clicked => { root.page -= 1; }
         }
 
         Text {
             horizontal-stretch: 1;
-            text: "Page " + (root.page + 1) + " of " + root.pages;
+            text: @tr("Page {} of {}", root.page + 1, root.pages);
             color: Theme.text-secondary;
             font-size: Theme.font-label;
             horizontal-alignment: center;
@@ -116,7 +116,7 @@ export component EditBar inherits Rectangle {
 
         BarIcon {
             icon: @image-url("../icons/sys/chevron_right.svg");
-            label: "Next page";
+            label: @tr("Next page");
             enabled: root.page < root.pages - 1;
             clicked => { root.page += 1; }
         }
@@ -124,12 +124,12 @@ export component EditBar inherits Rectangle {
         Rectangle {
             width: 72 * Theme.dp;
             accessible-role: button;
-            accessible-label: "Done";
+            accessible-label: @tr("Done");
             accessible-action-default => { HomeModel.op("done", 0, 0, 0, 0, ""); }
             background: done-t.pressed ? Theme.pressed : transparent;
             border-radius: Theme.radius;
             Text {
-                text: "Done";
+                text: @tr("Done");
                 color: Theme.accent;
                 font-size: Theme.font-body;
                 font-weight: 600;
@@ -156,7 +156,7 @@ export component EditBar inherits Rectangle {
 export component AddSheet inherits Sheet {
     in property <int> page;
     in-out property <bool> apps-tab: HomeModel.sheet == "dock";
-    title: HomeModel.sheet == "dock" ? "Dock slot " + (HomeModel.dock-slot + 1) : "Add to home";
+    title: HomeModel.sheet == "dock" ? @tr("Dock slot {}", HomeModel.dock-slot + 1) : @tr("Add to home");
     title-start: true;
     dismissed => { HomeModel.sheet = ""; }
     // the list rows that fit under the handle, title and tabs (~120 dp): 6 in portrait, 3 in landscape's 360 dp; the
@@ -168,7 +168,7 @@ export component AddSheet inherits Sheet {
         padding-right: 20 * Theme.dp;
         padding-bottom: 6 * Theme.dp;
         spacing: 8 * Theme.dp;
-        for t[i] in ["Widgets", "Apps"]: Rectangle {
+        for t[i] in [@tr("Widgets"), @tr("Apps")]: Rectangle {
             height: 36 * Theme.dp;
             horizontal-stretch: 1;
             border-radius: self.height / 2;
@@ -217,7 +217,7 @@ export component AddSheet inherits Sheet {
                     border-color: Theme.card-border;
                     property <string> size-text: z == 1 ? "4 × 1" : z == 2 ? "4 × 2" : "2 × 2";
                     accessible-role: button;
-                    accessible-label: "Add " + w.label + " " + self.size-text;
+                    accessible-label: @tr("Add {} {}", w.label, self.size-text);
                     accessible-action-default => { HomeModel.op("widget", root.page, w.widget, z, 0, w.key); }
                     Text {
                         text: parent.size-text;
@@ -273,11 +273,11 @@ export component AddSheet inherits Sheet {
             height: Theme.list-row-h;
             background: e-t.pressed ? Theme.pressed : transparent;
             accessible-role: button;
-            accessible-label: "Leave empty";
+            accessible-label: @tr("Leave empty");
             accessible-action-default => { HomeModel.op("dock", HomeModel.dock-slot, 0, 0, 0, ""); }
             Text {
                 x: 20 * Theme.dp;
-                text: "Leave empty";
+                text: @tr("Leave empty");
                 color: Theme.danger-text;
                 font-size: Theme.font-body;
                 vertical-alignment: center;

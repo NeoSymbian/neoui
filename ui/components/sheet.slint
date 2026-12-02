@@ -194,7 +194,7 @@ component PickerButtons inherits HorizontalLayout {
     }
 
     Button {
-        text: "Set";
+        text: @tr("Set");
         clicked => {
             root.set();
         }
@@ -203,15 +203,15 @@ component PickerButtons inherits HorizontalLayout {
 
 // A month grid (weeks start on Monday, as Clock's day names do), month by month with ‹ ›.
 export component DatePicker inherits Sheet {
-    title: "Set date";
+    title: @tr("Set date");
     in-out property <int> year: 2026;
     // 1..=12
     in-out property <int> month: 1;
     in-out property <int> day: 1;
     callback set(int, int, int);
     property <[string]> names: [
-        "January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-        "November", "December"
+        @tr("January"), @tr("February"), @tr("March"), @tr("April"), @tr("May"), @tr("June"), @tr("July"), @tr("August"), @tr("September"), @tr("October"),
+        @tr("November"), @tr("December")
     ];
     property <int> days: root.days-in(root.year, root.month);
     // the grid cell (0..42) of day 1: its weekday, Monday = 0
@@ -370,7 +370,7 @@ component Wheel inherits Rectangle {
 
 // Two wheels (hours, minutes) on a selection band.
 export component TimePicker inherits Sheet {
-    title: "Set time";
+    title: @tr("Set time");
     in-out property <int> hour;
     in-out property <int> minute;
     callback set(int, int);

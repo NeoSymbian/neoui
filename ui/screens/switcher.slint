@@ -80,7 +80,7 @@ export component SwitcherScreen inherits Rectangle {
     property <length> card-h: 160 * Theme.dp;
 
     if running.length == 0: Text {
-        text: "No open apps";
+        text: @tr("No open apps");
         color: Theme.text-dim;
         font-size: Theme.font-body;
         horizontal-alignment: center;
@@ -189,7 +189,7 @@ export component SwitcherScreen inherits Rectangle {
 
                 close := TouchArea {
                     accessible-role: button;
-                    accessible-label: "Close " + key;
+                    accessible-label: @tr("Close {}", key);
                     clicked => {
                         root.close-app(key);
                     }

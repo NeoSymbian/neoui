@@ -314,24 +314,24 @@ export component IslandExpanded inherits Rectangle {
             alignment: space-around;
             CallKey {
                 icon: @image-url("../icons/sys/mic_off.svg");
-                label: "Mute";
+                label: @tr("Mute");
                 on: root.it.muted;
                 clicked => { Island.act(root.index, 16); }
             }
             CallKey {
                 icon: @image-url("../icons/sys/keypad.svg");
-                label: "Keypad";
+                label: @tr("Keypad");
                 clicked => { Island.act(root.index, 17); }
             }
             CallKey {
                 icon: @image-url("../icons/sys/speaker.svg");
-                label: "Speaker";
+                label: @tr("Speaker");
                 on: root.it.speaker;
                 clicked => { Island.act(root.index, 18); }
             }
             CallKey {
                 icon: @image-url("../icons/sys/end_call.svg");
-                label: "End";
+                label: @tr("End");
                 danger: true;
                 clicked => { Island.act(root.index, 19); }
             }
@@ -387,7 +387,7 @@ export component LiveCard inherits Rectangle {
             alignment: center;
             horizontal-stretch: 1;
             Text {
-                text: (root.it.kind == 1 ? "Call in progress" : root.it.text != "" ? root.it.text : root.it.app)
+                text: (root.it.kind == 1 ? @tr("Call in progress") : root.it.text != "" ? root.it.text : root.it.app)
                     + (root.it.trail != "" ? " · " + root.it.trail : "");
                 color: root.it.tint;
                 font-size: 12.5 * Theme.dp;
