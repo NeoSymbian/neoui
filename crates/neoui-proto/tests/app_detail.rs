@@ -2,6 +2,7 @@
 //! D4 (docs neoui-shell/settings-data.md): the shell's own measurement of an app that isn't an owner, a clear's report
 //! as the new size, and what Settings says from an INFO 8 record (the set2-apps and set2-app-browser strings).
 
+use neoui_proto::i18n::Lang;
 use neoui_proto::ipc;
 use neoui_proto::settings::kerr;
 use neoui_proto::settings_app::app_detail::{
@@ -65,6 +66,7 @@ fn the_boards_list_subtitles() {
     let mb = |x: f64| (x * MB as f64) as u64;
     assert_eq!(
         list_subtitle(
+            Lang::En,
             "browser",
             Some(&d(
                 "browser",
@@ -76,6 +78,7 @@ fn the_boards_list_subtitles() {
     );
     assert_eq!(
         list_subtitle(
+            Lang::En,
             "devtools",
             Some(&d(
                 "devtools",
@@ -90,6 +93,7 @@ fn the_boards_list_subtitles() {
     );
     assert_eq!(
         list_subtitle(
+            Lang::En,
             "terminal",
             Some(&d(
                 "terminal",
@@ -101,6 +105,7 @@ fn the_boards_list_subtitles() {
     );
     assert_eq!(
         list_subtitle(
+            Lang::En,
             "phone",
             Some(&d(
                 "phone",
@@ -113,6 +118,7 @@ fn the_boards_list_subtitles() {
     // a measurement that ran and found nothing is "no data", partial or not; "unavailable" only when it couldn't run
     assert_eq!(
         list_subtitle(
+            Lang::En,
             "clock",
             Some(&d(
                 "clock",
@@ -123,7 +129,11 @@ fn the_boards_list_subtitles() {
         "ROM · no data"
     );
     assert_eq!(
-        list_subtitle("clock", Some(&d("clock", coverage::FAILED, vec![]))),
+        list_subtitle(
+            Lang::En,
+            "clock",
+            Some(&d("clock", coverage::FAILED, vec![]))
+        ),
         "ROM · size unavailable"
     );
     let mut nothing = d(
@@ -131,22 +141,38 @@ fn the_boards_list_subtitles() {
         coverage::PARTIAL,
         vec![drive(2, None, None, Some(0))],
     );
-    assert_eq!(storage_used(&nothing), ("No data found".into(), "".into()));
-    nothing.coverage = coverage::COMPLETE;
-    assert_eq!(storage_used(&nothing), ("No data".into(), "0 B".into()));
-    assert_eq!(list_subtitle("files", None), "ROM · not measured yet");
     assert_eq!(
-        list_subtitle("files", Some(&d("files", coverage::MEASURING, vec![]))),
+        storage_used(Lang::En, &nothing),
+        ("No data found".into(), "".into())
+    );
+    nothing.coverage = coverage::COMPLETE;
+    assert_eq!(
+        storage_used(Lang::En, &nothing),
+        ("No data".into(), "0 B".into())
+    );
+    assert_eq!(
+        list_subtitle(Lang::En, "files", None),
+        "ROM · not measured yet"
+    );
+    assert_eq!(
+        list_subtitle(
+            Lang::En,
+            "files",
+            Some(&d("files", coverage::MEASURING, vec![]))
+        ),
         "ROM · counting…"
     );
     assert_eq!(
-        list_subtitle("messages", None),
+        list_subtitle(Lang::En, "messages", None),
         "ROM · SMS kept by the modem server"
     );
     // installed on C: (drive=c in exes.txt)
     let mut c = d("files", coverage::UNKNOWN, vec![]);
     c.drives = with_installed(&[], Some((2, MB)));
-    assert_eq!(list_subtitle("files", Some(&c)), "C: · not measured yet");
+    assert_eq!(
+        list_subtitle(Lang::En, "files", Some(&c)),
+        "C: · not measured yet"
+    );
 }
 
 #[test]
@@ -166,11 +192,11 @@ fn the_boards_detail_rows() {
     b.version = "Servo 0.8.0".into();
     assert_eq!(identity(&b), "NEOWEB.EXE · Servo 0.8.0");
     assert_eq!(
-        storage_used(&b),
+        storage_used(Lang::En, &b),
         ("Data 12.6 MB · cache 35.6 MB".into(), "48.2 MB".into())
     );
     b.coverage = coverage::PARTIAL;
-    assert_eq!(storage_used(&b).1, "At least 48.2 MB");
+    assert_eq!(storage_used(Lang::En, &b).1, "At least 48.2 MB");
     let logs = detail(
         "devtools",
         coverage::COMPLETE,
@@ -180,7 +206,7 @@ fn the_boards_detail_rows() {
         ],
     );
     assert_eq!(
-        storage_used(&logs),
+        storage_used(Lang::En, &logs),
         ("Logs 200 KB · logs 1 MB on E:".into(), "1.2 MB".into())
     );
     for (cov, want) in [
@@ -188,14 +214,17 @@ fn the_boards_detail_rows() {
         (coverage::MEASURING, "Counting…"),
         (coverage::FAILED, "Size unavailable"),
     ] {
-        assert_eq!(storage_used(&detail("x", cov, vec![])).0, want);
+        assert_eq!(storage_used(Lang::En, &detail("x", cov, vec![])).0, want);
     }
     let empty = detail(
         "terminal",
         coverage::COMPLETE,
         vec![drive(2, Some(0), None, None)],
     );
-    assert_eq!(storage_used(&empty), ("No data".into(), "0 B".into()));
+    assert_eq!(
+        storage_used(Lang::En, &empty),
+        ("No data".into(), "0 B".into())
+    );
 }
 
 #[test]

@@ -4,8 +4,8 @@
 //! orientation, and fitted to cover 540×1080 (`settings_app::wallpaper::cover`) into this app's private folder; then
 //! the shell takes that file (`SETTINGS_ACTION` 8, `App::settings_action_file`), installs it and sets
 //! `display.wallpaper` to `picture`. Anything that fails leaves the old wallpaper.
+use crate::coded;
 use alloc::boxed::Box;
-use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, AtomicPtr, Ordering::SeqCst};
@@ -13,6 +13,7 @@ use e32::dprintln;
 use e32::fs::{File, Fs, mode};
 use neo_format_image::{self as img, shrink};
 use neoapp::App;
+use neoui_proto::i18n::t;
 use neoui_proto::ipc as proto;
 use neoui_proto::open::files;
 use neoui_proto::settings_app::wallpaper::{self as wp, BYTES, H, W};
@@ -35,8 +36,9 @@ static RUNNING: AtomicBool = AtomicBool::new(false);
 /// The worker's outcome (the raster staged, or why not), boxed; the UI thread takes it ([`poll`]).
 static OUTCOME: AtomicPtr<Result<(), String>> = AtomicPtr::new(core::ptr::null_mut());
 
+/// `text` in the UI language (a made one passes as it is).
 fn note(ui: &SettingsApp, text: &str) {
-    ui.global::<SetState>().set_wallpaper_note(text.into());
+    ui.global::<SetState>().set_wallpaper_note(t(text).into());
 }
 
 /// "wallpaper-pick": Files' picker for an image.
@@ -48,7 +50,7 @@ pub fn pick(app: &App, ui: &SettingsApp) {
     PICKING.store(true, SeqCst);
     if let Err(e) = app.open(files::KEY, files::PICK, "image") {
         PICKING.store(false, SeqCst);
-        note(ui, &format!("Couldn't open Files ({e})"));
+        note(ui, &coded("Couldn't open Files ({code})", e));
     }
 }
 
@@ -62,7 +64,7 @@ pub fn resumed(app: &App, ui: &SettingsApp) {
     };
     let path = match f.file().full_name() {
         Ok(p) => p,
-        Err(e) => return note(ui, &format!("Couldn't read the picture ({e})")),
+        Err(e) => return note(ui, &coded("Couldn't read the picture ({code})", e)),
     };
     if !matches!(
         path.as_bytes().first().map(u8::to_ascii_uppercase),
@@ -91,15 +93,15 @@ pub fn resumed(app: &App, ui: &SettingsApp) {
         0
     }) {
         RUNNING.store(false, SeqCst);
-        return note(ui, &format!("Couldn't start ({e})"));
+        return note(ui, &coded("Couldn't start ({code})", e));
     }
     note(ui, "Setting the picture…");
 }
 
 /// The worker: the file read, decoded, turned, fitted and staged.
 fn fit(path: &str) -> Result<(), String> {
-    let fs = Fs::connect().map_err(|e| format!("Couldn't read the picture ({e})"))?;
-    let read = |e: i32| format!("Couldn't read the picture ({e})");
+    let read = |e: i32| coded("Couldn't read the picture ({code})", e);
+    let fs = Fs::connect().map_err(read)?;
     let bytes = {
         let file = File::open(&fs, path, mode::READ | mode::SHARE_READERS_ONLY).map_err(read)?;
         let size = usize::try_from(file.size().map_err(read)?).unwrap_or(usize::MAX);
@@ -152,7 +154,7 @@ fn fit(path: &str) -> Result<(), String> {
     )
     .ok_or_else(|| String::from("This kind of picture isn't supported"))?;
     debug_assert_eq!(raster.len(), BYTES);
-    let write = |e: i32| format!("Couldn't save the picture ({e})");
+    let write = |e: i32| coded("Couldn't save the picture ({code})", e);
     match fs.mkdir("C:\\private\\e0002007\\") {
         Ok(()) | Err(e32::sys::err::KERR_ALREADY_EXISTS) => {}
         Err(e) => return Err(write(e)),

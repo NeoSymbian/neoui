@@ -134,7 +134,7 @@ fn lock_screen_pin_pad_and_pin_dialog() {
             "11:39",
         ),
     ];
-    let (rows, more) = card_rows(&cards, 2);
+    let (rows, more) = card_rows(neoui_proto::i18n::Lang::En, &cards, 2);
     r.set_lock_cards(&rows, more);
     r.set_lock_activity(Some(("Clock · Timer · Pasta", "03:12", 0xf5a524)));
     assert!(!r.overlay_open());

@@ -1241,9 +1241,9 @@ fn every_page() {
     s.set_sim_busy(true);
     sh.shoot("set2-sim-lock-pending");
     s.set_sim_busy(false);
-    s.set_sim_outcome(sl::outcome(-1012, Some(true), Some(2)).into());
+    s.set_sim_outcome(sl::outcome(neoui_proto::i18n::Lang::En, -1012, Some(true), Some(2)).into());
     sh.draw();
-    s.set_sim_outcome(sl::outcome(-33, Some(true), None).into());
+    s.set_sim_outcome(sl::outcome(neoui_proto::i18n::Lang::En, -33, Some(true), None).into());
     sh.draw();
     s.set_sim_outcome("".into());
     // the honest states: blocked (no PUK here), the SIM not saying, an old MODEMD, no modem at all

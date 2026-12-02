@@ -18,6 +18,7 @@ use e32::ipc::{Session, TIpcArgs, TVersion};
 use e32::sync::Mutex;
 use e32::sys::{TPtr8, TPtrC8};
 use modem_ipc::{Protection, Status, op, pin, sim};
+use neoui_proto::i18n::{current, t};
 use neoui_proto::settings_app::sim_lock::{
     self as sl, Gate, Lock, Opened, PinBuf, wipe as wipe_bytes,
 };
@@ -135,7 +136,7 @@ impl SimLock {
         let mut opened = self.opened.get();
         opened.poll(seen); // before this poll's outcome: a refusal waits for the next status
         self.opened.set(opened);
-        s.set_sim_lock_text(lock.summary().into());
+        s.set_sim_lock_text(t(lock.summary()).into());
         s.set_sim_pin_on(matches!(lock, Lock::On | Lock::Required));
         s.set_sim_can_toggle(lock.can_toggle());
         s.set_sim_can_change(lock.can_change());
@@ -144,14 +145,14 @@ impl SimLock {
                 .map_or_else(String::new, |n| alloc::format!("{n}"))
                 .into(),
         );
-        s.set_sim_note(lock.note().into());
+        s.set_sim_note(t(lock.note()).into());
         let Some(shared) = self.shared else { return };
         let mut g = shared.lock();
         s.set_sim_busy(g.busy);
         if let Some((r, on, after)) = g.done.take() {
             dprintln!("settings: SIM PIN request finished ({})", r);
             // the tries the worker read after the answer: this poll's status may predate it
-            s.set_sim_outcome(sl::outcome(r, on, after.or(tries)).into());
+            s.set_sim_outcome(sl::outcome(current(), r, on, after.or(tries)).into());
             if r != 0 {
                 // the card may have changed (a try used): a retry is for the card as MODEMD reads it next
                 let mut opened = self.opened.get();
@@ -186,7 +187,7 @@ impl SimLock {
                 };
                 if !ok {
                     dprintln!("settings: SIM PIN sheet refused ({:?})", lock);
-                    s.set_sim_outcome(lock.note().into());
+                    s.set_sim_outcome(t(lock.note()).into());
                     return;
                 }
                 dprintln!("settings: SIM PIN sheet opened");
@@ -232,7 +233,7 @@ impl SimLock {
         self.clear(ui);
         if let Err(why) = checked {
             wipe(&mut job);
-            s.set_sim_warning(why.into());
+            s.set_sim_warning(t(why).into());
             return;
         }
         // the card the sheet opened on; the worker checks MODEMD still says the same
@@ -240,9 +241,9 @@ impl SimLock {
         let Some(seen) = opened.get() else {
             wipe(&mut job);
             s.set_sim_warning(if opened.rereading() {
-                "Reading the SIM again; try again in a moment.".into()
+                t("Reading the SIM again; try again in a moment.").into()
             } else {
-                Lock::NoModem.note().into()
+                t(Lock::NoModem.note()).into()
             });
             return;
         };
@@ -252,12 +253,12 @@ impl SimLock {
                 // the fields are empty again: the second press needs the PIN typed again, knowingly
                 wipe(&mut job);
                 self.confirmed.set(true);
-                s.set_sim_warning(sl::LAST_TRY.into());
+                s.set_sim_warning(t(sl::LAST_TRY).into());
                 return;
             }
             Gate::Refuse(why) => {
                 wipe(&mut job);
-                s.set_sim_warning(why.into());
+                s.set_sim_warning(t(why).into());
                 return;
             }
         }
@@ -272,7 +273,7 @@ impl SimLock {
             if g.busy {
                 drop(g);
                 wipe(&mut job);
-                s.set_sim_warning("Still waiting for the SIM's answer".into());
+                s.set_sim_warning(t("Still waiting for the SIM's answer").into());
                 return;
             }
             g.busy = true;
@@ -297,7 +298,7 @@ impl SimLock {
             }
             g.busy = false;
             s.set_sim_busy(false);
-            s.set_sim_warning("Couldn't start; nothing was sent".into());
+            s.set_sim_warning(t("Couldn't start; nothing was sent").into());
         }
     }
 }

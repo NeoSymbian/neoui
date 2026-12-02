@@ -4,10 +4,10 @@
 //! (`settings_app::storage::drive_kinds`), its file system and size. The count is Storage's scan: it runs while this
 //! page or Storage is shown. Eject for USB waits for FS6 (the page says so).
 use crate::Ctx;
-use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use e32::dprintln;
+use neoui_proto::i18n::t;
 use neoui_proto::settings_app::page::Page;
 use neoui_proto::settings_app::storage as st;
 use settings_ui::{PartRow, SetState, SettingsApp};
@@ -43,12 +43,10 @@ pub fn show(ctx: &Ctx, ui: &SettingsApp) {
     };
     s.set_drive_used(st::size_text(v.used).into());
     s.set_drive_of(
-        format!(
-            "of {} · {} free",
-            st::size_text(v.size),
-            st::size_text(v.free)
-        )
-        .into(),
+        t("of {size} · {free} free")
+            .replace("{size}", &st::size_text(v.size))
+            .replace("{free}", &st::size_text(v.free))
+            .into(),
     );
     // the kinds once counted (the running count while counting); none before: nothing is shown as zero
     let mut rows = Vec::new();
@@ -61,7 +59,7 @@ pub fn show(ctx: &Ctx, ui: &SettingsApp) {
                 0.0
             };
             rows.push(PartRow {
-                name: name.into(),
+                name: t(name).into(),
                 size: st::size_text(bytes).into(),
                 start,
                 share,
@@ -72,7 +70,7 @@ pub fn show(ctx: &Ctx, ui: &SettingsApp) {
     s.set_drive_kinds(ModelRc::new(VecModel::from(rows)));
     s.set_drive_fs(
         if v.fs.is_empty() {
-            String::from("Unknown")
+            String::from(t("Unknown"))
         } else {
             v.fs
         }
@@ -81,12 +79,12 @@ pub fn show(ctx: &Ctx, ui: &SettingsApp) {
     s.set_drive_size(st::size_text(v.size).into());
     s.set_drive_status(
         match (v.counting, v.counted, &v.at) {
-            (true, _, _) => String::from("Counting…"),
+            (true, _, _) => String::from(t("Counting…")),
             (false, true, Some(at)) if v.partial => {
-                format!("Last counted {at} · some folders couldn't be read")
+                t("Last counted {at} · some folders couldn't be read").replace("{at}", at)
             }
-            (false, true, Some(at)) => format!("Last counted {at}"),
-            _ => String::from("Not counted yet"),
+            (false, true, Some(at)) => t("Last counted {at}").replace("{at}", at),
+            _ => String::from(t("Not counted yet")),
         }
         .into(),
     );

@@ -2,9 +2,18 @@
 //! (O2) The UI language for strings built in Rust: [`Lang`] from `ui.language`, [`tr`] keyed by the English text and
 //! [`plural`] with each language's plural rule. Slint's own strings (`@tr`) come from `po/<lang>/neoui.po`; these
 //! tables are the Rust side's, one file per language (`i18n/hy.rs`, `i18n/ru.rs`) so the translators never collide.
+//!
+//! - A text with a value (`"{name}"`, `"{n}"`) is keyed by its English template; the caller fills it in with
+//!   `str::replace` after [`tr`].
+//! - An entry whose value is its key is not translated yet (L1 adds every key that way, L2 fills them): [`tr`] gives the
+//!   English either way.
+//! - Pure code takes the language as an argument (testable); a process (SYSSTART, an app) also keeps the one it
+//!   selected in [`current`], set where it selects Slint's translation, for code far from it ([`t`]).
 
 mod hy;
 mod ru;
+
+use core::sync::atomic::{AtomicU8, Ordering};
 
 /// A UI language (`ui.language`): English, Armenian or Russian.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -45,9 +54,34 @@ impl Lang {
     }
 }
 
-/// `en` in `lang`; `en` itself when the language has no translation for it.
+/// The process's UI language: what [`set_current`] last stored (the renderer's and `neoapp`'s selection), English
+/// before.
 #[must_use]
-pub fn tr(lang: Lang, en: &'static str) -> &'static str {
+pub fn current() -> Lang {
+    match CURRENT.load(Ordering::Relaxed) {
+        1 => Lang::Hy,
+        2 => Lang::Ru,
+        _ => Lang::En,
+    }
+}
+
+/// Keep `lang` as the process's UI language ([`current`]).
+pub fn set_current(lang: Lang) {
+    CURRENT.store(lang as u8, Ordering::Relaxed);
+}
+
+static CURRENT: AtomicU8 = AtomicU8::new(0);
+
+/// [`tr`] in the process's language ([`current`]).
+#[must_use]
+pub fn t(en: &str) -> &str {
+    tr(current(), en)
+}
+
+/// `en` in `lang`; `en` itself when the language has no translation for it. Any text may be looked up (a value read
+/// back from the UI, a name that may be a default's): only a key is ever translated.
+#[must_use]
+pub fn tr(lang: Lang, en: &str) -> &str {
     let table = lang.table();
     table
         .binary_search_by(|(k, _)| k.cmp(&en))
@@ -76,7 +110,7 @@ pub fn plural_index(lang: Lang, n: u64) -> usize {
 pub fn plural(lang: Lang, n: u64, en: [&'static str; 2]) -> &'static str {
     let i = plural_index(lang, n);
     let forms = tr(lang, en[1]);
-    if lang == Lang::En || core::ptr::eq(forms, en[1]) {
+    if lang == Lang::En || forms == en[1] {
         return en[usize::from(n != 1)];
     }
     let mut last = forms;
@@ -130,6 +164,106 @@ mod tests {
         assert_eq!(tr(Lang::Hy, "Monday"), "Երկուշաբթի");
         assert_eq!(tr(Lang::Ru, "Sunday"), "Воскресенье");
         assert_eq!(tr(Lang::Ru, "No such string"), "No such string");
+    }
+
+    /// (L1c) Every English text the Rust side puts in the UI language through a table (the catalogue's titles, the
+    /// choices, the providers' words) has an entry in both tables, so a translator sees it.
+    #[test]
+    fn every_listed_text_has_an_entry() {
+        use crate::clock::{alarm, face};
+        use crate::settings_app::{asks, choices, page, rows, sim_lock, storage, wire};
+        let mut en: alloc::vec::Vec<&str> = alloc::vec::Vec::new();
+        en.extend(page::ALL.iter().map(|p| p.title()));
+        en.extend(rows::ROWS.iter().map(|r| r.title).filter(|t| !t.is_empty()));
+        en.extend(choices::TIMEOUTS.iter().map(|(_, t)| *t));
+        en.extend(choices::NAV_MODES.iter().flat_map(|(n, h)| [*n, *h]));
+        en.extend(choices::MEDIA_ROUTES);
+        en.extend(choices::MICS);
+        en.extend(choices::PAD_STRENGTHS);
+        en.extend(choices::PAD_DEFAULTS);
+        en.extend(choices::PAD_DIRS);
+        en.extend(
+            choices::PAD_A
+                .iter()
+                .chain(&choices::PAD_B)
+                .filter(|s| s.len() > 1),
+        );
+        en.extend(choices::KEYBOARDS.iter().flat_map(|(_, n, h)| [*n, *h]));
+        en.extend(choices::WALLPAPERS.iter().map(|(_, n)| *n));
+        en.push(choices::wallpaper_name("picture"));
+        en.extend(choices::FONT_SIZES.iter().map(|(n, _)| *n));
+        en.extend(choices::HOME_STYLES.iter().flat_map(|(n, h)| [*n, *h]));
+        for t in crate::sound_profile::tone::ALL {
+            en.extend([
+                crate::sound_profile::tone::ring_name(t),
+                crate::sound_profile::tone::message_name(t),
+            ]);
+        }
+        en.push(crate::sound_profile::tone::ring_name(9));
+        en.extend((0..=5).map(crate::notification_policy::importance_name));
+        en.extend(storage::KINDS.iter().map(|k| k.name()));
+        for l in ['C', 'D', 'E', 'Z', 'Q'] {
+            let (n, h) = storage::drive_names(l);
+            en.extend([n, h].into_iter().filter(|s| !s.is_empty()));
+        }
+        en.extend(storage::drive_kinds(0, &storage::Tally::default()).map(|(n, _)| n));
+        for key in ["clock", "phone", "messages", "files", "devtools"] {
+            en.push(asks::clear_what(key));
+        }
+        for s in [
+            wire::scope::LOGS,
+            wire::scope::CALL_LOG,
+            wire::scope::CACHE | wire::scope::FILES_INDEX,
+            wire::scope::CLOCK | wire::scope::PREFERENCES,
+            wire::scope::CALENDAR | wire::scope::PREFERENCES,
+            wire::scope::BROWSER,
+        ] {
+            en.push(asks::scope_what(s));
+        }
+        en.extend(
+            [crate::ipc::RESET_NETWORK, crate::ipc::RESET_SETTINGS]
+                .map(|w| asks::reset(Lang::En, w)),
+        );
+        {
+            use sim_lock::Lock::*;
+            for l in [
+                NoModem,
+                NoSim,
+                NotReady,
+                OldModem,
+                Unknown,
+                Off,
+                On,
+                Required,
+                Blocked,
+                PermBlocked,
+            ] {
+                en.extend([l.summary(), l.note()]);
+            }
+            en.push(sim_lock::LAST_TRY);
+            for pin in [&b"12"[..], b"12a4"] {
+                en.extend(sim_lock::check(pin).err());
+            }
+            if let sim_lock::Gate::Refuse(why) = sim_lock::gate(On, None, false, true) {
+                en.push(why);
+            }
+        }
+        en.extend(alarm::DAY_NAMES);
+        en.extend(face::DAYS);
+        en.extend(face::DATE_DAYS);
+        en.extend(face::DATE_MONTHS);
+        en.extend(crate::clock::next::SHORT_DATES);
+        en.push(crate::settings_app::row_model::NO_UPDATE_SERVICE);
+        let en = en.into_iter().filter(|s| {
+            !s.is_empty()
+                && !s
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || c == '%' || c == '.' || c == ' ')
+        });
+        let missing: alloc::collections::BTreeSet<&str> = en
+            .filter(|e| hy::TABLE.binary_search_by(|(k, _)| (*k).cmp(e)).is_err())
+            .collect();
+        assert!(missing.is_empty(), "no entry: {missing:#?}");
     }
 
     #[test]

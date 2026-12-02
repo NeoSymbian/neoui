@@ -11,6 +11,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use e32::dprintln;
 use neoapp::App;
+use neoui_proto::i18n::{self, plural, t};
 use neoui_proto::ipc as proto;
 use neoui_proto::notification_policy::{
     self as policy, AppRecord, ChannelRecord, OVERRIDE_OFF, Policy, Record, flag, importance,
@@ -107,14 +108,14 @@ pub fn refresh(app: &App, ui: &SettingsApp) {
     let until_text = (dnd && until != 0).then(|| {
         let (_, offset) = e32::time::utc_now();
         let m = (until + i64::from(offset)).rem_euclid(86_400) / 60;
-        format!("Until {:02}:{:02}", m / 60, m % 60)
+        format!("{:02}:{:02}", m / 60, m % 60)
     });
     s.set_dnd(dnd);
     s.set_dnd_text(
         match (&until_text, dnd) {
-            (Some(t), _) => format!("{t} · calls and SMS still ring"),
-            (None, true) => String::from("On · calls and SMS still ring"),
-            (None, false) => String::from("No banners or sounds from apps"),
+            (Some(at), _) => t("Until {time} · calls and SMS still ring").replace("{time}", at),
+            (None, true) => String::from(t("On · calls and SMS still ring")),
+            (None, false) => String::from(t("No banners or sounds from apps")),
         }
         .into(),
     );
@@ -126,17 +127,23 @@ pub fn refresh(app: &App, ui: &SettingsApp) {
         .map(|a| NotifyAppRow {
             key: a.owner.as_str().into(),
             name: a.caption.as_str().into(),
-            summary: policy::app_summary(a, &channels).into(),
+            summary: policy::app_summary(i18n::current(), a, &channels).into(),
             allowed: a.requested_flags & flag::ALLOW != 0,
         })
         .collect();
     let allowed = rows.iter().filter(|r| r.allowed).count();
     s.set_notify_root(
         match (&until_text, dnd) {
-            (Some(t), _) => format!("Do not disturb · {}", t.to_lowercase()),
-            (None, true) => String::from("Do not disturb"),
+            (Some(at), _) => t("Do not disturb · until {time}").replace("{time}", at),
+            (None, true) => String::from(t("Do not disturb")),
             (None, false) if apps.is_empty() => String::new(),
-            (None, false) => format!("{allowed} of {} apps allowed", apps.len()),
+            (None, false) => plural(
+                i18n::current(),
+                apps.len() as u64,
+                ["{n} of {total} app allowed", "{n} of {total} apps allowed"],
+            )
+            .replace("{n}", &format!("{allowed}"))
+            .replace("{total}", &format!("{}", apps.len())),
         }
         .into(),
     );
@@ -148,7 +155,7 @@ pub fn refresh(app: &App, ui: &SettingsApp) {
             id: i32::from(c.channel),
             name: c.name.as_str().into(),
             description: c.description.as_str().into(),
-            value: policy::importance_name(c.effective).into(),
+            value: t(policy::importance_name(c.effective)).into(),
             level: i32::from(c.effective),
             general: c.channel == 0,
         })
@@ -173,11 +180,11 @@ fn current(app: &App, s: &SetState<'_>) {
     s.set_notify_badge(p.flags & flag::BADGE != 0);
     s.set_notify_sound_ours(!sound_elsewhere(&owner));
     s.set_notify_sound_text(
-        match owner.as_str() {
+        t(match owner.as_str() {
             "phone" | "messages" => "Calls and SMS tones come from the modem",
             "dtsrv" => "Clock rings its alarms itself",
             _ => "Message tone of the profile",
-        }
+        })
         .into(),
     );
 }
@@ -236,7 +243,7 @@ fn change(app: &App, s: &SetState<'_>, f: impl FnOnce(&mut Policy)) {
     };
     dprintln!("settings: {} policy ({:?})", owner, r);
     if r.is_err() {
-        let _ = app.note("Couldn't change the notifications", "");
+        let _ = app.note(t("Couldn't change the notifications"), "");
     }
     // the switches show what is stored: the change, or (failed) what was there
     current(app, s);
@@ -255,7 +262,7 @@ pub fn act(ctx: &Ctx, ui: &SettingsApp, action: &str, value: &str) {
                 .and_then(|()| app.set_setting(keys::NOTIFY_DND, value == "1"));
             dprintln!("settings: do not disturb {} ({:?})", value, r);
             if r.is_err() {
-                let _ = app.note("Couldn't change Do not disturb", "");
+                let _ = app.note(t("Couldn't change Do not disturb"), "");
                 refresh(app, ui); // the switch shows what is stored again
             }
         }
@@ -327,7 +334,7 @@ pub fn act(ctx: &Ctx, ui: &SettingsApp, action: &str, value: &str) {
             let r = app.settings_action(proto::ACTION_EDIT_TILES);
             dprintln!("settings: edit tiles ({:?})", r);
             if r.is_err() {
-                let _ = app.note("Couldn't open the tile editor", "");
+                let _ = app.note(t("Couldn't open the tile editor"), "");
             }
         }
         "notify-tap" => {
@@ -335,7 +342,7 @@ pub fn act(ctx: &Ctx, ui: &SettingsApp, action: &str, value: &str) {
                 let r = app.set_setting(keys::SHELL_TAP, i);
                 dprintln!("settings: status bar tap {} ({:?})", i, r);
                 if r.is_err() {
-                    let _ = app.note("Couldn't change the status bar's tap", "");
+                    let _ = app.note(t("Couldn't change the status bar's tap"), "");
                     refresh(app, ui);
                 }
             }
@@ -349,7 +356,7 @@ pub fn act(ctx: &Ctx, ui: &SettingsApp, action: &str, value: &str) {
                 let r = app.set_setting(keys::NOTIFY_BANNERT, *t);
                 dprintln!("settings: banner {} s ({:?})", t, r);
                 if r.is_err() {
-                    let _ = app.note("Couldn't change the pop-up time", "");
+                    let _ = app.note(i18n::t("Couldn't change the pop-up time"), "");
                     refresh(app, ui);
                 }
             }

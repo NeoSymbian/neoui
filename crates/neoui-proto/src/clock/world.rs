@@ -5,6 +5,7 @@
 use super::alarm::format_hm;
 use super::tz;
 use super::wire::{Corrupt, Reader, Writer};
+use crate::i18n::{Lang, tr};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -71,6 +72,12 @@ impl City {
     /// The time at this city for `utc` (Unix seconds), against a local time zone `here_s` (seconds east of UTC).
     #[must_use]
     pub fn show(&self, utc: i64, here_s: i32, h24: bool) -> Shown {
+        self.show_in(Lang::En, utc, here_s, h24)
+    }
+
+    /// [`City::show`] in `lang` (O2).
+    #[must_use]
+    pub fn show_in(&self, lang: Lang, utc: i64, here_s: i32, h24: bool) -> Shown {
         let there_s = i64::from(self.offset_at(utc));
         let there = utc + there_s;
         let here = utc + i64::from(here_s);
@@ -84,23 +91,24 @@ impl City {
         };
         Shown {
             time: format_hm(hour, minute, h24),
-            day,
-            difference: difference(there_s - i64::from(here_s)),
+            day: tr(lang, day),
+            difference: difference(lang, there_s - i64::from(here_s)),
         }
     }
 }
 
 /// "Same time", "+3 h", "−4:30 h".
-fn difference(seconds: i64) -> String {
+fn difference(lang: Lang, seconds: i64) -> String {
     if seconds == 0 {
-        return "Same time".into();
+        return tr(lang, "Same time").into();
     }
     let sign = if seconds > 0 { '+' } else { '−' };
     let m = seconds.unsigned_abs() / 60;
-    match m % 60 {
-        0 => format!("{sign}{} h", m / 60),
-        r => format!("{sign}{}:{r:02} h", m / 60),
-    }
+    let hours = match m % 60 {
+        0 => format!("{sign}{}", m / 60),
+        r => format!("{sign}{}:{r:02}", m / 60),
+    };
+    tr(lang, "{hours} h").replace("{hours}", &hours)
 }
 
 /// The cities shown on the World page, in the order added.
@@ -246,6 +254,8 @@ mod tests {
             (t.time.as_str(), t.day, t.difference.as_str()),
             ("05:30", "Today", "+5 h")
         );
+        assert_eq!(ny.show_in(Lang::Ru, UTC, here, true).day, "Вчера");
+        assert_eq!(tokyo.show_in(Lang::Hy, UTC, here, true).day, "Այսօր");
         let n = ny.show(UTC, here, false);
         assert_eq!(
             (n.time.as_str(), n.day, n.difference.as_str()),

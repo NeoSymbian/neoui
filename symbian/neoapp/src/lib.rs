@@ -33,7 +33,7 @@ use e32::ipc::{Session, TIpcArgs, TVersion};
 use e32::rt::{self, Either};
 use e32::sys::{TPtr8, TPtrC8};
 use e32::time;
-pub use neoui_proto::i18n::{Lang, plural, tr};
+pub use neoui_proto::i18n::{Lang, plural, t, tr};
 use neoui_proto::ipc as proto;
 pub use neoui_proto::ipc::AppEvent;
 /// 1.22: what `App::shell_version` answers, and its feature bit for the shell's Answer and Reject on a Call card.
@@ -820,6 +820,7 @@ impl App {
         // selection fails, and the next call tries again
         if lang != self.lang.get() && slint::select_bundled_translation(lang.code()).is_ok() {
             self.lang.set(lang);
+            neoui_proto::i18n::set_current(lang);
             self.full.set(true);
             self.window.request_redraw();
         }

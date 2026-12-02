@@ -1250,6 +1250,7 @@ impl Renderer {
     pub fn set_lang(&mut self, lang: Lang) {
         // build.rs bundles po/hy and po/ru (tests/lang.rs checks), so this can't fail
         let _ = slint::select_bundled_translation(lang.code());
+        neoui_proto::i18n::set_current(lang);
         if lang != self.lang {
             self.lang = lang;
             self.repaint_all = true;

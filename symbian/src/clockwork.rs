@@ -15,6 +15,7 @@ use neoui_proto::clock::alarm::Minute;
 use neoui_proto::clock::face::{Face, LocalTime};
 use neoui_proto::clock::next::Next;
 use neoui_proto::clock::{datetime, world};
+use neoui_proto::i18n::tr;
 use neoui_proto::ipc as proto;
 use neoui_proto::settings::keys;
 use neoui_proto::settings_app::info::Clock;
@@ -25,8 +26,9 @@ pub struct Clockwork {
     /// What the face shows now (the time, the second when the status bar shows it, the 24-hour setting, the
     /// settings' sequence number and the offset), so it is redrawn only when it changes.
     shown: Option<(LocalTime, u32, bool, u32, i32)>,
-    /// Where the time last came from (Settings -> Date & time), set by the network clock.
-    pub synced: String,
+    /// Where the time last came from (Settings -> Date & time) and when (hour, minute), set by the network clock;
+    /// put in words in the UI language when the info is sent.
+    synced: Option<(&'static str, u32, u32)>,
     /// The last minute the zone's rule was applied.
     zone_checked: Option<Minute>,
     /// The zone (`time.zone`) as last seen.
@@ -39,7 +41,7 @@ impl Clockwork {
         Self {
             keeper: clock::Keeper::boot(),
             shown: None,
-            synced: String::from("Not yet"),
+            synced: None,
             zone_checked: None,
             zone_seen: String::new(),
         }
@@ -79,7 +81,8 @@ impl Clockwork {
             let minute_changed = self.shown.is_none_or(|s| s.0 != now || s.2 != h24);
             self.shown = Some(shown);
             let next = next(&host.settings);
-            let face = Face::new_in(ui.lang(), &now, h24, &next.alarm_text(utc, offset, h24));
+            let lang = ui.lang();
+            let face = Face::new_in(lang, &now, h24, &next.alarm_text(lang, utc, offset, h24));
             let mut text = status_text(&face);
             if seconds {
                 text = format!("{text}:{second:02}");
@@ -90,24 +93,27 @@ impl Clockwork {
             ui.set_clock(&text);
             ui.set_now(&face);
             ui.set_next_event(
-                &next.event_text(utc, offset, h24),
+                &next.event_text(lang, utc, offset, h24),
                 &next.event_title,
                 next.event_colour,
             );
             let format = host.settings.get(keys::TIME_DATE_FORMAT).unwrap_or(0);
-            ui.set_date_text(&datetime::date_text(&now, format));
+            ui.set_date_text(&datetime::date_text(lang, &now, format));
             let info = Clock {
-                zone: datetime::zone_text(utc, offset, &zone),
-                synced: self.synced.clone(),
+                zone: datetime::zone_text(lang, utc, offset, &zone),
+                synced: self.synced.map_or_else(
+                    || String::from(tr(lang, "Not yet")),
+                    |(source, h, m)| format!("{}, {h:02}:{m:02}", tr(lang, source)),
+                ),
             };
             host.set_info(proto::INFO_CLOCK, info.encode());
         }
     }
 
     /// A network time arrived from `source` (Settings -> Date & time "Last set: Mobile network, 23:41").
-    pub fn set_synced(&mut self, source: &str) {
+    pub fn set_synced(&mut self, source: &'static str) {
         let (now, _) = local_now();
-        self.synced = format!("{source}, {:02}:{:02}", now.hour, now.minute);
+        self.synced = Some((source, now.hour, now.minute));
         self.shown = None;
     }
 

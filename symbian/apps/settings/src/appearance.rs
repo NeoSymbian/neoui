@@ -19,6 +19,6 @@ pub fn load(app: &App, ui: &SettingsApp) {
     ui.global::<Theme>().set_font_size(size);
     // what home draws: an unknown name (an older or newer store) is Night, and Night's swatch is the ticked one
     let wallpaper = wallpaper_key(&app.setting(keys::DISPLAY_WALLPAPER).unwrap_or_default());
-    s.set_wallpaper_name(wallpaper_name(wallpaper).into());
+    s.set_wallpaper_name(neoui_proto::i18n::t(wallpaper_name(wallpaper)).into());
     s.set_wallpaper(wallpaper.into());
 }
