@@ -1253,6 +1253,7 @@ impl Renderer {
         neoui_proto::i18n::set_current(lang);
         if lang != self.lang {
             self.lang = lang;
+            home::relabel(&self.ui);
             self.repaint_all = true;
         }
     }

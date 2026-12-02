@@ -207,9 +207,7 @@ mod tests {
             en.extend([n, h].into_iter().filter(|s| !s.is_empty()));
         }
         en.extend(storage::drive_kinds(0, &storage::Tally::default()).map(|(n, _)| n));
-        for key in ["clock", "phone", "messages", "files", "devtools"] {
-            en.push(asks::clear_what(key));
-        }
+        en.extend(crate::apps::APPS.iter().map(|a| asks::clear_what(a.key)));
         for s in [
             wire::scope::LOGS,
             wire::scope::CALL_LOG,
@@ -262,6 +260,105 @@ mod tests {
         });
         let missing: alloc::collections::BTreeSet<&str> = en
             .filter(|e| hy::TABLE.binary_search_by(|(k, _)| (*k).cmp(e)).is_err())
+            .collect();
+        assert!(missing.is_empty(), "no entry: {missing:#?}");
+    }
+
+    /// (L1c review) Every literal the Rust side hands to the catalogue (`t("…")`, `tr(lang, "…")`, a plural's English
+    /// forms, and the local wrappers `plain`, `fixed`, `coded`, `note(ui, "…")`) has an entry, so L2 sees it. Reads the
+    /// O2 sources (the shell, its renderer, NEOSET, the proto) from this checkout.
+    #[test]
+    fn every_literal_looked_up_has_an_entry() {
+        extern crate std;
+        use alloc::string::String;
+        use alloc::vec::Vec;
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut files = Vec::new();
+        let mut dirs: Vec<_> = [
+            "crates/neoui-proto/src",
+            "crates/neoui-render/src",
+            "crates/settings-ui/src",
+            "symbian/src",
+            "symbian/apps/settings/src",
+            "symbian/neoapp/src",
+        ]
+        .iter()
+        .map(|d| root.join(d))
+        .collect();
+        while let Some(d) = dirs.pop() {
+            for e in std::fs::read_dir(&d)
+                .expect("an O2 source folder")
+                .flatten()
+            {
+                let p = e.path();
+                if p.is_dir() {
+                    dirs.push(p);
+                } else if p.extension().is_some_and(|x| x == "rs") && !p.ends_with("i18n.rs") {
+                    files.push(p);
+                }
+            }
+        }
+        /// The string literal at the start of `s` (after blanks), unescaped only as far as `\"`, and what follows it.
+        fn literal(s: &str) -> Option<(String, &str)> {
+            let s = s.trim_start().strip_prefix('"')?;
+            let end = s
+                .match_indices('"')
+                .find(|(i, _)| !s[..*i].ends_with('\\'))?
+                .0;
+            Some((s[..end].replace("\\\"", "\""), &s[end + 1..]))
+        }
+        let ident = |c: char| c.is_alphanumeric() || c == '_';
+        let mut looked_up = Vec::new();
+        for f in &files {
+            let text = std::fs::read_to_string(f).unwrap();
+            // the tests call with any text
+            let code = text.split("#[cfg(test)]").next().unwrap_or("");
+            for (call, skip_first) in [
+                ("t(", false),
+                ("tr(", true),
+                ("plain(", false),
+                ("fixed(", false),
+                ("coded(", false),
+                ("note(", true),
+                ("plural(", false),
+            ] {
+                for (at, _) in code.match_indices(call) {
+                    if code[..at].ends_with(ident) {
+                        continue;
+                    }
+                    let mut args = &code[at + call.len()..];
+                    if call == "plural(" {
+                        // the English other form: the second literal in the brackets
+                        let Some(open) = args.find('[') else { continue };
+                        let other = literal(&args[open + 1..])
+                            .and_then(|(_, rest)| literal(rest.trim_start().strip_prefix(',')?));
+                        looked_up.extend(other.map(|(l, _)| (f.clone(), l)));
+                        continue;
+                    }
+                    if skip_first && literal(args).is_none() {
+                        // `tr(lang, "…")`, `tr(f.lang, "…")`, `note(ui, "…")`: a plain name, then the text
+                        let first = args.trim_start();
+                        let name =
+                            first.trim_start_matches(|c: char| ident(c) || c == ':' || c == '.');
+                        match name.trim_start().strip_prefix(',') {
+                            Some(rest) if name.len() < first.len() => args = rest,
+                            _ => continue,
+                        }
+                    }
+                    looked_up.extend(literal(args).map(|(l, _)| (f.clone(), l)));
+                }
+            }
+        }
+        assert!(
+            looked_up.len() > 200,
+            "the scan finds the calls ({})",
+            looked_up.len()
+        );
+        let missing: Vec<_> = looked_up
+            .iter()
+            .filter(|(_, l)| {
+                !l.is_empty() && hy::TABLE.binary_search_by(|(k, _)| (*k).cmp(l)).is_err()
+            })
             .collect();
         assert!(missing.is_empty(), "no entry: {missing:#?}");
     }

@@ -81,17 +81,27 @@ pub fn refresh(app: &App, ui: &SettingsApp) {
     s.set_tiles_ok(tiles.is_some());
     // shortcut: counts the placed tiles as stored (an app tile whose app withdrew it too); INFO 12 has the drawn ones
     let n = tiles.map_or(0, |t| t.len());
-    s.set_tiles_text(format!("{n} tiles, {} in the first stop", n.min(4)).into());
+    s.set_tiles_text(
+        plural(
+            i18n::current(),
+            n as u64,
+            [
+                "{n} tile, {first} in the first stop",
+                "{n} tiles, {first} in the first stop",
+            ],
+        )
+        .replace("{n}", &format!("{n}"))
+        .replace("{first}", &format!("{}", n.min(4)))
+        .into(),
+    );
     s.set_shell_tap(app.setting(keys::SHELL_TAP).unwrap_or(0).clamp(0, 1));
     let secs = app
         .setting(keys::NOTIFY_BANNERT)
         .unwrap_or(policy::BANNER_S);
     s.set_banner_time(secs);
-    s.set_banner_text(format!("{secs} s").into());
-    let times: Vec<SharedString> = BANNER_TIMES
-        .iter()
-        .map(|t| format!("{t} s").into())
-        .collect();
+    let secs_text = |n: i32| t("{n} s").replace("{n}", &format!("{n}"));
+    s.set_banner_text(secs_text(secs).into());
+    let times: Vec<SharedString> = BANNER_TIMES.iter().map(|n| secs_text(*n).into()).collect();
     s.set_banner_times(ModelRc::new(VecModel::from(times)));
     s.set_banner_index(
         BANNER_TIMES
