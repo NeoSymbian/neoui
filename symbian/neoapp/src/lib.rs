@@ -33,6 +33,7 @@ use e32::ipc::{Session, TIpcArgs, TVersion};
 use e32::rt::{self, Either};
 use e32::sys::{TPtr8, TPtrC8};
 use e32::time;
+pub use neoui_proto::i18n::{Lang, plural, tr};
 use neoui_proto::ipc as proto;
 pub use neoui_proto::ipc::AppEvent;
 /// 1.22: what `App::shell_version` answers, and its feature bit for the shell's Answer and Reject on a Call card.
@@ -228,8 +229,10 @@ pub struct App {
     ctrl: Cell<bool>,
     /// Landscape (FA12's video): Slint draws the window turned a quarter clockwise into the surface.
     rotation: Cell<RenderingRotation>,
-    /// The next frame draws the whole surface (the rotation changed).
+    /// The next frame draws the whole surface (the rotation or the language changed).
     full: Cell<bool>,
+    /// (O2) The UI language last selected ([`App::language`]).
+    lang: Cell<Lang>,
 }
 
 impl App {
@@ -275,6 +278,7 @@ impl App {
             ctrl: Cell::new(false),
             rotation: Cell::new(RenderingRotation::NoRotation),
             full: Cell::new(false),
+            lang: Cell::new(Lang::En),
         })
     }
 
@@ -793,6 +797,32 @@ impl App {
     pub fn watch_font_scale(&self) -> Result<i32, i32> {
         self.watch_settings(neoui_proto::settings::keys::DISPLAY_FONT_SIZE.name())?;
         Ok(self.font_scale())
+    }
+
+    /// (O2) Watch `ui.language` and select it now ([`App::language`]): call after the app's first Slint component
+    /// exists, and [`App::language`] again on each `AppEvent::Settings`.
+    ///
+    /// # Errors
+    /// The watch's ([`App::watch_settings`]); the language isn't selected then.
+    pub fn watch_language(&self) -> Result<Lang, i32> {
+        self.watch_settings(neoui_proto::settings::keys::UI_LANGUAGE.name())?;
+        Ok(self.language())
+    }
+
+    /// (O2) The UI language (`ui.language`; English when the shell has none): the kit's and the app's `@tr` strings
+    /// switch to it (the app's UI built with `neoui_kit`, which bundles neoui's `po/`), the next frame draws the whole
+    /// surface when it changed, and it is returned for the strings the app builds in Rust ([`tr`], [`plural`]).
+    pub fn language(&self) -> Lang {
+        let lang = self
+            .setting(neoui_proto::settings::keys::UI_LANGUAGE)
+            .map_or(Lang::En, |code| Lang::from_code(&code));
+        if lang != self.lang.replace(lang) {
+            // an app built without the po files keeps English
+            let _ = slint::select_bundled_translation(lang.code());
+            self.full.set(true);
+            self.window.request_redraw();
+        }
+        lang
     }
 
     /// (1.22) The shell's protocol version and features (`proto::SHELL_VERSION`); `None` from a shell before 1.22,

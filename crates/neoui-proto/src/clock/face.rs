@@ -4,6 +4,7 @@
 //! alarm's text comes from DTSRV's `dtsrv.next` ([`super::next::Next::alarm_text`]).
 
 use super::alarm::Minute;
+use crate::i18n::{Lang, tr};
 use alloc::format;
 use alloc::string::String;
 
@@ -79,6 +80,12 @@ impl Face {
     /// `next_alarm`: "Today 07:30" and the like, empty when none ([`super::next::Next::alarm_text`]).
     #[must_use]
     pub fn new(t: &LocalTime, h24: bool, next_alarm: &str) -> Self {
+        Self::new_in(Lang::En, t, h24, next_alarm)
+    }
+
+    /// [`Face::new`] with the day's name in `lang` (O2).
+    #[must_use]
+    pub fn new_in(lang: Lang, t: &LocalTime, h24: bool, next_alarm: &str) -> Self {
         let hour = t.hour.min(23);
         let (hours, am_pm) = if h24 {
             (hour, "")
@@ -87,7 +94,7 @@ impl Face {
         };
         let date = format!(
             "{}, {} {}",
-            DAYS[(t.weekday % 7) as usize],
+            tr(lang, DAYS[(t.weekday % 7) as usize]),
             t.day,
             MONTHS[(t.month.clamp(1, 12) - 1) as usize]
         );
@@ -143,5 +150,11 @@ mod tests {
         let f = Face::new(&odd, true, "");
         assert_eq!((f.hours, f.minutes), (23, 59));
         assert!(f.date.ends_with("January"));
+    }
+
+    #[test]
+    fn the_day_in_the_ui_language() {
+        let f = Face::new_in(Lang::Ru, &MON, true, "");
+        assert!(f.date.starts_with("Понедельник, 9 "), "{}", f.date);
     }
 }

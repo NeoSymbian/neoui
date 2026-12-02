@@ -79,7 +79,7 @@ impl Clockwork {
             let minute_changed = self.shown.is_none_or(|s| s.0 != now || s.2 != h24);
             self.shown = Some(shown);
             let next = next(&host.settings);
-            let face = Face::new(&now, h24, &next.alarm_text(utc, offset, h24));
+            let face = Face::new_in(ui.lang(), &now, h24, &next.alarm_text(utc, offset, h24));
             let mut text = status_text(&face);
             if seconds {
                 text = format!("{text}:{second:02}");

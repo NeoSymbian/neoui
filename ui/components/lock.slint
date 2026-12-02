@@ -116,7 +116,7 @@ component LockPad inherits Rectangle {
         y: 140 * Theme.dp;
         width: parent.width;
         horizontal-alignment: center;
-        text: Lock.emergency ? "Emergency call" : "Enter PIN";
+        text: Lock.emergency ? @tr("Emergency call") : @tr("Enter PIN");
         color: #ffffff;
         font-size: 18 * Theme.dp;
         font-weight: 600;
@@ -184,7 +184,7 @@ component LockPad inherits Rectangle {
     TextKey {
         x: 32 * Theme.dp;
         y: root.top + 4 * 70 * Theme.dp - 12 * Theme.dp;
-        text: Lock.emergency ? "Delete" : "Emergency call";
+        text: Lock.emergency ? "Delete" : @tr("Emergency call");
         tint: Lock.emergency ? #ffffff : #ff6b6b;
         clicked => {
             if Lock.emergency {
@@ -197,7 +197,7 @@ component LockPad inherits Rectangle {
     TextKey {
         x: parent.width - self.width - 20 * Theme.dp;
         y: root.top + 4 * 70 * Theme.dp - 12 * Theme.dp;
-        text: "Cancel";
+        text: @tr("Cancel");
         tint: #8ab4ff;
         clicked => {
             if Lock.emergency {
@@ -444,7 +444,7 @@ export component LockScreen inherits Rectangle {
             y: root.height - 66 * Theme.dp;
             width: root.width;
             horizontal-alignment: center;
-            text: "Swipe up to unlock";
+            text: @tr("Swipe up to unlock");
             color: Theme.text-secondary;
             font-size: 14 * Theme.dp;
         }

@@ -14,6 +14,8 @@ sms = { git = "https://github.com/NeoSymbian/neohw", rev = "87627092aa42b79bc77c
 
 [build-dependencies]
 slint-build.workspace = true
+# the kit's compiler setup, with the translations (po/)
+neoui-kit = { path = "../neoui-kit" }
 
 [dev-dependencies]
 png.workspace = true

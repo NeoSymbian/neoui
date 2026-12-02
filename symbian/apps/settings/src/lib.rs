@@ -37,7 +37,7 @@ use alloc::vec::Vec;
 use core::cell::{Cell, RefCell};
 use core::time::Duration;
 use e32::dprintln;
-use neoapp::{App, AppEvent, Page as AppPage, Query};
+use neoapp::{App, AppEvent, Lang, Page as AppPage, Query, tr};
 use neoui_proto::ipc as proto;
 use neoui_proto::settings::Value;
 use neoui_proto::settings::keys;
@@ -99,6 +99,8 @@ struct Ctx {
     /// the keyboard as last asked of the shell (KeyboardFocus open, seq, mode)
     kb: Cell<(bool, i32, i32)>,
     d4: apps_detail::D4,
+    /// (O2) the UI language (`ui.language`), for the strings built here
+    lang: Cell<Lang>,
 }
 
 fn run() -> Result<(), i32> {
@@ -121,6 +123,7 @@ fn run() -> Result<(), i32> {
         kb: Cell::new((false, 0, 0)),
         rows: row_model::Rows::default(),
         d4: apps_detail::D4::default(),
+        lang: Cell::new(Lang::En),
     });
     // watch first: a change between the first read and the watch would be missed
     if let Err(e) = app.watch_settings("") {
@@ -138,6 +141,7 @@ fn run() -> Result<(), i32> {
     ui.global::<SetState>()
         .set_apps(ModelRc::new(VecModel::from(rom)));
     store::load(&app, &ui);
+    ctx.lang.set(app.language());
     let c = ctx.clone();
     ui.global::<SetState>()
         .on_act(move |a, v| c.act(a.as_str(), v.as_str()));
@@ -169,7 +173,10 @@ fn run() -> Result<(), i32> {
                 row_model::fresh(&ctx);
                 ctx.open(Page::from_id(page).unwrap_or(Page::Root).from_outside());
             }
-            AppEvent::Settings { .. } => store::load(&app, &ui),
+            AppEvent::Settings { .. } => {
+                store::load(&app, &ui);
+                ctx.relang();
+            }
             // TP4: the shell's policy (INFO 7) moved on
             AppEvent::SettingsInfo { kind: 7, .. } => notifications::refresh(&app, &ui),
             AppEvent::SettingsInfo { .. } => apps_detail::tick(&ctx, &ui, ctx.page.get(), true),
@@ -311,12 +318,28 @@ impl Ctx {
         }
     }
 
+    /// (O2) `ui.language` changed: the `@tr` strings follow by themselves, the page's title is set again (unless it
+    /// is a name: a profile's, an app's).
+    fn relang(&self) {
+        let (old, new) = (self.lang.get(), self.app.language());
+        let Some(ui) = self.ui() else { return };
+        if old == new {
+            return;
+        }
+        self.lang.set(new);
+        let s = ui.global::<SetState>();
+        let title = self.page.get().title();
+        if s.get_title() == tr(old, title) {
+            s.set_title(tr(new, title).into());
+        }
+    }
+
     fn open(&self, page: Page) {
         let Some(ui) = self.ui() else { return };
         let s = ui.global::<SetState>();
         self.page.set(page);
         s.set_page(i32::from(page.id()));
-        s.set_title(page.title().into());
+        s.set_title(tr(self.lang.get(), page.title()).into());
         s.set_sheet(SharedString::new());
         s.set_found(SharedString::new());
         self.modem.borrow().sim.clear(&ui); // (D11) a typed PIN never outlives its sheet
