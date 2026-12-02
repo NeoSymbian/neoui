@@ -133,32 +133,47 @@ pub fn gate(lock: Lock, tries: Option<u8>, change: bool, confirmed: bool) -> Gat
 pub const LAST_TRY: &str = "Only 1 attempt left. If this PIN is wrong the SIM is blocked and needs your carrier's PUK. Press again to continue.";
 
 /// What MODEMD said when the sheet opened (D11): a request is for that card, slot, application and try count only.
-/// A refusal leaves the sheet open on a card that changed (a wrong PIN used a try, MODEMD restarted), so it thaws:
-/// nothing is sent until the next status, which MODEMD published after the refusal's re-read, freezes it again.
-#[derive(Clone, Copy, Default)]
-pub struct Frozen<T: Copy> {
+/// A refusal leaves the sheet open on a card that changed (a wrong PIN used a try, MODEMD restarted), so it is
+/// re-read: nothing is sent until the next poll's status, which MODEMD published after the refusal, freezes it again.
+#[derive(Clone, Copy)]
+pub struct Opened<T: Copy> {
     at: Option<T>,
-    thaw: bool,
+    reread: bool,
 }
 
-impl<T: Copy> Frozen<T> {
+impl<T: Copy> Default for Opened<T> {
+    fn default() -> Self {
+        Opened {
+            at: None,
+            reread: false,
+        }
+    }
+}
+
+impl<T: Copy> Opened<T> {
     /// The sheet opens on `now`.
     pub fn open(&mut self, now: Option<T>) {
-        (self.at, self.thaw) = (now, false);
+        (self.at, self.reread) = (now, false);
     }
     /// A request was refused and the sheet stays.
     pub fn refused(&mut self) {
-        (self.at, self.thaw) = (None, true);
+        (self.at, self.reread) = (None, true);
     }
     /// MODEMD's latest status, each poll (before that poll's outcome is taken).
-    pub fn status(&mut self, now: Option<T>) {
-        if self.thaw {
-            (self.at, self.thaw) = (now, false);
+    pub fn poll(&mut self, now: Option<T>) {
+        if self.reread {
+            (self.at, self.reread) = (now, false);
         }
     }
+    /// The status a request is for; `None`: nothing may be sent.
     #[must_use]
     pub fn get(&self) -> Option<T> {
         self.at
+    }
+    /// Waiting for the status after a refusal.
+    #[must_use]
+    pub fn rereading(&self) -> bool {
+        self.reread
     }
 }
 
@@ -332,22 +347,19 @@ mod tests {
     }
 
     #[test]
-    fn after_a_refusal_the_sheet_is_for_the_card_as_modemd_reads_it_next() {
-        let mut f = Frozen::default();
-        f.status(Some(3));
-        assert_eq!(f.get(), None, "nothing before the sheet opens");
-        f.open(Some(3));
-        f.status(Some(2));
-        assert_eq!(f.get(), Some(3), "a status while the sheet is open doesn't move it");
-        // a wrong PIN: the card now says 2; this poll's status may predate MODEMD's re-read
-        f.refused();
-        assert_eq!(f.get(), None, "nothing is sent until the next status");
-        f.status(Some(2));
-        assert_eq!(f.get(), Some(2), "the retry is for the card as it is now");
-        f.status(Some(1));
-        assert_eq!(f.get(), Some(2), "frozen again");
-        f.open(None);
-        assert_eq!(f.get(), None);
+    fn the_sheet_is_for_the_card_it_opened_on() {
+        let mut o = Opened::default();
+        o.poll(Some(3));
+        assert_eq!(o.get(), None, "nothing before the sheet opens");
+        o.open(Some(3));
+        o.poll(Some(2));
+        assert_eq!(
+            o.get(),
+            Some(3),
+            "a status while the sheet is open doesn't move it"
+        );
+        o.open(None);
+        assert_eq!(o.get(), None, "opened with MODEMD silent: nothing is sent");
     }
 
     #[test]

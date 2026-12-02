@@ -17,7 +17,9 @@ use e32::ipc::{Session, TIpcArgs, TVersion};
 use e32::sync::Mutex;
 use e32::sys::{TPtr8, TPtrC8};
 use modem_ipc::{Protection, Status, op, pin, sim};
-use neoui_proto::settings_app::sim_lock::{self as sl, Gate, Lock, PinBuf, wipe as wipe_bytes};
+use neoui_proto::settings_app::sim_lock::{
+    self as sl, Gate, Lock, Opened, PinBuf, wipe as wipe_bytes,
+};
 use settings_ui::{SetState, SettingsApp};
 use slint::{ComponentHandle, SharedString};
 
@@ -66,8 +68,8 @@ struct Pins {
 pub struct SimLock {
     shared: Option<&'static Mutex<Shared>>,
     seen: Cell<Option<Seen>>,
-    /// what MODEMD said when the sheet opened: the request is for that card, slot, application and try count only
-    opened: Cell<Option<Seen>>,
+    /// what MODEMD said when the sheet opened (re-read after a refusal): the request is for that card only
+    opened: Cell<Opened<Seen>>,
     /// the one-try warning was shown: the next press sends
     confirmed: Cell<bool>,
     pins: RefCell<Pins>,
@@ -80,7 +82,7 @@ impl Default for SimLock {
                 .ok()
                 .map(|m| &*Box::leak(Box::new(m))),
             seen: Cell::new(None),
-            opened: Cell::new(None),
+            opened: Cell::default(),
             confirmed: Cell::new(false),
             pins: RefCell::default(),
         }
@@ -124,12 +126,16 @@ impl SimLock {
         let s = ui.global::<SetState>();
         let lock = lock_of(st);
         let tries = st.and_then(|(st, _)| sl::attempts(st.pin_attempts));
-        self.seen.set(st.map(|(st, p)| Seen {
+        let seen = st.map(|(st, p)| Seen {
             lock,
             tries,
             epoch: p.map_or(0, |p| p.epoch),
             generation: st.generation,
-        }));
+        });
+        self.seen.set(seen);
+        let mut opened = self.opened.get();
+        opened.poll(seen); // before this poll's outcome: a refusal waits for the next status
+        self.opened.set(opened);
         s.set_sim_lock_text(lock.summary().into());
         s.set_sim_pin_on(matches!(lock, Lock::On | Lock::Required));
         s.set_sim_can_toggle(lock.can_toggle());
@@ -146,6 +152,12 @@ impl SimLock {
         if let Some((r, on)) = g.done.take() {
             dprintln!("settings: SIM PIN request finished ({})", r);
             s.set_sim_outcome(sl::outcome(r, on, tries).into());
+            if r != 0 {
+                // the card may have changed (a try used): a retry is for the card as MODEMD reads it next
+                let mut opened = self.opened.get();
+                opened.refused();
+                self.opened.set(opened);
+            }
             // done: the sheet closes; refused: it stays with the outcome (its fields are empty already)
             if r == 0 && s.get_sheet().starts_with("sim-") {
                 s.set_sheet(SharedString::new());
@@ -179,7 +191,9 @@ impl SimLock {
                 }
                 dprintln!("settings: SIM PIN sheet opened");
                 s.set_sim_want_on(value == "1");
-                self.opened.set(seen); // D11: the sheet is for this card as it is now
+                let mut opened = Opened::default();
+                opened.open(seen); // D11: the sheet is for this card as it is now
+                self.opened.set(opened);
                 s.set_sheet(if change { "sim-change" } else { "sim-pin" }.into());
             }
             "sim-submit" => self.submit(ui),
@@ -222,9 +236,14 @@ impl SimLock {
             return;
         }
         // the card the sheet opened on; the worker checks MODEMD still says the same
-        let Some(seen) = self.opened.get() else {
+        let opened = self.opened.get();
+        let Some(seen) = opened.get() else {
             wipe(&mut job);
-            s.set_sim_warning(Lock::NoModem.note().into());
+            s.set_sim_warning(if opened.rereading() {
+                "Reading the SIM again; try again in a moment.".into()
+            } else {
+                Lock::NoModem.note().into()
+            });
             return;
         };
         match sl::gate(seen.lock, seen.tries, change, warned) {
