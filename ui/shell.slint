@@ -596,10 +596,12 @@ export component Shell inherits Window {
         power-asked => { root.power-asked(); }
     }
 
-    // power.style: 1 the short list, else the v2 sheet (O5)
+    // power.style: 1 the short list, else the v2 sheet (O5). Over the SIM prompt and its number pad (z 1): Power off
+    // and Restart must stay reachable there
     PowerMenu {
         width: root.width;
         height: root.height;
+        z: 2;
         open: power-open && SystemSettings.power-style == 1;
         profiles: power-profiles;
         active: power-profile;
@@ -609,6 +611,7 @@ export component Shell inherits Window {
     PowerSheet {
         width: root.width;
         height: root.height;
+        z: 2;
         open: power-open && SystemSettings.power-style != 1;
         backdrop: power-backdrop;
         profile-name: power-profiles.length > 0 ? power-profiles[0].name : "General";

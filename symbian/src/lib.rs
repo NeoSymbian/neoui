@@ -984,10 +984,12 @@ fn main() -> i32 {
             overlay_shown = overlay;
             // the shade's ⏻ (TP1) opens it like a held Power key, without touching the key's own timer
             let asked = ui.take_power_asked() && scr.is_on() && !power_menu;
-            if asked || power_down_at.is_some_and(|t| ms.saturating_sub(t) >= POWER_HOLD_MS) {
-                if !asked {
-                    power_down_at = None;
-                }
+            let held = power_down_at.is_some_and(|t| ms.saturating_sub(t) >= POWER_HOLD_MS);
+            if held {
+                power_down_at = None;
+            }
+            // not again while open: the backdrop would be the sheet itself
+            if (asked || held) && !power_menu {
                 sheet.open(&mut ui, &host, &frame, (w, h));
                 power_menu = true;
             }
@@ -1126,6 +1128,8 @@ fn main() -> i32 {
             }
             if !scr.is_on() {
                 touches.clear(); // a sleeping touchscreen sends no lifts; the rings go at the next frame
+                // nor to Slint: a press held as it went dark lets go without a click (a Power menu hold would confirm)
+                ui.cancel_touch();
                 close_restore |= peek.is_some(); // (G2) nor a peek's: it would wait for one at wake
                 peek::abort(&mut peek, &mut ui);
                 host.release_frames(); // apps go on (their frames aren't shown)

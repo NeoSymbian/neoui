@@ -8,7 +8,7 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::sound_profile::{Command, Mirrors, OFFLINE, Profiles, SILENT};
+use crate::sound_profile::{Command, Mirrors, Profiles, SILENT};
 
 /// What the menu reports (`Renderer::take_power`), as `ui/components/power-sheet.slint` and `powermenu.slint` send it.
 /// 0–2 are `ipc::POWER_*`, the kernel's own numbers.
@@ -57,8 +57,9 @@ pub fn ring(m: Mirrors) -> Ring {
 }
 
 /// The ring tile's commands for the reducer (`sound_profile::store::apply`, in order): ringing → Silent with
-/// vibration (Vibrate), Vibrate → the same profile without it (Silent), Silent → the last audible profile. From
-/// Offline (it sounds like General) the first step chooses Silent, which leaves Offline as any other choice does.
+/// vibration (Vibrate), Vibrate → Silent without it (Silent), Silent → the last audible profile. Only the built-in
+/// Silent is edited: a profile of the user's that vibrates without ringing is left as it is, the tile moves to Silent.
+/// From Offline (it sounds like General) the first step chooses Silent, which leaves Offline as any other choice does.
 #[must_use]
 pub fn next_ring(p: &Profiles) -> Vec<Command> {
     let volume = |id| p.get(id).map_or(8, |q| q.volume);
@@ -72,23 +73,15 @@ pub fn next_ring(p: &Profiles) -> Vec<Command> {
                 vibrate: true,
             },
         ],
-        Ring::Vibrate => {
-            // Offline's sound is General's, which Set refuses to reach through it: go to Silent first
-            let id = if p.active == OFFLINE {
-                SILENT
-            } else {
-                p.active
-            };
-            vec![
-                Command::Choose(id),
-                Command::Set {
-                    id,
-                    ring: false,
-                    volume: volume(id),
-                    vibrate: false,
-                },
-            ]
-        }
+        Ring::Vibrate => vec![
+            Command::Choose(SILENT),
+            Command::Set {
+                id: SILENT,
+                ring: false,
+                volume: volume(SILENT),
+                vibrate: false,
+            },
+        ],
         Ring::Silent => vec![Command::Choose(p.last_audible)],
     }
 }
@@ -168,7 +161,7 @@ pub fn shot_path(year: i32, month: u32, day: u32, hour: u32, minute: u32, second
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sound_profile::{GENERAL, OUTDOOR, Radios};
+    use crate::sound_profile::{GENERAL, OFFLINE, OUTDOOR, Radios};
 
     fn run(p: &mut Profiles) {
         for c in next_ring(p) {
@@ -207,6 +200,35 @@ mod tests {
         run(&mut p);
         run(&mut p);
         assert_eq!((p.active, ring(p.mirrors())), (OUTDOOR, Ring::Ring));
+    }
+
+    #[test]
+    fn a_profile_of_the_users_that_only_vibrates_is_left_as_it_is() {
+        let mut p = Profiles::upgrade(Mirrors {
+            silent: false,
+            vibrate: true,
+            volume: 8,
+        });
+        p.apply(Command::Add("Night".into()), Radios::default())
+            .unwrap();
+        let night = p.list.last().unwrap().id;
+        for c in [
+            Command::Set {
+                id: night,
+                ring: false,
+                volume: 3,
+                vibrate: true,
+            },
+            Command::Choose(night),
+        ] {
+            p.apply(c, Radios::default()).unwrap();
+        }
+        assert_eq!(ring(p.mirrors()), Ring::Vibrate);
+        run(&mut p);
+        assert_eq!((p.active, ring(p.mirrors())), (SILENT, Ring::Silent));
+        assert!(p.get(night).unwrap().vibrate, "Night still vibrates");
+        run(&mut p);
+        assert_eq!((p.active, ring(p.mirrors())), (GENERAL, Ring::Ring));
     }
 
     #[test]

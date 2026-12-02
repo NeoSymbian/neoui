@@ -127,6 +127,25 @@ fn the_controls_report_their_actions() {
         [act::RESTART]
     );
 
+    // a hold the UI server cancels (the screen went off: a sleeping touchscreen sends no lift) confirms nothing
+    let (x, y) = at.big(74.0, true);
+    touch(&mut r, x, y, TouchPhase::Down);
+    r.render(&mut buf, w as usize);
+    r.cancel_touch();
+    hold_for(&mut r, &mut buf, w, 1300);
+    assert_eq!(r.take_power(), [] as [i32; 0]);
+
+    // over the SIM PIN prompt and its number pad, which would otherwise take every touch: the sheet is on top
+    r.set_sim(true, false, Some(3));
+    common::frame(&mut r, &mut buf, w, "sheet over the SIM prompt");
+    assert_eq!(tap(&mut r, &mut buf, at.tile(0, true)), [act::LOCK]);
+    assert_eq!(tap(&mut r, &mut buf, sos), [act::EMERGENCY]);
+    assert_eq!(
+        hold(&mut r, &mut buf, at.big(-74.0, true), 1300),
+        [act::OFF]
+    );
+    r.set_sim(false, false, None);
+
     // a swipe down from the title closes it; a short one doesn't
     let swipe = |r: &mut Renderer, dy: i32| {
         let (x, y) = (at.x(0.0), at.y(50.0));
