@@ -14,7 +14,7 @@ export component DisplayPage inherits NeoList {
     }
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Brightness"; }
+        SectionHeader { text: @tr("Brightness"); }
         HorizontalLayout {
             padding-left: Theme.margin + 4 * Theme.dp;
             padding-right: Theme.margin + 4 * Theme.dp;
@@ -32,7 +32,7 @@ export component DisplayPage inherits NeoList {
             VerticalLayout {
                 alignment: center;
                 Slider {
-                    label: "Brightness";
+                    label: @tr("Brightness");
                     value <=> SetState.brightness;
                 }
             }
@@ -47,10 +47,10 @@ export component DisplayPage inherits NeoList {
             }
         }
 
-        SectionHeader { text: "Appearance"; }
+        SectionHeader { text: @tr("Appearance"); }
         ListRow {
             value-bright: true;
-            title: "Dark theme";
+            title: @tr("Dark theme");
             checked: SetState.found == "display.dark";
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/theme.svg");
@@ -62,7 +62,7 @@ export component DisplayPage inherits NeoList {
         // D7: the text size's page
         ListRow {
             value-bright: true;
-            title: "Font size";
+            title: @tr("Font size");
             checked: SetState.found == "display.font_size";
             value: SetState.font-sizes.length > SetState.font-size ? SetState.font-sizes[SetState.font-size] : "";
             has-icon: true;
@@ -74,7 +74,7 @@ export component DisplayPage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Screen timeout";
+            title: @tr("Screen timeout");
             checked: SetState.found == "display.timeout";
             value: SetState.timeout-text;
             has-icon: true;
@@ -86,7 +86,7 @@ export component DisplayPage inherits NeoList {
         // D7: home's wallpaper (the colours' page)
         ListRow {
             value-bright: true;
-            title: "Wallpaper";
+            title: @tr("Wallpaper");
             checked: SetState.found == "display.wallpaper";
             value: SetState.wallpaper-name;
             has-icon: true;
@@ -98,7 +98,7 @@ export component DisplayPage inherits NeoList {
         // (POWER, O5) what a held Power key opens
         ListRow {
             value-bright: true;
-            title: "Power menu";
+            title: @tr("Power menu");
             checked: SetState.found == "display.power_style";
             value: SetState.power-styles.length > SetState.power-style ? SetState.power-styles[SetState.power-style] : "";
             has-icon: true;
@@ -113,7 +113,7 @@ export component DisplayPage inherits NeoList {
 export component NavigationPage inherits NeoList {
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Navigation"; }
+        SectionHeader { text: @tr("Navigation"); }
         VerticalLayout {
             padding-left: Theme.margin;
             padding-right: Theme.margin;
@@ -132,12 +132,12 @@ export component NavigationPage inherits NeoList {
         }
 
         // D10: the gesture rows (set2-navigation) and the shell's home editor
-        SectionHeader { text: "Gestures"; }
+        SectionHeader { text: @tr("Gestures"); }
         ListRow {
             value-bright: true;
-            title: "Swipe down closes apps";
+            title: @tr("Swipe down closes apps");
             checked: SetState.found == "nav.swipe_close";
-            subtitle: SetState.nav-mode == 0 ? "Gestures and N9 gestures only" : "Top edge on an app";
+            subtitle: SetState.nav-mode == 0 ? @tr("Gestures and N9 gestures only") : @tr("Top edge on an app");
             has-switch: true;
             switch-on <=> SetState.swipe-close;
             switch-toggled(v) => { SetState.act("nav.swipe_close", v ? "1" : "0"); }
@@ -145,7 +145,7 @@ export component NavigationPage inherits NeoList {
 
         ListRow {
             value-bright: true;
-            title: "Open apps columns";
+            title: @tr("Open apps columns");
             checked: SetState.found == "nav.switcher_cols";
             value: SetState.switcher-cols;
             chevron: true;
@@ -154,7 +154,7 @@ export component NavigationPage inherits NeoList {
 
         ListRow {
             value-bright: true;
-            title: "Home style";
+            title: @tr("Home style");
             checked: SetState.found == "home.style";
             value: SetState.home-styles.length > SetState.home-style ? SetState.home-styles[SetState.home-style] : "";
             chevron: true;
@@ -162,9 +162,9 @@ export component NavigationPage inherits NeoList {
         }
 
         ListRow {
-            title: "Edit home";
+            title: @tr("Edit home");
             checked: SetState.found == "home.edit";
-            subtitle: "Or long-press home";
+            subtitle: @tr("Or long-press home");
             chevron: true;
             divider: false;
             clicked => { SetState.act("edit-home", ""); }
@@ -172,8 +172,8 @@ export component NavigationPage inherits NeoList {
 
         Note {
             text: SetState.nav-mode != 0 && SetState.swipe-close
-                ? "The top edge over an app closes it; a tap on the status bar opens the shade. Switching may resize open apps once."
-                : "The top edge opens the shade in every mode. Switching may resize open apps once.";
+                ? @tr("The top edge over an app closes it; a tap on the status bar opens the shade. Switching may resize open apps once.")
+                : @tr("The top edge opens the shade in every mode. Switching may resize open apps once.");
         }
     }
 }
@@ -182,7 +182,7 @@ export component SoundsPage inherits NeoList {
     VerticalLayout {
         alignment: start;
         // the active profile (set2-sounds' card): ✎ opens its page
-        SectionHeader { text: "Active"; }
+        SectionHeader { text: @tr("Active"); }
         HorizontalLayout {
             padding-left: Theme.margin;
             padding-right: Theme.margin;
@@ -198,7 +198,7 @@ export component SoundsPage inherits NeoList {
         }
 
         // the profiles (S05): a row's sheet activates it or opens its page; the active one has ✓
-        SectionHeader { text: "Profiles"; }
+        SectionHeader { text: @tr("Profiles"); }
         for p in SetState.profiles: ListRow {
             value-bright: true;
             title: p.name;
@@ -212,14 +212,14 @@ export component SoundsPage inherits NeoList {
                 : @image-url("@neoui/icons/sys/volume.svg");
             icon-tint: p.id == SetState.active-profile ? Theme.accent : Theme.text-secondary;
             trailing-check: p.id == SetState.active-profile;
-            check-label: "Active";
+            check-label: @tr("Active");
             clicked => {
                 SetState.profile-current = p;
                 SetState.sheet = "profile";
             }
         }
         ListRow {
-            title: "Add profile";
+            title: @tr("Add profile");
             title-accent: true;
             checked: SetState.found == "sounds.add";
             has-icon: true;
@@ -233,27 +233,27 @@ export component SoundsPage inherits NeoList {
         }
 
         if SetState.phone-feedback != "": Note { text: SetState.phone-feedback; }
-        Note { text: "The shade's Silent tile and the power menu switch profiles too."; }
+        Note { text: @tr("The shade's Silent tile and the power menu switch profiles too."); }
 
-        SectionHeader { text: "Media"; }
+        SectionHeader { text: @tr("Media"); }
         ListRow {
             value-bright: true;
-            title: "Media volume";
+            title: @tr("Media volume");
             checked: SetState.found == "sounds.media";
             value: SetState.media-volume;
-            subtitle: "Apps, games and the volume keys outside a call";
+            subtitle: @tr("Apps, games and the volume keys outside a call");
             divider: false;
         }
 
         Pair {
             Button {
-                text: "Quieter";
+                text: @tr("Quieter");
                 primary: false;
                 clicked => { SetState.act("sound.media_volume", max(0, SetState.media-volume - 1)); }
             }
 
             Button {
-                text: "Louder";
+                text: @tr("Louder");
                 primary: false;
                 clicked => { SetState.act("sound.media_volume", min(10, SetState.media-volume + 1)); }
             }
@@ -262,7 +262,7 @@ export component SoundsPage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Play media on";
+            title: @tr("Play media on");
             checked: SetState.found == "sounds.route";
             value: SetState.media-routes.length > SetState.media-route ? SetState.media-routes[SetState.media-route] : "";
             clicked => { SetState.act("sound.media_route", Math.mod(SetState.media-route + 1, 3)); }
@@ -271,22 +271,22 @@ export component SoundsPage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Microphone";
+            title: @tr("Microphone");
             checked: SetState.found == "sounds.mic";
             value: SetState.mics.length > SetState.mic ? SetState.mics[SetState.mic] : "";
-            subtitle: "For recordings (calls use the main one)";
+            subtitle: @tr("For recordings (calls use the main one)");
             divider: false;
             clicked => { SetState.act("sound.mic", 1 - SetState.mic); }
         }
 
         Pair {
             Button {
-                text: "Test sound";
+                text: @tr("Test sound");
                 clicked => { SetState.act("sound", "test"); }
             }
 
             Button {
-                text: "Record and play back";
+                text: @tr("Record and play back");
                 clicked => { SetState.act("sound", "record"); }
             }
         }
@@ -310,26 +310,26 @@ export component BatteryPage inherits NeoList {
         }
 
         Text {
-            text: SetState.battery-state + " · USB " + SetState.battery-usb;
+            text: @tr("{} · USB {}", SetState.battery-state, SetState.battery-usb);
             font-size: Theme.font-body;
             color: Theme.text-secondary;
             wrap: word-wrap;
         }
 
         Text {
-            text: "Battery voltage: " + SetState.battery-voltage;
+            text: @tr("Battery voltage: {}", SetState.battery-voltage);
             font-size: Theme.font-label;
             color: Theme.text;
         }
 
         Text {
-            text: "Reported by the PMIC · battery profile unverified";
+            text: @tr("Reported by the PMIC · battery profile unverified");
             font-size: Theme.font-status;
             color: Theme.text-dim;
             wrap: word-wrap;
         }
 
-        SectionHeader { text: "Battery level · last 24 hours"; }
+        SectionHeader { text: @tr("Battery level · last 24 hours"); }
         chart := Rectangle {
             height: 180 * Theme.dp;
             background: #151719;
@@ -345,13 +345,13 @@ export component BatteryPage inherits NeoList {
 
         HorizontalLayout {
             Text {
-                text: "24 hours ago";
+                text: @tr("24 hours ago");
                 font-size: Theme.font-status;
                 color: Theme.text-dim;
             }
 
             Text {
-                text: "Now";
+                text: @tr("Now");
                 horizontal-stretch: 1;
                 horizontal-alignment: right;
                 font-size: Theme.font-status;
@@ -360,7 +360,7 @@ export component BatteryPage inherits NeoList {
         }
 
         Text {
-            text: "0–100% · one sample per minute. Gaps mean no reading; history begins with real observations.";
+            text: @tr("0–100% · one sample per minute. Gaps mean no reading; history begins with real observations.");
             font-size: Theme.font-status;
             color: Theme.text-dim;
             wrap: word-wrap;
@@ -375,12 +375,12 @@ export component BatteryPage inherits NeoList {
     }
 
     // SE3a: the saver (by hand only), the status bar's percent, and Battery usage
-    SectionHeader { text: "Saving"; }
+    SectionHeader { text: @tr("Saving"); }
     ListRow {
         value-bright: true;
-        title: "Battery saver";
+        title: @tr("Battery saver");
         checked: SetState.found == "battery.saver";
-        subtitle: "Dims the screen";
+        subtitle: @tr("Dims the screen");
         has-icon: true;
         icon: @image-url("@neoui/icons/sys/battery_saver.svg");
         has-switch: true;
@@ -391,9 +391,9 @@ export component BatteryPage inherits NeoList {
     ListRow {
 
         value-bright: true;
-        title: "Show percentage";
+        title: @tr("Show percentage");
         checked: SetState.found == "battery.percent";
-        subtitle: "In the status bar";
+        subtitle: @tr("In the status bar");
         has-switch: true;
         switch-on <=> SetState.show-percent;
         switch-toggled(v) => { SetState.act("battery.show_percent", v ? "1" : "0"); }
@@ -402,9 +402,9 @@ export component BatteryPage inherits NeoList {
     ListRow {
 
         value-bright: true;
-        title: "Battery usage";
+        title: @tr("Battery usage");
         checked: SetState.found == "battery.usage";
-        subtitle: SetState.screen-on != "" ? "Screen-on time: " + SetState.screen-on : "Level and time on battery";
+        subtitle: SetState.screen-on != "" ? @tr("Screen-on time: {}", SetState.screen-on) : @tr("Level and time on battery");
         chevron: true;
         divider: false;
         clicked => { SetState.act("open", "19"); }
@@ -433,7 +433,7 @@ export component BatteryUsagePage inherits NeoList {
                     padding-bottom: 12 * Theme.dp;
                     spacing: 4 * Theme.dp;
                     Text {
-                        text: SetState.usage-known ? SetState.usage-title : "Battery usage";
+                        text: SetState.usage-known ? SetState.usage-title : @tr("Battery usage");
                         font-size: Theme.font-status;
                         color: Theme.text-dim;
                         wrap: word-wrap;
@@ -473,7 +473,7 @@ export component BatteryUsagePage inherits NeoList {
                         wrap: word-wrap;
                     }
                     if !SetState.usage-known: Text {
-                        text: "No data yet. The record starts with the first readings after the phone starts.";
+                        text: @tr("No data yet. The record starts with the first readings after the phone starts.");
                         font-size: Theme.font-status;
                         color: Theme.text-dim;
                         wrap: word-wrap;
@@ -484,9 +484,9 @@ export component BatteryUsagePage inherits NeoList {
 
         Rectangle { height: 8 * Theme.dp; }
         ListRow {
-            title: "Screen-on time";
+            title: @tr("Screen-on time");
             checked: SetState.found == "battery.screen_on";
-            subtitle: SetState.screen-on != "" ? SetState.screen-on : "Not recorded yet";
+            subtitle: SetState.screen-on != "" ? SetState.screen-on : @tr("Not recorded yet");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/brightness.svg");
             icon-tint: #ffffff;
@@ -494,8 +494,8 @@ export component BatteryUsagePage inherits NeoList {
             divider: false;
         }
 
-        SectionHeader { text: "By app"; }
-        Note { text: "Not yet (D16): shares per app need a calibrated energy model."; }
+        SectionHeader { text: @tr("By app"); }
+        Note { text: @tr("Not yet (D16): shares per app need a calibrated energy model."); }
     }
 }
 
@@ -510,31 +510,31 @@ export component ProfilePage inherits NeoList {
         if p.id != SetState.active-profile: HorizontalLayout {
             padding: Theme.margin;
             Button {
-                text: "Use " + p.name;
+                text: @tr("Use {}", p.name);
                 clicked => { SetState.act("profile-choose", p.id); }
             }
         }
-        if offline: Note { text: "Offline turns the mobile network, Wi-Fi and Bluetooth off, and sounds like General. Leaving it turns them back on."; }
-        if !offline: SectionHeader { text: "Calls"; }
+        if offline: Note { text: @tr("Offline turns the mobile network, Wi-Fi and Bluetooth off, and sounds like General. Leaving it turns them back on."); }
+        if !offline: SectionHeader { text: @tr("Calls"); }
         if !offline && p.ring: ListRow {
             value-bright: true;
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/tone.svg");
             icon-tint: Theme.text-secondary;
-            title: "Ringtone";
+            title: @tr("Ringtone");
             checked: SetState.found == "profile.tone";
             value: p.tone-name;
             chevron: true;
             clicked => { SetState.act("open", "23"); }
         }
-        if !offline && p.ring && p.ringtone == 3: Note { text: "Calls vibrate only, so Vibrate stays on."; }
-        if !offline: Note { text: "A tone you pick plays once, at the media volume; calls ring at the ring volume."; }
+        if !offline && p.ring && p.ringtone == 3: Note { text: @tr("Calls vibrate only, so Vibrate stays on."); }
+        if !offline: Note { text: @tr("A tone you pick plays once, at the media volume; calls ring at the ring volume."); }
         // Silent never rings (muting chooses it)
         if !offline && p.id != 1: ListRow {
             value-bright: true;
-            title: "Ring";
+            title: @tr("Ring");
             checked: SetState.found == "profile.ring";
-            subtitle: p.ring ? "The ringtone sounds" : "Silent: no ringing";
+            subtitle: p.ring ? @tr("The ringtone sounds") : @tr("Silent: no ringing");
             has-switch: true;
             switch-on: p.ring;
             switch-toggled(v) => { SetState.act("profile-set", (v ? "1" : "0") + "," + p.volume + "," + (p.vibrate ? "1" : "0")); }
@@ -544,10 +544,10 @@ export component ProfilePage inherits NeoList {
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/volume.svg");
             icon-tint: Theme.text-secondary;
-            title: "Ring volume";
+            title: @tr("Ring volume");
             checked: SetState.found == "profile.volume";
             value: p.volume;
-            subtitle: "0 to 10";
+            subtitle: @tr("0 to 10");
             divider: false;
         }
         // the volume as a slider too (set2-profile): a step of it sets the ring volume
@@ -570,7 +570,7 @@ export component ProfilePage inherits NeoList {
                 Slider {
                     controlled: true;
                     step: 0.1;
-                    label: "Ring volume";
+                    label: @tr("Ring volume");
                     value: p.volume / 10;
                     moved(v) => {
                         if round(v * 10) != p.volume {
@@ -591,13 +591,13 @@ export component ProfilePage inherits NeoList {
         }
         if !offline && p.ring: Pair {
             Button {
-                text: "Quieter";
+                text: @tr("Quieter");
                 primary: false;
                 clicked => { SetState.act("profile-set", "1," + max(0, p.volume - 1) + "," + (p.vibrate ? "1" : "0")); }
             }
 
             Button {
-                text: "Louder";
+                text: @tr("Louder");
                 primary: false;
                 clicked => { SetState.act("profile-set", "1," + min(10, p.volume + 1) + "," + (p.vibrate ? "1" : "0")); }
             }
@@ -607,20 +607,20 @@ export component ProfilePage inherits NeoList {
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/vibrate.svg");
             icon-tint: Theme.text-secondary;
-            title: "Vibrate";
+            title: @tr("Vibrate");
             checked: SetState.found == "profile.vibrate";
             has-switch: true;
             switch-on: p.vibrate;
             switch-toggled(v) => { SetState.act("profile-set", (p.ring ? "1" : "0") + "," + p.volume + "," + (v ? "1" : "0")); }
         }
-        if !offline: SectionHeader { text: "Messages & touch"; }
+        if !offline: SectionHeader { text: @tr("Messages & touch"); }
         // D6: what a new message really does (MODEMD's buzzes and the tone's first 0.8 s); the sheet picks the tone
         if !offline: ListRow {
             value-bright: true;
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/message.svg");
             icon-tint: Theme.text-secondary;
-            title: "Message tone";
+            title: @tr("Message tone");
             checked: SetState.found == "profile.message";
             subtitle: SetState.message-summary;
             chevron: true;
@@ -632,7 +632,7 @@ export component ProfilePage inherits NeoList {
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/keypad.svg");
             icon-tint: Theme.text-secondary;
-            title: "Keypad tones";
+            title: @tr("Keypad tones");
             checked: SetState.found == "profile.keypad";
             has-switch: true;
             switch-on: p.keypad;
@@ -643,7 +643,7 @@ export component ProfilePage inherits NeoList {
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/vibrate.svg");
             icon-tint: Theme.text-secondary;
-            title: "Vibrate on touch";
+            title: @tr("Vibrate on touch");
             checked: SetState.found == "profile.touch";
             has-switch: true;
             switch-on: p.touch;
@@ -654,7 +654,7 @@ export component ProfilePage inherits NeoList {
             padding: Theme.margin;
             spacing: 12 * Theme.dp;
             Button {
-                text: "Rename";
+                text: @tr("Rename");
                 primary: false;
                 clicked => {
                     SetState.new-name = p.name;
@@ -663,7 +663,7 @@ export component ProfilePage inherits NeoList {
             }
 
             Button {
-                text: "Delete";
+                text: @tr("Delete");
                 primary: false;
                 clicked => { SetState.act("profile-delete", ""); }
             }
@@ -687,14 +687,14 @@ export component ProfileSheet inherits Sheet {
         }
 
         if SetState.profile-current.id != SetState.active-profile: Button {
-            text: "Activate";
+            text: @tr("Activate");
             clicked => {
                 SetState.act("profile-choose", SetState.profile-current.id);
                 root.close();
             }
         }
         Button {
-            text: "Change";
+            text: @tr("Change");
             primary: SetState.profile-current.id == SetState.active-profile;
             clicked => {
                 SetState.act("open", "18");
@@ -703,7 +703,7 @@ export component ProfileSheet inherits Sheet {
         }
 
         Button {
-            text: "Cancel";
+            text: @tr("Cancel");
             primary: false;
             clicked => { root.close(); }
         }
@@ -715,13 +715,13 @@ export component ProfileNameSheet inherits Sheet {
     title-start: true;
     in property <length> kb;
     in property <bool> rename;
-    title: rename ? "Rename profile" : "Add profile";
+    title: rename ? @tr("Rename profile") : @tr("Add profile");
     VerticalLayout {
         padding-left: 20 * Theme.dp;
         padding-right: 20 * Theme.dp;
         spacing: 14 * Theme.dp;
         TextField {
-            placeholder: "Name";
+            placeholder: @tr("Name");
             autofocus: true;
             text <=> SetState.new-name;
         }
@@ -729,13 +729,13 @@ export component ProfileNameSheet inherits Sheet {
         HorizontalLayout {
             spacing: 12 * Theme.dp;
             Button {
-                text: "Cancel";
+                text: @tr("Cancel");
                 primary: false;
                 clicked => { root.close(); }
             }
 
             Button {
-                text: rename ? "Rename" : "Add";
+                text: rename ? @tr("Rename") : @tr("Add");
                 enabled: SetState.new-name != "";
                 clicked => {
                     SetState.act(rename ? "profile-rename" : "profile-add", SetState.new-name);
@@ -845,7 +845,7 @@ component ToneRow inherits Rectangle {
                 border-radius: self.width / 2;
                 background: more.pressed ? Theme.pressed : transparent;
                 accessible-role: button;
-                accessible-label: "Rename or delete " + root.name;
+                accessible-label: @tr("Rename or delete {}", root.name);
                 accessible-action-default => { root.long-pressed(); }
                 Image {
                     width: 20 * Theme.dp;
@@ -867,7 +867,7 @@ component ToneRow inherits Rectangle {
                 border-radius: self.width / 2;
                 background: play.pressed ? Theme.pressed : root.playing ? Theme.accent : #2a2e35;
                 accessible-role: button;
-                accessible-label: (root.playing && !root.paused ? "Pause " : "Play ") + root.name;
+                accessible-label: root.playing && !root.paused ? @tr("Pause {}", root.name) : @tr("Play {}", root.name);
                 accessible-action-default => {
                     if root.playing {
                         root.pause();
@@ -909,10 +909,10 @@ export component RingtonePage inherits NeoList {
     property <ProfileRow> p: SetState.profile-current;
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Built in"; }
+        SectionHeader { text: @tr("Built in"); }
         for name[i] in SetState.ring-tones: ToneRow {
             name: name;
-            line: i == SetState.preview-tone ? SetState.preview-text : i == SetState.ring-tones.length - 1 ? "Vibrate only" : "";
+            line: i == SetState.preview-tone ? SetState.preview-text : i == SetState.ring-tones.length - 1 ? @tr("Vibrate only") : "";
             chosen: i == p.ringtone;
             // the last tone is silence (vibrate only): nothing to play
             playable: i < SetState.ring-tones.length - 1;
@@ -922,7 +922,7 @@ export component RingtonePage inherits NeoList {
             play => { SetState.act("tone-preview", i); }
             pause => { SetState.act("tone-pause", ""); }
         }
-        SectionHeader { text: "Your sounds"; }
+        SectionHeader { text: @tr("Your sounds"); }
         for t in SetState.your-tones: ToneRow {
             name: t.name;
             line: t.id == SetState.preview-tone ? SetState.preview-text : "";
@@ -943,14 +943,14 @@ export component RingtonePage inherits NeoList {
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/folder.svg");
             icon-tint: Theme.accent;
-            title: "Add from Files";
-            subtitle: "WAV from C: or E:";
+            title: @tr("Add from Files");
+            subtitle: @tr("WAV from C: or E:");
             chevron: true;
             divider: false;
             clicked => { SetState.act("tone-add", ""); }
         }
         if SetState.import-note != "": Note { text: SetState.import-note; }
-        Note { text: "▶ plays a tone at the profile's ring volume (the media volume applies too); leaving the page stops it. A tap chooses it; on your sounds the More button (or a long press) renames or deletes one. Your sounds ring for 2 s, then again."; }
+        Note { text: @tr("▶ plays a tone at the profile's ring volume (the media volume applies too); leaving the page stops it. A tap chooses it; on your sounds the More button (or a long press) renames or deletes one. Your sounds ring for 2 s, then again."); }
     }
 }
 
@@ -966,12 +966,12 @@ export component YourToneSheet inherits Sheet {
         padding-right: 20 * Theme.dp;
         spacing: 14 * Theme.dp;
         if renaming: TextField {
-            placeholder: "Name";
+            placeholder: @tr("Name");
             autofocus: true;
             text <=> SetState.new-name;
         }
         if !renaming: Text {
-            text: "Deleting it puts the profiles that use it back on the built-in ringtone.";
+            text: @tr("Deleting it puts the profiles that use it back on the built-in ringtone.");
             font-size: Theme.font-label;
             color: Theme.text-secondary;
             wrap: word-wrap;
@@ -979,13 +979,13 @@ export component YourToneSheet inherits Sheet {
         HorizontalLayout {
             spacing: 12 * Theme.dp;
             Button {
-                text: "Cancel";
+                text: @tr("Cancel");
                 primary: false;
                 clicked => { root.close(); }
             }
 
             if !renaming: Button {
-                text: "Rename";
+                text: @tr("Rename");
                 primary: false;
                 clicked => {
                     SetState.new-name = SetState.your-current.name;
@@ -993,14 +993,14 @@ export component YourToneSheet inherits Sheet {
                 }
             }
             if !renaming: Button {
-                text: "Delete";
+                text: @tr("Delete");
                 clicked => {
                     SetState.act("tone-delete", "");
                     root.close();
                 }
             }
             if renaming: Button {
-                text: "Rename";
+                text: @tr("Rename");
                 enabled: SetState.new-name != "";
                 clicked => {
                     SetState.act("tone-rename", SetState.new-name);

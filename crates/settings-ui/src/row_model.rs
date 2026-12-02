@@ -113,13 +113,16 @@ pub fn facts(s: &SetState<'_>, sample: Sample, epochs: Epochs) -> Facts {
             "about.slot",
             (!s.get_slot().is_empty()).then(|| Scalar::Text(String::from(s.get_slot().as_str()))),
         ),
-        // D7: Display's text size and wallpaper; the one display language until translations exist
+        // D7: Display's text size and wallpaper; (O2) the display language
         (
             "display.font_size",
             pick(s.get_font_sizes(), s.get_font_size()),
         ),
         ("display.wallpaper", text(s.get_wallpaper_name())),
-        ("kb.display_language", Some(Scalar::Text("English".into()))),
+        (
+            "kb.display_language",
+            pick(s.get_languages(), s.get_language()),
+        ),
         // D8: the clipboard toast
         ("privacy.clip_notice", on(s.get_clip_notice())),
         // D10: Home & navigation

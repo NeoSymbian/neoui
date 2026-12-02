@@ -781,6 +781,34 @@ fn every_page() {
     sh.shoot("set2-dateformat");
     sh.take_acts();
 
+    // (O2) Display language: the row and search show the language in its own name; the row opens the picker, a
+    // choice writes ui.language and closes it
+    page(&sh, 10, "Language & keyboard");
+    s.set_language(2);
+    let snap = project(&sh, Epochs::default());
+    let hits = searched(&sh, &snap, "display language");
+    assert_eq!(snap.rows[hits[0].row].value_text, "Русский");
+    s.set_searching(false);
+    s.set_query("".into());
+    s.set_language(0);
+    // the whole page, so the row (the last one) is on screen
+    sh.shoot_at("set2-language-all", 820);
+    sh.take_acts();
+    sh.tap(100.0, 747.0);
+    assert_eq!(s.get_sheet(), "language");
+    sh.shoot("set2-language-picker");
+    for (y, code) in [(527.0, "en"), (583.0, "hy"), (639.0, "ru")] {
+        sheet(&sh, "language");
+        sh.draw();
+        sh.take_acts();
+        sh.tap(100.0, y);
+        assert_eq!(
+            sh.take_acts(),
+            vec![("ui.language".to_string(), code.to_string())]
+        );
+        assert_eq!(s.get_sheet(), "");
+    }
+
     // D10: Home & navigation with 3 columns, Lanes and swipe down closes apps (the note follows it), the two sheets,
     // and what its rows ask for
     page(&sh, 6, "Home & navigation");
@@ -1134,6 +1162,14 @@ fn every_page() {
     sh.shoot("set2-lock-sheet");
     s.set_sheet(SharedString::new());
     s.set_lock_pin_set(false);
+    // (O2) a language picked while the app runs redraws its @tr strings (the preview's "Swipe up to unlock" has an
+    // Armenian msgstr), and English comes back
+    s.set_nav_mode(0);
+    let en = sh.draw();
+    slint::select_bundled_translation("hy").expect("hy");
+    assert_ne!(sh.draw(), en, "Armenian redraws the page");
+    slint::select_bundled_translation("en").expect("en");
+    assert_eq!(sh.draw(), en, "English again");
     s.set_nav_mode(1);
 
     // TP4: Panel & notifications (tp-settings), Notifications (set2-notifications), Messages' page with its channels

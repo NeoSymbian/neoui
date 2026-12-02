@@ -10,9 +10,9 @@ import { SetState, SearchHit } from "../state.slint";
 export component RootPage inherits NeoList {
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Connections"; }
+        SectionHeader { text: @tr("Connections"); }
         SettingRow {
-            title: "Wi-Fi";
+            title: @tr("Wi-Fi");
             value: SetState.summaries[0];
             icon: @image-url("@neoui/icons/sys/wifi.svg");
             tint: #2f80ed;
@@ -23,7 +23,7 @@ export component RootPage inherits NeoList {
         }
 
         SettingRow {
-            title: "Mobile network";
+            title: @tr("Mobile network");
             value: SetState.summaries[1];
             icon: @image-url("@neoui/icons/sys/signal.svg");
             tint: #22b46a;
@@ -31,7 +31,7 @@ export component RootPage inherits NeoList {
         }
 
         SettingRow {
-            title: "Bluetooth";
+            title: @tr("Bluetooth");
             value: SetState.summaries[2];
             icon: @image-url("@neoui/icons/sys/bluetooth.svg");
             tint: #2f80ed;
@@ -42,7 +42,7 @@ export component RootPage inherits NeoList {
         }
 
         SettingRow {
-            title: "Airplane mode";
+            title: @tr("Airplane mode");
             icon: @image-url("@neoui/icons/sys/plane.svg");
             tint: #f08c2e;
             has-switch: true;
@@ -52,9 +52,9 @@ export component RootPage inherits NeoList {
             clicked => { SetState.act("open", "4"); }
         }
 
-        SectionHeader { text: "Device"; }
+        SectionHeader { text: @tr("Device"); }
         SettingRow {
-            title: "Display";
+            title: @tr("Display");
             value: SetState.summaries[4];
             icon: @image-url("@neoui/icons/sys/brightness.svg");
             tint: #e2a92a;
@@ -62,7 +62,7 @@ export component RootPage inherits NeoList {
         }
 
         SettingRow {
-            title: "Home & navigation";
+            title: @tr("Home & navigation");
             value: SetState.summaries[5];
             icon: @image-url("@neoui/icons/sys/home.svg");
             tint: #3d8bfd;
@@ -70,7 +70,7 @@ export component RootPage inherits NeoList {
         }
 
         SettingRow {
-            title: "Sounds & profiles";
+            title: @tr("Sounds & profiles");
             value: SetState.summaries[6];
             icon: @image-url("@neoui/icons/sys/volume.svg");
             tint: #e5484d;
@@ -79,7 +79,7 @@ export component RootPage inherits NeoList {
 
         // TP4: Panel & notifications (tp-settings), its line from the policy (Do not disturb, the apps allowed)
         SettingRow {
-            title: "Notifications";
+            title: @tr("Notifications");
             value: SetState.summaries[7];
             icon: @image-url("@neoui/icons/sys/bell.svg");
             tint: #e2467c;
@@ -87,7 +87,7 @@ export component RootPage inherits NeoList {
         }
 
         SettingRow {
-            title: "Battery";
+            title: @tr("Battery");
             value: SetState.summaries[8];
             icon: @image-url("@neoui/icons/sys/battery_saver.svg");
             tint: #14a37f;
@@ -95,16 +95,16 @@ export component RootPage inherits NeoList {
         }
 
         SettingRow {
-            title: "Storage";
+            title: @tr("Storage");
             value: SetState.summaries[9];
             icon: @image-url("@neoui/icons/sys/phone_storage.svg");
             tint: #8656e8;
             clicked => { SetState.act("open", "20"); }
         }
 
-        SectionHeader { text: "Personal"; }
+        SectionHeader { text: @tr("Personal"); }
         SettingRow {
-            title: "Lock screen & security";
+            title: @tr("Lock screen & security");
             value: SetState.summaries[10];
             icon: @image-url("@neoui/icons/sys/lock.svg");
             tint: #2bb0a0;
@@ -112,7 +112,7 @@ export component RootPage inherits NeoList {
         }
 
         SettingRow {
-            title: "Date & time";
+            title: @tr("Date & time");
             value: SetState.summaries[11];
             icon: @image-url("@neoui/icons/sys/stopwatch.svg");
             tint: #3d8bfd;
@@ -120,7 +120,7 @@ export component RootPage inherits NeoList {
         }
 
         SettingRow {
-            title: "Language & keyboard";
+            title: @tr("Language & keyboard");
             value: SetState.summaries[12];
             icon: @image-url("@neoui/icons/sys/language.svg");
             tint: #1fa9c4;
@@ -128,24 +128,24 @@ export component RootPage inherits NeoList {
         }
 
         SettingRow {
-            title: "Privacy";
+            title: @tr("Privacy");
             icon: @image-url("@neoui/icons/sys/privacy.svg");
             tint: #5b6472;
             clicked => { SetState.act("open", "15"); }
         }
 
-        SectionHeader { text: "Apps"; }
+        SectionHeader { text: @tr("Apps"); }
         SettingRow {
-            title: "Apps";
+            title: @tr("Apps");
             value: SetState.summaries[14];
             icon: @image-url("@neoui/icons/sys/apps.svg");
             tint: #8656e8;
             clicked => { SetState.act("open", "13"); }
         }
 
-        SectionHeader { text: "System"; }
+        SectionHeader { text: @tr("System"); }
         SettingRow {
-            title: "Developer options";
+            title: @tr("Developer options");
             value: SetState.summaries[15];
             icon: @image-url("@neoui/icons/sys/usb.svg");
             tint: #5b6472;
@@ -153,7 +153,7 @@ export component RootPage inherits NeoList {
         }
 
         SettingRow {
-            title: "About phone";
+            title: @tr("About phone");
             icon: @image-url("@neoui/icons/sys/info.svg");
             tint: #5b6472;
             clicked => { SetState.act("open", "12"); }
@@ -223,19 +223,19 @@ export component RootGridPage inherits NeoList {
         padding: 12 * Theme.dp;
         spacing: 4 * Theme.dp;
         for r in [
-            [{ l: "Connectivity", i: @image-url("@neoui/icons/sys/wifi.svg"), c: #2f80ed, p: 4, s: -1 },
-             { l: "Display", i: @image-url("@neoui/icons/sys/brightness.svg"), c: #e2a92a, p: 5, s: 4 },
-             { l: "Sounds", i: @image-url("@neoui/icons/sys/volume.svg"), c: #e5484d, p: 7, s: 6 }],
-            [{ l: "Navigation", i: @image-url("@neoui/icons/sys/home.svg"), c: #3d8bfd, p: 6, s: 5 },
-             { l: "Notifications", i: @image-url("@neoui/icons/sys/bell.svg"), c: #e2467c, p: 27, s: 7 },
-             { l: "Battery", i: @image-url("@neoui/icons/sys/battery_saver.svg"), c: #14a37f, p: 8, s: 8 }],
-            [{ l: "Storage", i: @image-url("@neoui/icons/sys/phone_storage.svg"), c: #8656e8, p: 20, s: 9 },
-             { l: "Privacy", i: @image-url("@neoui/icons/sys/privacy.svg"), c: #5b6472, p: 15, s: -1 },
-             { l: "Time", i: @image-url("@neoui/icons/sys/stopwatch.svg"), c: #3d8bfd, p: 9, s: 11 }],
-            [{ l: "Language", i: @image-url("@neoui/icons/sys/language.svg"), c: #1fa9c4, p: 10, s: 12 },
-             { l: "Apps", i: @image-url("@neoui/icons/sys/apps.svg"), c: #8656e8, p: 13, s: 14 },
-             { l: "Developer", i: @image-url("@neoui/icons/sys/usb.svg"), c: #5b6472, p: 11, s: 15 }],
-            [{ l: "About", i: @image-url("@neoui/icons/sys/info.svg"), c: #5b6472, p: 12, s: -1 }, { l: "", i: @image-url("@neoui/icons/sys/info.svg"), c: #5b6472, p: 0, s: -1 }, { l: "", i: @image-url("@neoui/icons/sys/info.svg"), c: #5b6472, p: 0, s: -1 }],
+            [{ l: @tr("Connectivity"), i: @image-url("@neoui/icons/sys/wifi.svg"), c: #2f80ed, p: 4, s: -1 },
+             { l: @tr("Display"), i: @image-url("@neoui/icons/sys/brightness.svg"), c: #e2a92a, p: 5, s: 4 },
+             { l: @tr("Sounds"), i: @image-url("@neoui/icons/sys/volume.svg"), c: #e5484d, p: 7, s: 6 }],
+            [{ l: @tr("Navigation"), i: @image-url("@neoui/icons/sys/home.svg"), c: #3d8bfd, p: 6, s: 5 },
+             { l: @tr("Notifications"), i: @image-url("@neoui/icons/sys/bell.svg"), c: #e2467c, p: 27, s: 7 },
+             { l: @tr("Battery"), i: @image-url("@neoui/icons/sys/battery_saver.svg"), c: #14a37f, p: 8, s: 8 }],
+            [{ l: @tr("Storage"), i: @image-url("@neoui/icons/sys/phone_storage.svg"), c: #8656e8, p: 20, s: 9 },
+             { l: @tr("Privacy"), i: @image-url("@neoui/icons/sys/privacy.svg"), c: #5b6472, p: 15, s: -1 },
+             { l: @tr("Time"), i: @image-url("@neoui/icons/sys/stopwatch.svg"), c: #3d8bfd, p: 9, s: 11 }],
+            [{ l: @tr("Language"), i: @image-url("@neoui/icons/sys/language.svg"), c: #1fa9c4, p: 10, s: 12 },
+             { l: @tr("Apps"), i: @image-url("@neoui/icons/sys/apps.svg"), c: #8656e8, p: 13, s: 14 },
+             { l: @tr("Developer"), i: @image-url("@neoui/icons/sys/usb.svg"), c: #5b6472, p: 11, s: 15 }],
+            [{ l: @tr("About"), i: @image-url("@neoui/icons/sys/info.svg"), c: #5b6472, p: 12, s: -1 }, { l: "", i: @image-url("@neoui/icons/sys/info.svg"), c: #5b6472, p: 0, s: -1 }, { l: "", i: @image-url("@neoui/icons/sys/info.svg"), c: #5b6472, p: 0, s: -1 }],
         ]: HorizontalLayout {
             spacing: 4 * Theme.dp;
             for t in r: GridTile {
@@ -423,7 +423,7 @@ export component SearchPage inherits NeoList {
     VerticalLayout {
         alignment: start;
         if SetState.results.length > 0: SectionHeader {
-            text: SetState.results.length == 1 ? "1 result" : SetState.results.length + " results";
+            text: @tr("{n} result" | "{n} results" % SetState.results.length);
         }
         for hit in SetState.results: ResultRow {
             hit: hit;
@@ -434,7 +434,7 @@ export component SearchPage inherits NeoList {
             x: Theme.margin;
             height: 64 * Theme.dp;
             vertical-alignment: center;
-            text: "Type to search every setting.";
+            text: @tr("Type to search every setting.");
             color: Theme.text-secondary;
             font-size: Theme.font-body;
         }

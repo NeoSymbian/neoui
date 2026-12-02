@@ -9,12 +9,12 @@ import { SetState } from "../state.slint";
 export component ConnectivityPage inherits NeoList {
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Wireless"; }
+        SectionHeader { text: @tr("Wireless"); }
         ListRow {
             value-bright: true;
-            title: "Wi-Fi";
+            title: @tr("Wi-Fi");
             checked: SetState.found == "conn.wifi";
-            subtitle: !SetState.wifi ? "Off" : SetState.wifi-link.connected ? "Connected to " + SetState.wifi-link.name : SetState.wifi-status;
+            subtitle: !SetState.wifi ? @tr("Off") : SetState.wifi-link.connected ? @tr("Connected to {}", SetState.wifi-link.name) : SetState.wifi-status;
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/wifi.svg");
             has-switch: true;
@@ -26,9 +26,9 @@ export component ConnectivityPage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Bluetooth";
+            title: @tr("Bluetooth");
             checked: SetState.found == "conn.bt";
-            subtitle: SetState.bluetooth ? "On · no driver yet" : "Off";
+            subtitle: SetState.bluetooth ? @tr("On · no driver yet") : @tr("Off");
             
             clicked => { SetState.act("open", "3"); }
             has-icon: true;
@@ -38,12 +38,12 @@ export component ConnectivityPage inherits NeoList {
             switch-toggled(v) => { SetState.act("radio.bt", v ? "1" : "0"); }
         }
 
-        SectionHeader { text: "Mobile"; }
+        SectionHeader { text: @tr("Mobile"); }
         ListRow {
             value-bright: true;
-            title: "Mobile data";
+            title: @tr("Mobile data");
             checked: SetState.found == "conn.data";
-            subtitle: !SetState.mobile-data ? "Off" : SetState.rat == "" ? "No service" : SetState.rat;
+            subtitle: !SetState.mobile-data ? @tr("Off") : SetState.rat == "" ? @tr("No service") : SetState.rat;
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/data.svg");
             has-switch: true;
@@ -55,9 +55,9 @@ export component ConnectivityPage inherits NeoList {
 
         ListRow {
             value-bright: true;
-            title: "Airplane mode";
+            title: @tr("Airplane mode");
             checked: SetState.found == "conn.airplane";
-            subtitle: SetState.airplane ? (SetState.radio-online ? "Turning radio off…" : "Radio off") : (SetState.radio-online ? "Radio on" : "Waiting for radio");
+            subtitle: SetState.airplane ? (SetState.radio-online ? @tr("Turning radio off…") : @tr("Radio off")) : (SetState.radio-online ? @tr("Radio on") : @tr("Waiting for radio"));
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/plane.svg");
             has-switch: true;
@@ -66,19 +66,19 @@ export component ConnectivityPage inherits NeoList {
             divider: false;
         }
 
-        Note { text: "Wi-Fi and Bluetooth can be turned back on while airplane mode stays on."; }
+        Note { text: @tr("Wi-Fi and Bluetooth can be turned back on while airplane mode stays on."); }
     }
 }
 
 export component MobilePage inherits NeoList {
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "SIM"; }
+        SectionHeader { text: @tr("SIM"); }
         ListRow {
             value-bright: true;
-            title: "SIM card & operator";
+            title: @tr("SIM card & operator");
             checked: SetState.found == "mobile.sim";
-            subtitle: (SetState.operator == "" ? "No operator" : SetState.operator) + " · " + SetState.sim;
+            subtitle: (SetState.operator == "" ? @tr("No operator") : SetState.operator) + " · " + SetState.sim;
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/signal.svg");
         }
@@ -86,19 +86,19 @@ export component MobilePage inherits NeoList {
         // D11: the SIM PIN as MODEMD reports it
         ListRow {
             value-bright: true;
-            title: "SIM card lock";
+            title: @tr("SIM card lock");
             checked: SetState.found == "mobile.sim_lock";
             subtitle: SetState.sim-lock-text;
             chevron: true;
             clicked => { SetState.act("open", "30"); }
         }
 
-        SectionHeader { text: "Data"; }
+        SectionHeader { text: @tr("Data"); }
         ListRow {
             value-bright: true;
-            title: "Mobile data";
+            title: @tr("Mobile data");
             checked: SetState.found == "mobile.data";
-            subtitle: SetState.airplane ? "Airplane mode" : SetState.rat == "" ? "No service" : SetState.rat + (SetState.roaming ? " · roaming" : "");
+            subtitle: SetState.airplane ? @tr("Airplane mode") : SetState.rat == "" ? @tr("No service") : (SetState.roaming ? @tr("{} · roaming", SetState.rat) : SetState.rat);
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/data.svg");
             has-switch: true;
@@ -109,34 +109,34 @@ export component MobilePage inherits NeoList {
         // D13: these need the data bearer (C10); drawn, but they do nothing yet
         ListRow {
             value-bright: true;
-            title: "Network mode";
+            title: @tr("Network mode");
             checked: SetState.found == "mobile.mode";
-            subtitle: "Not yet (D13)";
+            subtitle: @tr("Not yet (D13)");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/signal.svg");
         }
 
         ListRow {
             value-bright: true;
-            title: "Roaming";
+            title: @tr("Roaming");
             checked: SetState.found == "mobile.roaming";
-            subtitle: "Not yet (D13)";
+            subtitle: @tr("Not yet (D13)");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/world.svg");
         }
 
         ListRow {
             value-bright: true;
-            title: "Access point names";
+            title: @tr("Access point names");
             checked: SetState.found == "mobile.apn";
-            subtitle: "Not yet (D13)";
+            subtitle: @tr("Not yet (D13)");
         }
 
         ListRow {
             value-bright: true;
-            title: "Data usage";
+            title: @tr("Data usage");
             checked: SetState.found == "mobile.usage";
-            subtitle: "Not yet (D13)";
+            subtitle: @tr("Not yet (D13)");
             divider: false;
         }
     }
@@ -147,9 +147,9 @@ export component BluetoothPage inherits NeoList {
         alignment: start;
         ListRow {
             value-bright: true;
-            title: "Bluetooth";
+            title: @tr("Bluetooth");
             checked: SetState.found == "bt.switch";
-            subtitle: SetState.bluetooth ? "On" : "Off";
+            subtitle: SetState.bluetooth ? @tr("On") : @tr("Off");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/bluetooth.svg");
             has-switch: true;
@@ -160,19 +160,19 @@ export component BluetoothPage inherits NeoList {
         // D14: no driver yet
         ListRow {
             value-bright: true;
-            title: "Visible to nearby devices";
+            title: @tr("Visible to nearby devices");
             checked: SetState.found == "bt.visible";
-            subtitle: "Not yet (D14)";
+            subtitle: @tr("Not yet (D14)");
         }
 
         ListRow {
             value-bright: true;
-            title: "Paired devices";
+            title: @tr("Paired devices");
             checked: SetState.found == "bt.paired";
-            subtitle: "Not yet (D14)";
+            subtitle: @tr("Not yet (D14)");
             divider: false;
         }
 
-        Note { text: "No driver yet: the switch is saved and takes effect once Bluetooth works (B3). Pairing and devices come then."; }
+        Note { text: @tr("No driver yet: the switch is saved and takes effect once Bluetooth works (B3). Pairing and devices come then."); }
     }
 }

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Russian for the shell (SYSSTART), Settings (NEOSET) and the kit (O2). One msgid per English string; msgctxt only where
-# one English string needs two translations (the weekday initials).
+# one English string needs two translations (the weekday initials, the Wi-Fi security "Open").
 # The build copies this file to every crate that compiles Slint (neoui_kit::translations_dir).
 msgid ""
 msgstr ""
@@ -554,4 +554,1265 @@ msgstr ""
 
 msgctxt "Sunday"
 msgid "S"
+msgstr ""
+
+# L1b: Settings (NEOSET), crates/settings-ui/ui
+
+msgid "{}, not yet"
+msgstr ""
+
+msgid "Colours"
+msgstr ""
+
+msgid "Pictures"
+msgstr ""
+
+msgid "From Files"
+msgstr ""
+
+msgid "From Photos"
+msgstr ""
+
+msgid "A tap applies it to home at once. Pictures are JPEG, PNG, GIF, WebP or BMP from C: or E:, scaled to fill the screen. From Photos: not yet."
+msgstr ""
+
+msgid "Preview"
+msgstr ""
+
+msgid "Preview at {}"
+msgstr ""
+
+msgid "Running late, see you at 7?"
+msgstr ""
+
+msgid "Lists, messages and settings follow this size."
+msgstr ""
+
+msgid "Size"
+msgstr ""
+
+msgid "The status bar and the keys keep their size. Settings, home and the shade follow at once; other apps when they update."
+msgstr ""
+
+msgid "Disconnect"
+msgstr ""
+
+msgid "Forget"
+msgstr ""
+
+msgid "Use for"
+msgstr ""
+
+msgid "Audio"
+msgstr ""
+
+msgid "Music and media · Not yet (D14)"
+msgstr ""
+
+msgid "Calls"
+msgstr ""
+
+msgid "Phone calls · Not yet (D14)"
+msgstr ""
+
+msgid "Input"
+msgstr ""
+
+msgid "Not offered"
+msgstr ""
+
+msgid "Rename"
+msgstr ""
+
+msgid "{} · Not yet (D14)"
+msgstr ""
+
+msgid "Not yet (D14): connections, profiles and names come with the Bluetooth stack."
+msgstr ""
+
+msgid "Pair with {}?"
+msgstr ""
+
+msgid "Check that {} shows the same code."
+msgstr ""
+
+msgid "Paired devices can reach your calls and audio. Not yet (D14): pairing comes with the Bluetooth stack."
+msgstr ""
+
+msgid "Pair"
+msgstr ""
+
+msgid "Wireless"
+msgstr ""
+
+msgid "Connected to {}"
+msgstr ""
+
+msgid "Bluetooth"
+msgstr ""
+
+msgid "On · no driver yet"
+msgstr ""
+
+msgid "Mobile"
+msgstr ""
+
+msgid "Mobile data"
+msgstr ""
+
+msgid "Airplane mode"
+msgstr ""
+
+msgid "Turning radio off…"
+msgstr ""
+
+msgid "Radio off"
+msgstr ""
+
+msgid "Radio on"
+msgstr ""
+
+msgid "Waiting for radio"
+msgstr ""
+
+msgid "Wi-Fi and Bluetooth can be turned back on while airplane mode stays on."
+msgstr ""
+
+msgid "SIM"
+msgstr ""
+
+msgid "SIM card & operator"
+msgstr ""
+
+msgid "No operator"
+msgstr ""
+
+msgid "SIM card lock"
+msgstr ""
+
+msgid "Data"
+msgstr ""
+
+msgid "{} · roaming"
+msgstr ""
+
+msgid "Network mode"
+msgstr ""
+
+msgid "Not yet (D13)"
+msgstr ""
+
+msgid "Roaming"
+msgstr ""
+
+msgid "Access point names"
+msgstr ""
+
+msgid "Data usage"
+msgstr ""
+
+msgid "Visible to nearby devices"
+msgstr ""
+
+msgid "Not yet (D14)"
+msgstr ""
+
+msgid "Paired devices"
+msgstr ""
+
+msgid "No driver yet: the switch is saved and takes effect once Bluetooth works (B3). Pairing and devices come then."
+msgstr ""
+
+msgid "Appearance"
+msgstr ""
+
+msgid "Dark theme"
+msgstr ""
+
+msgid "Font size"
+msgstr ""
+
+msgid "Screen timeout"
+msgstr ""
+
+msgid "Power menu"
+msgstr ""
+
+msgid "Navigation"
+msgstr ""
+
+msgid "Swipe down closes apps"
+msgstr ""
+
+msgid "Gestures and N9 gestures only"
+msgstr ""
+
+msgid "Top edge on an app"
+msgstr ""
+
+msgid "Open apps columns"
+msgstr ""
+
+msgid "Home style"
+msgstr ""
+
+msgid "Or long-press home"
+msgstr ""
+
+msgid "The top edge over an app closes it; a tap on the status bar opens the shade. Switching may resize open apps once."
+msgstr ""
+
+msgid "The top edge opens the shade in every mode. Switching may resize open apps once."
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Profiles"
+msgstr ""
+
+msgid "Add profile"
+msgstr ""
+
+msgid "The shade's Silent tile and the power menu switch profiles too."
+msgstr ""
+
+msgid "Apps, games and the volume keys outside a call"
+msgstr ""
+
+msgid "Quieter"
+msgstr ""
+
+msgid "Louder"
+msgstr ""
+
+msgid "Play media on"
+msgstr ""
+
+msgid "Microphone"
+msgstr ""
+
+msgid "For recordings (calls use the main one)"
+msgstr ""
+
+msgid "Test sound"
+msgstr ""
+
+msgid "Record and play back"
+msgstr ""
+
+msgid "{} · USB {}"
+msgstr ""
+
+msgid "Battery voltage: {}"
+msgstr ""
+
+msgid "Reported by the PMIC · battery profile unverified"
+msgstr ""
+
+msgid "Battery level · last 24 hours"
+msgstr ""
+
+msgid "24 hours ago"
+msgstr ""
+
+msgid "Now"
+msgstr ""
+
+msgid "0–100% · one sample per minute. Gaps mean no reading; history begins with real observations."
+msgstr ""
+
+msgid "Saving"
+msgstr ""
+
+msgid "Battery saver"
+msgstr ""
+
+msgid "Dims the screen"
+msgstr ""
+
+msgid "Show percentage"
+msgstr ""
+
+msgid "In the status bar"
+msgstr ""
+
+msgid "Battery usage"
+msgstr ""
+
+msgid "Screen-on time: {}"
+msgstr ""
+
+msgid "Level and time on battery"
+msgstr ""
+
+msgid "No data yet. The record starts with the first readings after the phone starts."
+msgstr ""
+
+msgid "Screen-on time"
+msgstr ""
+
+msgid "Not recorded yet"
+msgstr ""
+
+msgid "By app"
+msgstr ""
+
+msgid "Not yet (D16): shares per app need a calibrated energy model."
+msgstr ""
+
+msgid "Use {}"
+msgstr ""
+
+msgid "Offline turns the mobile network, Wi-Fi and Bluetooth off, and sounds like General. Leaving it turns them back on."
+msgstr ""
+
+msgid "Ringtone"
+msgstr ""
+
+msgid "Calls vibrate only, so Vibrate stays on."
+msgstr ""
+
+msgid "A tone you pick plays once, at the media volume; calls ring at the ring volume."
+msgstr ""
+
+msgid "Ring"
+msgstr ""
+
+msgid "The ringtone sounds"
+msgstr ""
+
+msgid "Silent: no ringing"
+msgstr ""
+
+msgid "Ring volume"
+msgstr ""
+
+msgid "0 to 10"
+msgstr ""
+
+msgid "Messages & touch"
+msgstr ""
+
+msgid "Message tone"
+msgstr ""
+
+msgid "Keypad tones"
+msgstr ""
+
+msgid "Vibrate on touch"
+msgstr ""
+
+msgid "Activate"
+msgstr ""
+
+msgid "Change"
+msgstr ""
+
+msgid "Rename profile"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Add"
+msgstr ""
+
+msgid "Rename or delete {}"
+msgstr ""
+
+msgid "Pause {}"
+msgstr ""
+
+msgid "Play {}"
+msgstr ""
+
+msgid "Built in"
+msgstr ""
+
+msgid "Vibrate only"
+msgstr ""
+
+msgid "Your sounds"
+msgstr ""
+
+msgid "Add from Files"
+msgstr ""
+
+msgid "WAV from C: or E:"
+msgstr ""
+
+msgid "▶ plays a tone at the profile's ring volume (the media volume applies too); leaving the page stops it. A tap chooses it; on your sounds the More button (or a long press) renames or deletes one. Your sounds ring for 2 s, then again."
+msgstr ""
+
+msgid "Deleting it puts the profiles that use it back on the built-in ringtone."
+msgstr ""
+
+msgid "Software"
+msgstr ""
+
+msgid "Apache-2.0 · the kernel port, the Rust crates and tools; GPL-3.0-only where they link Slint"
+msgstr ""
+
+msgid "EPL-1.0; files NeoSymbian changed: EPL-2.0 · the kernel and user side"
+msgstr ""
+
+msgid "GPL-3.0-only · the UI toolkit, and the UI server and apps that link it"
+msgstr ""
+
+msgid "Fonts"
+msgstr ""
+
+msgid "OFL-1.1 · Inter and Noto Sans Armenian, merged"
+msgstr ""
+
+msgid "Ubuntu-font-1.0 · the terminal"
+msgstr ""
+
+msgid "Each licence's text: spdx.org/licenses/<id>.html (Ubuntu Font Licence: ubuntu.com/legal/font-licence)."
+msgstr ""
+
+msgid "Lock screen"
+msgstr ""
+
+msgid "No lock screen"
+msgstr ""
+
+msgid "Swipe in from any edge"
+msgstr ""
+
+msgid "Lock screen style"
+msgstr ""
+
+msgid "The PIN keeps the lock on"
+msgstr ""
+
+msgid "Swipe up"
+msgstr ""
+
+msgid "Swipe · any edge"
+msgstr ""
+
+msgid "The phone opens at once"
+msgstr ""
+
+msgid "Double-tap to wake"
+msgstr ""
+
+msgid "Not yet (kernel)"
+msgstr ""
+
+msgid "Notifications on lock screen"
+msgstr ""
+
+msgid "Who sent them, not what"
+msgstr ""
+
+msgid "Missed calls, messages"
+msgstr ""
+
+msgid "Security"
+msgstr ""
+
+msgid "Asked on wake"
+msgstr ""
+
+msgid "SIM PIN lock"
+msgstr ""
+
+msgid "Mobile network › SIM"
+msgstr ""
+
+msgid "Top panel"
+msgstr ""
+
+msgid "Tiles"
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Not yet (protocol 1.22)"
+msgstr ""
+
+msgid "Tap on the status bar"
+msgstr ""
+
+msgid "Swipe down on home opens the shade"
+msgstr ""
+
+msgid "Notifications"
+msgstr ""
+
+msgid "App notifications"
+msgstr ""
+
+msgid "Per app and per channel"
+msgstr ""
+
+msgid "Do not disturb"
+msgstr ""
+
+msgid "Not yet (protocol 1.21)"
+msgstr ""
+
+msgid "Pop-up time"
+msgstr ""
+
+msgid "How long a banner stays"
+msgstr ""
+
+msgid "Show on lock screen"
+msgstr ""
+
+msgid "{} notifications"
+msgstr ""
+
+msgid "This shell doesn't say what each app may do yet (protocol 1.21)."
+msgstr ""
+
+msgid "Allow notifications"
+msgstr ""
+
+msgid "Status bar icon, badge, shade"
+msgstr ""
+
+msgid "Banners"
+msgstr ""
+
+msgid "Urgent ones slide down for {} s"
+msgstr ""
+
+msgid "Sound"
+msgstr ""
+
+msgid "Not yet (NeoModem)"
+msgstr ""
+
+msgid "Badge on the icon"
+msgstr ""
+
+msgid "Channels · declared by the app"
+msgstr ""
+
+msgid "The app declares no channels"
+msgstr ""
+
+msgid "Do not disturb holds banners and sounds from apps. Incoming calls and SMS tones come from the modem and still ring."
+msgstr ""
+
+msgid "Network time"
+msgstr ""
+
+msgid "Automatic time"
+msgstr ""
+
+msgid "Last set: {}"
+msgstr ""
+
+msgid "Automatic time zone"
+msgstr ""
+
+msgid "From the mobile network"
+msgstr ""
+
+msgid "Time zone"
+msgstr ""
+
+msgid "Network"
+msgstr ""
+
+msgid "Format"
+msgstr ""
+
+msgid "24-hour time"
+msgstr ""
+
+msgid "Seconds in the status bar"
+msgstr ""
+
+msgid "Uses more battery"
+msgstr ""
+
+msgid "Date in the shade"
+msgstr ""
+
+msgid "Date format"
+msgstr ""
+
+msgid "Search cities"
+msgstr ""
+
+msgid "Automatic time zone is off. A city brings its rule, summer time too."
+msgstr ""
+
+msgid "Current"
+msgstr ""
+
+msgid "No city by that name."
+msgstr ""
+
+msgid "Keyboards"
+msgstr ""
+
+msgid "Typing"
+msgstr ""
+
+msgid "Current language"
+msgstr ""
+
+msgid "Same height for all languages"
+msgstr ""
+
+msgid "Shorter ones get a row of digits"
+msgstr ""
+
+msgid "Keypress vibration"
+msgstr ""
+
+msgid "A short pulse on each key"
+msgstr ""
+
+msgid "Word suggestions"
+msgstr ""
+
+msgid "Common words above the keys"
+msgstr ""
+
+msgid "Language"
+msgstr ""
+
+msgid "Display language"
+msgstr ""
+
+msgid "Clipboard"
+msgstr ""
+
+msgid "Clear clipboard"
+msgstr ""
+
+msgid "Holds up to 2048 B"
+msgstr ""
+
+msgid "Show when an app reads it"
+msgstr ""
+
+msgid "Toast on CLIP_GET"
+msgstr ""
+
+msgid "App permissions"
+msgstr ""
+
+msgid "ROM apps: all · on each app's page"
+msgstr ""
+
+msgid "Diagnostics"
+msgstr ""
+
+msgid "Usage & diagnostics"
+msgstr ""
+
+msgid "Nothing is sent"
+msgstr ""
+
+msgid "Apps in the ROM get every capability; apps on C: only those they declare. No automatic diagnostics upload: Dev tools shows the log and saves it only when you ask."
+msgstr ""
+
+msgid "Connections"
+msgstr ""
+
+msgid "Mobile network"
+msgstr ""
+
+msgid "Device"
+msgstr ""
+
+msgid "Display"
+msgstr ""
+
+msgid "Home & navigation"
+msgstr ""
+
+msgid "Sounds & profiles"
+msgstr ""
+
+msgid "Battery"
+msgstr ""
+
+msgid "Storage"
+msgstr ""
+
+msgid "Personal"
+msgstr ""
+
+msgid "Lock screen & security"
+msgstr ""
+
+msgid "Date & time"
+msgstr ""
+
+msgid "Language & keyboard"
+msgstr ""
+
+msgid "Privacy"
+msgstr ""
+
+msgid "System"
+msgstr ""
+
+msgid "Developer options"
+msgstr ""
+
+msgid "About phone"
+msgstr ""
+
+msgid "Connectivity"
+msgstr ""
+
+msgid "Sounds"
+msgstr ""
+
+msgid "Time"
+msgstr ""
+
+msgid "Developer"
+msgstr ""
+
+msgid "About"
+msgstr ""
+
+msgid "{n} result"
+msgid_plural "{n} results"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid "Type to search every setting."
+msgstr ""
+
+msgid "Use SIM PIN"
+msgstr ""
+
+msgid "Ask for the PIN when the phone starts"
+msgstr ""
+
+msgid "Change SIM PIN"
+msgstr ""
+
+msgid "4 to 8 digits"
+msgstr ""
+
+msgid "Turn on Use SIM PIN first"
+msgstr ""
+
+msgid "PIN attempts left"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "Waiting for the SIM's answer…"
+msgstr ""
+
+msgid "Turn on SIM PIN"
+msgstr ""
+
+msgid "Turn off SIM PIN"
+msgstr ""
+
+msgid "{} A wrong PIN uses one; with none left the SIM needs your carrier's PUK, which Settings can't enter."
+msgstr ""
+
+msgid "The SIM doesn't say how many attempts are left."
+msgstr ""
+
+msgid "{n} attempt left."
+msgid_plural "{n} attempts left."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid "Current PIN"
+msgstr ""
+
+msgid "SIM PIN"
+msgstr ""
+
+msgid "Current SIM PIN"
+msgstr ""
+
+msgid "New PIN (4 to 8 digits)"
+msgstr ""
+
+msgid "New SIM PIN"
+msgstr ""
+
+msgid "New PIN again"
+msgstr ""
+
+msgid "New SIM PIN again"
+msgstr ""
+
+msgid "Checking…"
+msgstr ""
+
+msgid "Turn on"
+msgstr ""
+
+msgid "Turn off"
+msgstr ""
+
+msgid "used"
+msgstr ""
+
+msgid "Drive"
+msgstr ""
+
+msgid "File system"
+msgstr ""
+
+msgid "Open in Files"
+msgstr ""
+
+msgid "Eject for USB"
+msgstr ""
+
+msgid "Eject unmounts E: here so a PC can use it. C: stays mounted, so the system and apps keep running. Not yet (FS6)."
+msgstr ""
+
+msgid "Drives"
+msgstr ""
+
+msgid "USB"
+msgstr ""
+
+msgid "Share E: over USB"
+msgstr ""
+
+msgid "Not yet (FS6) · E: would unmount here"
+msgstr ""
+
+msgid "C: and E: by kind"
+msgstr ""
+
+msgid "Counting…"
+msgstr ""
+
+msgid "Recount"
+msgstr ""
+
+msgid "Open Files"
+msgstr ""
+
+msgid "Browse C:, E: and the rest"
+msgstr ""
+
+msgid "{n} app"
+msgid_plural "{n} apps"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid "ROM · has its own settings"
+msgstr ""
+
+msgid "ROM"
+msgstr ""
+
+msgid "S60 app"
+msgstr ""
+
+msgid "{} of {} classic apps: the rest didn't fit in the Classic apps list either."
+msgstr ""
+
+msgid "Classic apps are listed once Classic apps has been opened since the phone started."
+msgstr ""
+
+msgid "Open Classic apps"
+msgstr ""
+
+msgid "This UI server can't list classic apps."
+msgstr ""
+
+msgid "Key pads for classic apps"
+msgstr ""
+
+msgid "Pads, buttons and vibration for S60 apps"
+msgstr ""
+
+msgid "Open {}"
+msgstr ""
+
+msgid "In the phone's ROM"
+msgstr ""
+
+msgid "Storage used"
+msgstr ""
+
+msgid "Clear data"
+msgstr ""
+
+msgid "App"
+msgstr ""
+
+msgid "Open app settings"
+msgstr ""
+
+msgid "{} settings"
+msgstr ""
+
+msgid "Stop app"
+msgstr ""
+
+msgid "Running · closes it now; what isn't saved is lost"
+msgstr ""
+
+msgid "Not running"
+msgstr ""
+
+msgid "Permissions"
+msgstr ""
+
+msgid "Capabilities"
+msgstr ""
+
+msgid "Each reset asks first, then restarts the phone. Contacts, messages, alarms, files and apps stay."
+msgstr ""
+
+msgid "Reset network settings"
+msgstr ""
+
+msgid "Wi-Fi networks · BT, APN not yet (D19)"
+msgstr ""
+
+msgid "Reset settings"
+msgstr ""
+
+msgid "Back to defaults; sound profiles stay"
+msgstr ""
+
+msgid "Erase"
+msgstr ""
+
+msgid "Erase C:"
+msgstr ""
+
+msgid "Not yet (D19) · needs the recovery step"
+msgstr ""
+
+msgid "An S60 app, run by the Classic apps bridge."
+msgstr ""
+
+msgid "In the phone's ROM."
+msgstr ""
+
+msgid "Open"
+msgstr ""
+
+# the Wi-Fi security choice (no password), not the verb
+msgctxt "Wi-Fi security"
+msgid "Open"
+msgstr ""
+
+msgid "App settings"
+msgstr ""
+
+msgid "Vibration"
+msgstr ""
+
+msgid "Key vibration"
+msgstr ""
+
+msgid "Vibration strength"
+msgstr ""
+
+msgid "Pads"
+msgstr ""
+
+msgid "Default pad for new apps"
+msgstr ""
+
+msgid "Auto · games get Gamepad"
+msgstr ""
+
+msgid "Gamepad directions"
+msgstr ""
+
+msgid "Gamepad A button"
+msgstr ""
+
+msgid "Gamepad B button"
+msgstr ""
+
+msgid "Left-handed gamepad"
+msgstr ""
+
+msgid "Swaps the d-pad and the buttons"
+msgstr ""
+
+msgid "Open games in the console"
+msgstr ""
+
+msgid "Landscape: d-pad left, buttons right"
+msgstr ""
+
+msgid "Reset remembered pads"
+msgstr ""
+
+msgid "Debugging"
+msgstr ""
+
+msgid "USB debugging"
+msgstr ""
+
+msgid "Second USB port · phone.py sh"
+msgstr ""
+
+msgid "Logs"
+msgstr ""
+
+msgid "Kernel log"
+msgstr ""
+
+msgid "Live, in Dev tools › Console"
+msgstr ""
+
+msgid "Save logs"
+msgstr ""
+
+msgid "To E:\\logs (C:\\logs without E:), in Dev tools"
+msgstr ""
+
+msgid "Console overlay"
+msgstr ""
+
+msgid "The kernel console over the screen"
+msgstr ""
+
+msgid "Show touches"
+msgstr ""
+
+msgid "A dot under each finger"
+msgstr ""
+
+msgid "Tools"
+msgstr ""
+
+msgid "Open Dev tools"
+msgstr ""
+
+msgid "Devices, the kernel log, processes, saving logs"
+msgstr ""
+
+msgid "Developer preview · neoui"
+msgstr ""
+
+msgid "EKA2 on AArch64 (ILP32) · 2010 user side"
+msgstr ""
+
+msgid "Model"
+msgstr ""
+
+msgid "Kernel"
+msgstr ""
+
+msgid "User side"
+msgstr ""
+
+msgid "UI"
+msgstr ""
+
+msgid "Active slot"
+msgstr ""
+
+msgid "Build"
+msgstr ""
+
+msgid "Licences"
+msgstr ""
+
+msgid "Apache-2.0 · EPL · GPL-3.0 (Slint) · fonts"
+msgstr ""
+
+msgid "Check for updates"
+msgstr ""
+
+msgid "Slot {} · Update service unavailable"
+msgstr ""
+
+msgid "Slot unavailable · Update service unavailable"
+msgstr ""
+
+msgid "Network settings, settings"
+msgstr ""
+
+msgid "Network name"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "The network doesn't show its name, so the phone asks for it by name when it scans. Save joins it."
+msgstr ""
+
+msgid "Not yet (D12): the Wi-Fi driver can't scan for a network by name yet."
+msgstr ""
+
+msgid "Current network"
+msgstr ""
+
+msgid "Available networks"
+msgstr ""
+
+msgid "Searching…"
+msgstr ""
+
+msgid "Looking for networks…"
+msgstr ""
+
+msgid "No networks found. Tap refresh to search again."
+msgstr ""
+
+msgid "{n} hidden network nearby"
+msgid_plural "{n} hidden networks nearby"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgid "Add hidden network"
+msgstr ""
+
+msgid "Not yet (D12)"
+msgstr ""
+
+msgid "Turn on Wi-Fi to see available networks."
+msgstr ""
+
+msgid "Saved networks"
+msgstr ""
+
+msgid "The phone rejoins these networks when it sees them. It keeps each network's key, never the password."
+msgstr ""
+
+msgid "No saved networks. A network is saved once the phone joins it with its password."
+msgstr ""
+
+msgid "The Wi-Fi service here is too old to list its networks."
+msgstr ""
+
+msgid "Stored in C:\\private\\e0004002\\wifi.dat"
+msgstr ""
+
+msgid "Signal {} · {} · {} · channel {}"
+msgstr ""
+
+msgid "Secured (WPA2/WPA3)"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Connecting…"
+msgstr ""
+
+msgid "Connect"
+msgstr ""
+
+msgid "Sign in"
+msgstr ""
+
+msgid "DEFAULT"
+msgstr ""
+
+msgid "ACTIVE PROFILE"
+msgstr ""
+
+msgid "Change {}"
+msgstr ""
+
+msgid "Search settings"
+msgstr ""
+
+msgid "View as list"
+msgstr ""
+
+msgid "View as grid"
+msgstr ""
+
+msgid "None"
+msgstr ""
+
+msgid "Swipe"
+msgstr ""
+
+msgid "Change PIN"
+msgstr ""
+
+msgid "Remove PIN"
+msgstr ""
+
+msgid "Big buttons; hold to power off or restart"
+msgstr ""
+
+msgid "Profiles, Power off, Restart"
+msgstr ""
+
+msgid "Weekday, day and month"
+msgstr ""
+
+msgid "Day.month.year"
+msgstr ""
+
+msgid "Year-month-day (ISO 8601)"
+msgstr ""
+
+msgid "Month/day/year"
+msgstr ""
+
+msgid "Pull again for all controls"
+msgstr ""
+
+msgid "Tiles, brightness and media at once"
+msgstr ""
+
+msgid "Shade first"
+msgstr ""
+
+msgid "Control centre"
+msgstr ""
+
+msgid "Urgent"
+msgstr ""
+
+msgid "Default"
+msgstr ""
+
+msgid "Low"
+msgstr ""
+
+msgid "Sound, pop-up banner"
+msgstr ""
+
+msgid "Sound, status bar glyph, in the shade"
+msgstr ""
+
+msgid "No sound, no glyph, in the shade"
+msgstr ""
+
+msgid "Folded under Silent at the bottom"
+msgstr ""
+
+msgid "Nothing from this channel"
+msgstr ""
+
+msgid "Full screen"
+msgstr ""
+
+msgid "Short list"
+msgstr ""
+
+msgid "Show all"
+msgstr ""
+
+msgid "Hide content"
 msgstr ""

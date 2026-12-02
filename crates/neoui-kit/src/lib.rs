@@ -20,8 +20,8 @@ pub fn ui_dir() -> PathBuf {
     ui.canonicalize().unwrap_or(ui)
 }
 
-/// (O2) neoui's translations, `po/<lang>/neoui.po` (gettext, no msgctxt), copied for the crate being built as
-/// slint-build expects them: `$OUT_DIR/po/<lang>/LC_MESSAGES/$CARGO_PKG_NAME.po` (its domain is the crate's name).
+/// (O2) neoui's translations, `po/<lang>/neoui.po` (gettext; a msgctxt only for an explicit `@tr("ctx" => …)`),
+/// copied for the crate being built as slint-build expects them: `$OUT_DIR/po/<lang>/LC_MESSAGES/$CARGO_PKG_NAME.po` (its domain is the crate's name).
 /// One source for every crate, so the kit's strings are translated in every app. Call from a build script.
 pub fn translations_dir() -> PathBuf {
     let src = ui_dir().join("../po");

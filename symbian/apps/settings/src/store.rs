@@ -230,6 +230,12 @@ pub fn load(app: &App, ui: &SettingsApp) {
     s.set_status_seconds(get(app, keys::STATUS_SECONDS));
     s.set_shade_date(get(app, keys::SHADE_DATE));
     dates(app, ui);
+    // (O2) the picker's index: English, Armenian, Russian
+    s.set_language(match app.language() {
+        neoapp::Lang::En => 0,
+        neoapp::Lang::Hy => 1,
+        neoapp::Lang::Ru => 2,
+    });
     s.set_usb_debugging(get(app, keys::DEVELOPER_USB_DEBUGGING));
     s.set_show_touches(get(app, keys::DEVELOPER_SHOW_TOUCHES));
     s.set_key_vibrate(get(app, keys::KEYBOARD_VIBRATE));

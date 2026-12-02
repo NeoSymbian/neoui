@@ -83,7 +83,7 @@ component PictureTile inherits Rectangle {
     width: 76 * Theme.dp;
     height: 140 * Theme.dp;
     accessible-role: button;
-    accessible-label: root.ready ? root.name : root.name + ", not yet";
+    accessible-label: root.ready ? root.name : @tr("{}, not yet", root.name);
     accessible-action-default => { root.clicked(); }
     t := TouchArea {
         enabled: root.ready;
@@ -132,7 +132,7 @@ component PictureTile inherits Rectangle {
 export component WallpaperPage inherits NeoList {
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Colours"; }
+        SectionHeader { text: @tr("Colours"); }
         // four across (360 dp: 16 dp sides, 8 dp between), 10 dp between the rows
         Rectangle {
             height: 300 * Theme.dp;
@@ -157,13 +157,13 @@ export component WallpaperPage inherits NeoList {
         }
 
         // (D7) a picture: Files' picker, then the shell installs it; Photos is still being designed (O6)
-        SectionHeader { text: "Pictures"; }
+        SectionHeader { text: @tr("Pictures"); }
         Rectangle {
             height: 146 * Theme.dp;
             PictureTile {
                 x: 16 * Theme.dp;
                 y: 4 * Theme.dp;
-                name: "From Files";
+                name: @tr("From Files");
                 glyph: @image-url("@neoui/icons/sys/folder.svg");
                 on: SetState.wallpaper == "picture";
                 found: SetState.found == "display.wallpaper_files";
@@ -172,14 +172,14 @@ export component WallpaperPage inherits NeoList {
             PictureTile {
                 x: 100 * Theme.dp;
                 y: 4 * Theme.dp;
-                name: "From Photos";
+                name: @tr("From Photos");
                 glyph: @image-url("@neoui/icons/sys/image.svg");
                 ready: false;
                 found: SetState.found == "display.wallpaper_photos";
             }
         }
         if SetState.wallpaper-note != "": Note { text: SetState.wallpaper-note; }
-        Note { text: "A tap applies it to home at once. Pictures are JPEG, PNG, GIF, WebP or BMP from C: or E:, scaled to fill the screen. From Photos: not yet."; }
+        Note { text: @tr("A tap applies it to home at once. Pictures are JPEG, PNG, GIF, WebP or BMP from C: or E:, scaled to fill the screen. From Photos: not yet."); }
     }
 }
 
@@ -188,7 +188,7 @@ export component FontSizePage inherits NeoList {
     property <float> scale: SetState.font-size == 0 ? 0.875 : SetState.font-size == 2 ? 1.125 : SetState.font-size == 3 ? 1.25 : 1;
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Preview"; }
+        SectionHeader { text: @tr("Preview"); }
         HorizontalLayout {
             padding-left: Theme.margin;
             padding-right: Theme.margin;
@@ -200,7 +200,7 @@ export component FontSizePage inherits NeoList {
                 border-width: 1px;
                 border-color: Theme.card-border;
                 accessible-role: text;
-                accessible-label: "Preview at " + (SetState.font-sizes.length > SetState.font-size ? SetState.font-sizes[SetState.font-size] : "");
+                accessible-label: @tr("Preview at {}", SetState.font-sizes.length > SetState.font-size ? SetState.font-sizes[SetState.font-size] : "");
                 VerticalLayout {
                     padding: 14 * Theme.dp;
                     spacing: 10 * Theme.dp;
@@ -240,7 +240,7 @@ export component FontSizePage inherits NeoList {
                                 overflow: elide;
                             }
                             Text {
-                                text: "Running late, see you at 7?";
+                                text: @tr("Running late, see you at 7?");
                                 color: Theme.text-secondary;
                                 font-size: 13.5 * Theme.dp * root.scale;
                                 overflow: elide;
@@ -256,7 +256,7 @@ export component FontSizePage inherits NeoList {
                         }
                     }
                     Text {
-                        text: "Lists, messages and settings follow this size.";
+                        text: @tr("Lists, messages and settings follow this size.");
                         color: Theme.text;
                         font-size: 16 * Theme.dp * root.scale;
                         wrap: word-wrap;
@@ -265,7 +265,7 @@ export component FontSizePage inherits NeoList {
             }
         }
 
-        SectionHeader { text: "Size"; }
+        SectionHeader { text: @tr("Size"); }
         // each size's name drawn at that size (14, 16, 18, 20 dp), whatever size is chosen
         for name[i] in SetState.font-sizes: Rectangle {
             height: Theme.list-row-h;
@@ -324,6 +324,6 @@ export component FontSizePage inherits NeoList {
             }
         }
 
-        Note { text: "The status bar and the keys keep their size. Settings, home and the shade follow at once; other apps when they update."; }
+        Note { text: @tr("The status bar and the keys keep their size. Settings, home and the shade follow at once; other apps when they update."); }
     }
 }

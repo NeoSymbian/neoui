@@ -46,22 +46,22 @@ export component BtDevicePage inherits NeoList {
         }
         Pair {
             Button {
-                text: "Disconnect";
+                text: @tr("Disconnect");
                 primary: false;
                 enabled: false;
             }
             Button {
-                text: "Forget";
+                text: @tr("Forget");
                 primary: false;
                 enabled: false;
             }
         }
 
-        SectionHeader { text: "Use for"; }
+        SectionHeader { text: @tr("Use for"); }
         ListRow {
             value-bright: true;
-            title: "Audio";
-            subtitle: "Music and media · Not yet (D14)";
+            title: @tr("Audio");
+            subtitle: @tr("Music and media · Not yet (D14)");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/volume.svg");
             has-switch: true;
@@ -69,8 +69,8 @@ export component BtDevicePage inherits NeoList {
         }
         ListRow {
             value-bright: true;
-            title: "Calls";
-            subtitle: "Phone calls · Not yet (D14)";
+            title: @tr("Calls");
+            subtitle: @tr("Phone calls · Not yet (D14)");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/call.svg");
             has-switch: true;
@@ -78,21 +78,21 @@ export component BtDevicePage inherits NeoList {
         }
         ListRow {
             value-bright: true;
-            title: "Input";
-            subtitle: "Not offered";
+            title: @tr("Input");
+            subtitle: @tr("Not offered");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/keyboard.svg");
             icon-tint: Theme.text-dim;
         }
         ListRow {
             value-bright: true;
-            title: "Rename";
-            subtitle: SetState.bt-device.name + " · Not yet (D14)";
+            title: @tr("Rename");
+            subtitle: @tr("{} · Not yet (D14)", SetState.bt-device.name);
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/edit.svg");
             divider: false;
         }
-        Note { text: "Not yet (D14): connections, profiles and names come with the Bluetooth stack."; }
+        Note { text: @tr("Not yet (D14): connections, profiles and names come with the Bluetooth stack."); }
     }
 }
 
@@ -120,14 +120,14 @@ export component BtPairDialog inherits Rectangle {
             padding: 20 * Theme.dp;
             spacing: 14 * Theme.dp;
             Text {
-                text: "Pair with " + SetState.bt-device.name + "?";
+                text: @tr("Pair with {}?", SetState.bt-device.name);
                 font-size: 18 * Theme.dp;
                 font-weight: 600;
                 color: Theme.text;
                 wrap: word-wrap;
             }
             Text {
-                text: "Check that " + SetState.bt-device.name + " shows the same code.";
+                text: @tr("Check that {} shows the same code.", SetState.bt-device.name);
                 font-size: Theme.font-label;
                 color: Theme.text-secondary;
                 wrap: word-wrap;
@@ -140,7 +140,7 @@ export component BtPairDialog inherits Rectangle {
                 horizontal-alignment: center;
             }
             Text {
-                text: "Paired devices can reach your calls and audio. Not yet (D14): pairing comes with the Bluetooth stack.";
+                text: @tr("Paired devices can reach your calls and audio. Not yet (D14): pairing comes with the Bluetooth stack.");
                 font-size: Theme.font-label;
                 color: Theme.text-secondary;
                 wrap: word-wrap;
@@ -149,11 +149,11 @@ export component BtPairDialog inherits Rectangle {
                 alignment: end;
                 spacing: 8 * Theme.dp;
                 Button {
-                    text: "Pair";
+                    text: @tr("Pair");
                     enabled: false;
                 }
                 Button {
-                    text: "Cancel";
+                    text: @tr("Cancel");
                     primary: false;
                     clicked => { root.dismissed(); }
                 }
