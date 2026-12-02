@@ -74,7 +74,8 @@ pub const NOTIFY_STICKY: u8 = 8;
 const NOTIFY_FLAGS: u8 = NOTIFY_ONGOING | NOTIFY_SILENT_UPDATE | NOTIFY_PRIVATE | NOTIFY_STICKY;
 
 /// 1.22 (O1): the round Answer and Reject keys the shell draws on a Call-style card, reported as
-/// `AppEvent::Notified { action }` (the app's own ≤ 3 actions, Silence and Reply with message, stay `i + 1`).
+/// `AppEvent::Notified { action }` (the app's own ≤ 3 actions, Silence and Reply with message, stay `i + 1`;
+/// each label is at most [`ACTION_MAX`] bytes, so Reply with message is labelled Message).
 pub const CALL_ANSWER: u16 = 0xA0;
 pub const CALL_REJECT: u16 = 0xA1;
 
