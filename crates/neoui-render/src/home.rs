@@ -13,6 +13,7 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 use neoui_proto::home::{self, CATALOGUE, Error, Layout, Size};
+use neoui_proto::i18n::t;
 use neoui_proto::widget::{self, Body, Content};
 use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -67,12 +68,12 @@ fn latest(st: &State) -> Layout {
 }
 
 fn message(e: Error) -> &'static str {
-    match e {
+    t(match e {
         Error::Full => "No room on this page",
         Error::TooManyPages => "Home has 5 pages at most",
         Error::Invalid => "That can't go on home",
         Error::NotFound => "",
-    }
+    })
 }
 
 fn rgb(c: u32) -> Color {
@@ -194,7 +195,7 @@ fn project(ui: &Shell, st: &State) {
 pub(crate) fn wire(ui: &Shell, edited: Rc<RefCell<Vec<String>>>) -> Rc<RefCell<State>> {
     let st: Rc<RefCell<State>> = Rc::default();
     let g = ui.global::<HomeModel>();
-    g.set_widgets(ModelRc::new(VecModel::from(add_rows())));
+    relabel(ui);
     project(ui, &st.borrow());
     // the Apps menu's long press: Remove from home for an app with an icon on home
     let pin = ui.global::<HomePin>();
@@ -220,8 +221,8 @@ pub(crate) fn wire(ui: &Shell, edited: Rc<RefCell<Vec<String>>>) -> Rc<RefCell<S
             key.as_str(),
         );
         let note = match r {
-            Ok(()) if op == "add-home" => "Added to home",
-            Ok(()) => "Removed from home",
+            Ok(()) if op == "add-home" => t("Added to home"),
+            Ok(()) => t("Removed from home"),
             Err(e) => message(e),
         };
         ui.global::<HomePin>().set_note(note.into());
@@ -251,7 +252,14 @@ pub(crate) fn wire(ui: &Shell, edited: Rc<RefCell<Vec<String>>>) -> Rc<RefCell<S
     st
 }
 
-/// The Add sheet's Widgets tab: the shell's widgets, then the apps' (each with every size it comes in).
+/// (O2) The Add sheet's widgets in the UI language: at start and when it changes.
+pub(crate) fn relabel(ui: &Shell) {
+    ui.global::<HomeModel>()
+        .set_widgets(ModelRc::new(VecModel::from(add_rows())));
+}
+
+/// The Add sheet's Widgets tab: the shell's widgets (their labels in the UI language), then the apps' (each with every
+/// size it comes in).
 fn add_rows() -> Vec<AddWidget> {
     let sizes = |s: &[Size]| {
         let v: Vec<i32> = s.iter().map(|z| *z as i32).collect();
@@ -260,7 +268,7 @@ fn add_rows() -> Vec<AddWidget> {
     CATALOGUE
         .iter()
         .map(|e| AddWidget {
-            label: e.3.into(),
+            label: t(e.3).into(),
             widget: e.0 as i32,
             key: SharedString::new(),
             sizes: sizes(e.2),
@@ -402,7 +410,7 @@ pub(crate) fn stored(ui: &Shell, st: &mut State, bytes: &[u8]) {
         Some((_, draft)) => {
             st.saved = Layout::load(bytes);
             st.draft = Some(draft);
-            g.set_message("Couldn't save home: try Done again".into());
+            g.set_message(t("Couldn't save home: try Done again").into());
         }
         None => st.saved = Layout::load(bytes),
     }

@@ -6,6 +6,7 @@ use alloc::string::String;
 use e32::ipc::{Session, TIpcArgs, TVersion};
 use e32::sys::TPtr8;
 use modem_ipc::{Status, op, rat, reg, sim};
+use neoui_proto::i18n::t;
 use settings_ui::{SetState, SettingsApp};
 use slint::ComponentHandle;
 
@@ -83,7 +84,7 @@ impl Modem {
         self.sim.show(ui, read.as_ref());
         let Some((st, _)) = read else {
             s.set_operator(String::new().into());
-            s.set_sim("No modem".into());
+            s.set_sim(t("No modem").into());
             s.set_rat("".into());
             s.set_radio_online(false);
             return;
@@ -98,7 +99,7 @@ impl Modem {
         // registered on a technology the modem doesn't name: still in service
         let shown = match (registered, tech) {
             (false, _) => "",
-            (true, "") => "Registered",
+            (true, "") => t("Registered"),
             (true, t) => t,
         };
         s.set_rat(shown.into());
@@ -113,12 +114,12 @@ impl Modem {
             sim::BLOCKED => "SIM blocked",
             _ => "SIM unknown",
         };
-        s.set_sim(sim.into());
+        s.set_sim(t(sim).into());
         s.set_radio_online(st.radio_online);
         let feedback = if st.pending {
-            String::from("Applying…")
+            String::from(t("Applying…"))
         } else if st.result < 0 {
-            format!("Action failed ({})", st.result)
+            t("Action failed ({code})").replace("{code}", &format!("{}", st.result))
         } else {
             String::new()
         };

@@ -4,7 +4,7 @@
 //! by what the app says it is, and the toast never holds the clipboard's text. Repeated reads by one app within
 //! [`COOLDOWN_MS`] get one toast (later reads don't extend it); readers waiting behind another toast queue.
 
-use alloc::format;
+use crate::i18n::{Lang, tr};
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -22,8 +22,9 @@ pub struct ClipNotices {
 }
 
 impl ClipNotices {
-    /// App `sid` read the clipboard at `now_ms`: true when it gets a toast (queued, see [`Self::take_next`]).
-    pub fn read(&mut self, sid: u32, now_ms: u64) -> bool {
+    /// App `sid` read the clipboard at `now_ms`: true when it gets a toast (queued in `lang`, see
+    /// [`Self::take_next`]).
+    pub fn read(&mut self, lang: Lang, sid: u32, now_ms: u64) -> bool {
         self.recent.retain(|&(_, until)| until > now_ms);
         if self.recent.iter().any(|&(s, _)| s == sid) {
             return false;
@@ -35,7 +36,7 @@ impl ClipNotices {
         if self.pending.len() == READERS {
             self.pending.remove(0);
         }
-        self.pending.push(reader_text(sid));
+        self.pending.push(reader_text(lang, sid));
         true
     }
 
@@ -64,16 +65,17 @@ const SHARED_SIDS: &[u32] = &[0xE000_2006];
 
 /// "Files read the clipboard" for a ROM app's SID; any other process, or a shared SID, is "An app".
 #[must_use]
-pub fn reader_text(sid: u32) -> String {
+pub fn reader_text(lang: Lang, sid: u32) -> String {
+    let anyone = || tr(lang, "An app read the clipboard").into();
     if SHARED_SIDS.contains(&sid) {
-        return "An app read the clipboard".into();
+        return anyone();
     }
     match crate::apps::APPS
         .iter()
         .find(|a| crate::apps::sid(a.key) == Some(sid))
     {
-        Some(a) => format!("{} read the clipboard", a.name),
-        None => "An app read the clipboard".into(),
+        Some(a) => tr(lang, "{app} read the clipboard").replace("{app}", a.name),
+        None => anyone(),
     }
 }
 
@@ -114,16 +116,16 @@ mod tests {
     #[test]
     fn one_toast_per_reader_per_cooldown() {
         let mut n = ClipNotices::default();
-        assert!(n.read(BROWSER, 1000));
-        assert!(!n.read(BROWSER, 2000)); // within 3 s, and it doesn't extend the cooldown
-        assert!(n.read(FILES, 2500)); // another reader queues
-        assert!(n.read(BROWSER, 4000)); // A/B/A: the first cooldown ended at 4000
+        assert!(n.read(Lang::En, BROWSER, 1000));
+        assert!(!n.read(Lang::En, BROWSER, 2000)); // within 3 s, and it doesn't extend the cooldown
+        assert!(n.read(Lang::En, FILES, 2500)); // another reader queues
+        assert!(n.read(Lang::En, BROWSER, 4000)); // A/B/A: the first cooldown ended at 4000
         assert_eq!(n.take_next().as_deref(), Some("Browser read the clipboard"));
         assert_eq!(n.take_next().as_deref(), Some("Files read the clipboard"));
         assert_eq!(n.take_next().as_deref(), Some("Browser read the clipboard"));
         assert_eq!(n.take_next(), None);
         // replaced before it showed: it comes back first
-        assert!(n.read(FILES, 9000));
+        assert!(n.read(Lang::En, FILES, 9000));
         n.requeue("Browser read the clipboard".into());
         assert_eq!(n.take_next().as_deref(), Some("Browser read the clipboard"));
         assert_eq!(n.take_next().as_deref(), Some("Files read the clipboard"));
@@ -131,17 +133,23 @@ mod tests {
 
     #[test]
     fn unknown_readers_and_bounds() {
-        assert_eq!(reader_text(0x1234_5678), "An app read the clipboard");
+        assert_eq!(
+            reader_text(Lang::En, 0x1234_5678),
+            "An app read the clipboard"
+        );
         // the kit gallery and the old apps' bridge share a SID
-        assert_eq!(reader_text(0xE000_2006), "An app read the clipboard");
+        assert_eq!(
+            reader_text(Lang::En, 0xE000_2006),
+            "An app read the clipboard"
+        );
         let mut n = ClipNotices::default();
         for sid in 0..20 {
-            assert!(n.read(sid, 0));
+            assert!(n.read(Lang::En, sid, 0));
         }
         assert!(n.recent.len() <= READERS && n.pending.len() <= READERS);
         n.clear();
         assert_eq!(n.take_next(), None);
         // a reader that fell out of the table is a new reader again
-        assert!(n.read(0, 1));
+        assert!(n.read(Lang::En, 0, 1));
     }
 }

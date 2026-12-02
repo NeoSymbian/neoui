@@ -9,6 +9,7 @@ use alloc::vec::Vec;
 use e32::ipc::{Session, TIpcArgs, TVersion};
 use e32::sys::{TPtr8, TPtrC8};
 use neoapp::App;
+use neoui_proto::i18n::t;
 use neoui_proto::ipc as proto;
 use neoui_proto::settings_app::info;
 use neoui_proto::wifi::{Link, LinkState, LinkView, Scan, State};
@@ -84,17 +85,18 @@ impl Wifi {
             Err(_) => (Link::default(), 0, false),
         };
         let message = match failed {
+            // (O2) WIFID's reasons, in the UI language (the link's own message is still English)
             fail::SECURITY => {
-                "This network's security is not supported (WPA2-PSK with CCMP only)".into()
+                t("This network's security is not supported (WPA2-PSK with CCMP only)").into()
             }
-            fail::RANDOM => "No random numbers for the handshake".into(),
+            fail::RANDOM => t("No random numbers for the handshake").into(),
             fail::DOWNGRADE => {
-                "The network's security changed during the handshake: not joined".into()
+                t("The network's security changed during the handshake: not joined").into()
             }
-            fail::HAL => "Wi-Fi is not available".into(),
-            fail::HANDSHAKE => "Wrong password".into(),
-            fail::NO_DATA => "No data from the network: Wi-Fi rejoins after a restart".into(),
-            _ if !up => "Wi-Fi is not available".into(),
+            fail::HAL => t("Wi-Fi is not available").into(),
+            fail::HANDSHAKE => t("Wrong password").into(),
+            fail::NO_DATA => t("No data from the network: Wi-Fi rejoins after a restart").into(),
+            _ if !up => t("Wi-Fi is not available").into(),
             _ => link.message(),
         };
         // the sheet's network: is a join for it asked, going, or done (Connect waits meanwhile)
@@ -212,16 +214,16 @@ impl Wifi {
                 match self.call(op::CONNECT, &args) {
                     Ok(_) => {
                         self.asked = Some(alloc::string::String::from(bssid));
-                        Some("Connecting…")
+                        Some(t("Connecting…"))
                     }
                     Err(e) => {
                         e32::dprintln!("settings: wifi: connect -> {}", e);
-                        Some("Wi-Fi is not available")
+                        Some(t("Wi-Fi is not available"))
                     }
                 }
             }
-            Some(_) => Some("A WPA2 password has 8 to 63 characters"),
-            None => Some("The network is gone; refresh the list"),
+            Some(_) => Some(t("A WPA2 password has 8 to 63 characters")),
+            None => Some(t("The network is gone; refresh the list")),
         }
     }
 
@@ -272,7 +274,7 @@ impl Wifi {
                 .iter()
                 .map(|(n, d)| WifiSaved {
                     name: n.as_str().into(),
-                    detail: (*d).into(),
+                    detail: t(d).into(),
                     connected: d.starts_with("Connected"),
                 })
                 .collect();

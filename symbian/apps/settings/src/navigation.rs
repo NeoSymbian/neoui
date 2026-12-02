@@ -5,15 +5,19 @@
 use alloc::vec::Vec;
 use e32::dprintln;
 use neoapp::App;
+use neoui_proto::i18n::t;
 use neoui_proto::ipc as proto;
 use neoui_proto::settings::keys;
 use neoui_proto::settings_app::choices::{HOME_STYLES, SWITCHER_COLS};
 use settings_ui::{SetState, SettingsApp};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
+/// The names, in the UI language.
 fn strings(v: impl IntoIterator<Item = &'static str>) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from(
-        v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+        v.into_iter()
+            .map(|s| SharedString::from(t(s)))
+            .collect::<Vec<_>>(),
     ))
 }
 
@@ -37,6 +41,6 @@ pub fn edit_home(app: &App) {
     let r = app.settings_action(proto::ACTION_EDIT_HOME);
     dprintln!("settings: edit home ({:?})", r);
     if r.is_err() {
-        let _ = app.note("Couldn't open the home editor", "");
+        let _ = app.note(t("Couldn't open the home editor"), "");
     }
 }

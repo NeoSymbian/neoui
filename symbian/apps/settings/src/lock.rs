@@ -6,6 +6,7 @@
 use crate::store::{date_text_now, get};
 use e32::dprintln;
 use neoapp::App;
+use neoui_proto::i18n::t;
 use neoui_proto::ipc as proto;
 use neoui_proto::settings::keys;
 use neoui_proto::settings_app::wire::encode_lock_dialog;
@@ -34,6 +35,6 @@ pub fn pin(app: &App, mode: &str) {
     let r = app.settings_action_with(proto::ACTION_LOCK_DIALOG, &encode_lock_dialog(m));
     dprintln!("settings: lock PIN dialog {} ({:?})", m, r);
     if r.is_err() {
-        let _ = app.note("This phone's shell can't set a screen lock PIN yet", "");
+        let _ = app.note(t("This phone's shell can't set a screen lock PIN yet"), "");
     }
 }

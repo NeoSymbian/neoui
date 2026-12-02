@@ -12,6 +12,7 @@ use e32::dprintln;
 use e32::server::Message;
 use neoui_proto::activity::{self, Activity};
 use neoui_proto::contract;
+use neoui_proto::i18n::t;
 use neoui_proto::ipc::AppEvent;
 use neoui_proto::island::{self as model, ALERT_MS, Change, Island, MEDIA_ID, UPDATE_MS};
 use neoui_proto::page::style;
@@ -108,14 +109,16 @@ impl Host {
         if let Some((was_off, was_in)) = self.live.seen {
             let alert = if ringer_off && !was_off {
                 if self.settings.get(keys::SOUND_VIBRATE).unwrap_or(true) {
-                    Some((2, alloc::string::String::from("Vibrate")))
+                    Some((2, alloc::string::String::from(t("Vibrate"))))
                 } else {
-                    Some((1, "Silent".into()))
+                    Some((1, t("Silent").into()))
                 }
             } else if charger && !was_in {
                 Some((
                     3,
-                    percent.map_or("Charging".into(), |p| alloc::format!("Charging · {p}%")),
+                    percent.map_or(t("Charging").into(), |p| {
+                        t("Charging · {p}%").replace("{p}", &alloc::format!("{p}"))
+                    }),
                 ))
             } else {
                 None

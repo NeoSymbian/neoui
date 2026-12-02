@@ -34,6 +34,40 @@ pub const MONTHS: [&str; 12] = [
     "December",
 ];
 
+/// (O2) The date line's day, keyed per language: "Monday, {date}" (Russian writes the day in lower case there).
+pub(crate) const DATE_DAYS: [&str; 7] = [
+    "Monday, {date}",
+    "Tuesday, {date}",
+    "Wednesday, {date}",
+    "Thursday, {date}",
+    "Friday, {date}",
+    "Saturday, {date}",
+    "Sunday, {date}",
+];
+/// (O2) The day of the month with its month: "{d} January" (Armenian and Russian put the month in the genitive).
+pub(crate) const DATE_MONTHS: [&str; 12] = [
+    "{d} January",
+    "{d} February",
+    "{d} March",
+    "{d} April",
+    "{d} May",
+    "{d} June",
+    "{d} July",
+    "{d} August",
+    "{d} September",
+    "{d} October",
+    "{d} November",
+    "{d} December",
+];
+
+/// "Monday, 9 November" in `lang` ("понедельник, 9 ноября", "Երկուշաբթի, 9 նոյեմբերի").
+#[must_use]
+pub fn date_line(lang: Lang, t: &LocalTime) -> String {
+    let month = (t.month.clamp(1, 12) - 1) as usize;
+    let date = tr(lang, DATE_MONTHS[month]).replace("{d}", &format!("{}", t.day));
+    tr(lang, DATE_DAYS[(t.weekday % 7) as usize]).replace("{date}", &date)
+}
+
 /// A local date and time, as the kernel reports it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LocalTime {
@@ -83,7 +117,7 @@ impl Face {
         Self::new_in(Lang::En, t, h24, next_alarm)
     }
 
-    /// [`Face::new`] with the day's name in `lang` (O2).
+    /// [`Face::new`] with the date line in `lang` (O2, [`date_line`]).
     #[must_use]
     pub fn new_in(lang: Lang, t: &LocalTime, h24: bool, next_alarm: &str) -> Self {
         let hour = t.hour.min(23);
@@ -92,12 +126,7 @@ impl Face {
         } else {
             ((hour + 11) % 12 + 1, if hour < 12 { "AM" } else { "PM" })
         };
-        let date = format!(
-            "{}, {} {}",
-            tr(lang, DAYS[(t.weekday % 7) as usize]),
-            t.day,
-            MONTHS[(t.month.clamp(1, 12) - 1) as usize]
-        );
+        let date = date_line(lang, t);
         Self {
             hours,
             minutes: t.minute.min(59),
@@ -155,6 +184,16 @@ mod tests {
     #[test]
     fn the_day_in_the_ui_language() {
         let f = Face::new_in(Lang::Ru, &MON, true, "");
-        assert!(f.date.starts_with("Понедельник, 9 "), "{}", f.date);
+        assert_eq!(f.date, "понедельник, 9 ноября");
+        // Wednesday 2 December
+        let wed = LocalTime {
+            month: 12,
+            day: 2,
+            weekday: 2,
+            ..MON
+        };
+        assert_eq!(date_line(Lang::Hy, &wed), "Չորեքշաբթի, 2 դեկտեմբերի");
+        assert_eq!(date_line(Lang::Ru, &wed), "среда, 2 декабря");
+        assert_eq!(date_line(Lang::En, &wed), "Wednesday, 2 December");
     }
 }

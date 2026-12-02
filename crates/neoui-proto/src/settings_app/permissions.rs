@@ -5,6 +5,7 @@
 //! Nothing is inferred here: an unknown source reads as unknown, never as "None".
 
 use super::wire::AppDetail;
+use crate::i18n::{Lang, tr};
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -58,20 +59,25 @@ pub fn names(caps: u64) -> Vec<&'static str> {
 /// The app page's "Permissions" row: `(value, subtitle)`. "All" / "None" / "3 of 20" and where it was read
 /// ("Every ROM app gets all", "Read from the kernel while it ran: ReadUserData, …"); unknown says so.
 #[must_use]
-pub fn row(d: &AppDetail) -> (String, String) {
+pub fn row(lang: Lang, d: &AppDetail) -> (String, String) {
     let caps = d.caps & ALL;
     let value = match caps {
         _ if d.cap_source == source::UNKNOWN => String::new(),
-        ALL => String::from("All"),
-        0 => String::from("None"),
-        c => alloc::format!("{} of {}", c.count_ones(), NAMES.len()),
+        ALL => String::from(tr(lang, "All")),
+        0 => String::from(tr(lang, "None")),
+        c => tr(lang, "{n} of {total}")
+            .replace("{n}", &alloc::format!("{}", c.count_ones()))
+            .replace("{total}", &alloc::format!("{}", NAMES.len())),
     };
-    let from = match d.cap_source {
-        source::KERNEL => "Read from the kernel while it ran",
-        source::IMAGE if caps == ALL => "Every ROM app gets all of them",
-        source::IMAGE => "From its image",
-        _ => return (value, String::from("Not known until it runs")),
-    };
+    let from = tr(
+        lang,
+        match d.cap_source {
+            source::KERNEL => "Read from the kernel while it ran",
+            source::IMAGE if caps == ALL => "Every ROM app gets all of them",
+            source::IMAGE => "From its image",
+            _ => return (value, String::from(tr(lang, "Not known until it runs"))),
+        },
+    );
     let sub = match caps {
         ALL | 0 => String::from(from),
         c => alloc::format!("{from}: {}", names(c).join(", ")),
@@ -116,19 +122,19 @@ mod tests {
     #[test]
     fn the_row_says_only_what_is_known() {
         assert_eq!(
-            row(&detail(source::IMAGE, ALL)),
+            row(Lang::En, &detail(source::IMAGE, ALL)),
             ("All".into(), "Every ROM app gets all of them".into())
         );
         assert_eq!(
-            row(&detail(source::KERNEL, ALL | 1 << 40)),
+            row(Lang::En, &detail(source::KERNEL, ALL | 1 << 40)),
             ("All".into(), "Read from the kernel while it ran".into())
         );
         assert_eq!(
-            row(&detail(source::KERNEL, 0)),
+            row(Lang::En, &detail(source::KERNEL, 0)),
             ("None".into(), "Read from the kernel while it ran".into())
         );
         assert_eq!(
-            row(&detail(source::KERNEL, 1 << 13 | 1 << 15)),
+            row(Lang::En, &detail(source::KERNEL, 1 << 13 | 1 << 15)),
             (
                 "2 of 20".into(),
                 "Read from the kernel while it ran: NetworkServices, ReadUserData".into()
@@ -136,7 +142,7 @@ mod tests {
         );
         // unknown is never "None"
         assert_eq!(
-            row(&detail(source::UNKNOWN, 0)),
+            row(Lang::En, &detail(source::UNKNOWN, 0)),
             (String::new(), "Not known until it runs".into())
         );
     }

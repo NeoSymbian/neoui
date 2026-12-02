@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The fixed choices of the Settings app's sheets, with the setting value each stands for.
+//! The fixed choices of the Settings app's sheets, with the setting value each stands for. Their names are English:
+//! NEOSET puts them in the UI language (`i18n::tr`, keyed by them).
+
+use crate::i18n::{Lang, plural, tr};
 
 /// Display → Screen timeout (`display.timeout`, seconds; 0 = never).
 pub const TIMEOUTS: [(i32, &str); 7] = [
@@ -12,14 +15,16 @@ pub const TIMEOUTS: [(i32, &str); 7] = [
     (0, "Never"),
 ];
 
-/// The row's value for a stored timeout, which may not be one of [`TIMEOUTS`] (another writer, an old store).
+/// The row's value for a stored timeout, which may not be one of [`TIMEOUTS`] (another writer, an old store), in
+/// `lang`.
 #[must_use]
-pub fn timeout_text(seconds: i32) -> alloc::string::String {
-    match TIMEOUTS.iter().find(|(s, _)| *s == seconds) {
-        Some((_, t)) => (*t).into(),
-        None if seconds < 60 => alloc::format!("{seconds} seconds"),
-        None => alloc::format!("{} minutes", seconds / 60),
-    }
+pub fn timeout_text(lang: Lang, seconds: i32) -> alloc::string::String {
+    let (n, forms) = match TIMEOUTS.iter().find(|(s, _)| *s == seconds) {
+        Some((_, t)) => return tr(lang, t).into(),
+        None if seconds < 60 => (seconds, ["{n} second", "{n} seconds"]),
+        None => (seconds / 60, ["{n} minute", "{n} minutes"]),
+    };
+    plural(lang, u64::from(n.unsigned_abs()), forms).replace("{n}", &alloc::format!("{n}"))
 }
 
 /// The index of a stored timeout in [`TIMEOUTS`] (-1 when it isn't one), for the sheet's tick.
@@ -98,7 +103,8 @@ pub fn wallpaper_key(stored: &str) -> &'static str {
         .map_or(WALLPAPERS[0].0, |(k, _)| k)
 }
 
-/// The shown name of a stored wallpaper; an unknown one is drawn as Night (the default).
+/// The shown name of a stored wallpaper (English: the caller puts it in the UI language); an unknown one is drawn as
+/// Night (the default).
 #[must_use]
 pub fn wallpaper_name(stored: &str) -> &'static str {
     if stored == super::wallpaper::KEY {
@@ -149,10 +155,11 @@ mod tests {
 
     #[test]
     fn timeouts() {
-        assert_eq!(timeout_text(60), "1 minute");
-        assert_eq!(timeout_text(0), "Never");
-        assert_eq!(timeout_text(45), "45 seconds");
-        assert_eq!(timeout_text(900), "15 minutes");
+        assert_eq!(timeout_text(Lang::En, 60), "1 minute");
+        assert_eq!(timeout_text(Lang::En, 0), "Never");
+        assert_eq!(timeout_text(Lang::En, 45), "45 seconds");
+        assert_eq!(timeout_text(Lang::En, 900), "15 minutes");
+        assert_eq!(timeout_text(Lang::En, 1), "1 second");
         assert_eq!(timeout_index(300), 4);
         assert_eq!(timeout_index(45), -1);
     }

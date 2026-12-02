@@ -6,6 +6,7 @@
 //! [`AppRecord`], [`ChannelRecord`]). Also the shell's rate limit ([`Rate`]) and its saved catalogue
 //! ([`encode_catalogue`]).
 
+use crate::i18n::{Lang, tr};
 use crate::ipc;
 use alloc::collections::VecDeque;
 use alloc::string::String;
@@ -585,7 +586,7 @@ pub fn importance_name(i: u8) -> &'static str {
 /// has only one. Without channel records, the app's own switches. The Settings page, search and the root read this
 /// one text.
 #[must_use]
-pub fn app_summary(app: &AppRecord, channels: &[ChannelRecord]) -> String {
+pub fn app_summary(lang: Lang, app: &AppRecord, channels: &[ChannelRecord]) -> String {
     let mine: Vec<&ChannelRecord> = channels.iter().filter(|c| c.owner == app.owner).collect();
     let any = |f: u8| {
         if mine.is_empty() {
@@ -595,7 +596,7 @@ pub fn app_summary(app: &AppRecord, channels: &[ChannelRecord]) -> String {
         }
     };
     if !any(flag::ALLOW) {
-        return String::from("Off");
+        return String::from(tr(lang, "Off"));
     }
     let mut parts: Vec<&str> = Vec::new();
     let declared: Vec<&&ChannelRecord> = mine.iter().filter(|c| c.channel != 0).collect();
@@ -603,13 +604,16 @@ pub fn app_summary(app: &AppRecord, channels: &[ChannelRecord]) -> String {
         parts.push(&one.name);
     }
     if any(flag::BANNER) {
-        parts.push("banners");
+        parts.push(tr(lang, "banners"));
     }
-    parts.push(if any(flag::SOUND) {
-        "sound"
-    } else {
-        "no sound"
-    });
+    parts.push(tr(
+        lang,
+        if any(flag::SOUND) {
+            "sound"
+        } else {
+            "no sound"
+        },
+    ));
     let line = parts.join(" · ");
     let mut c = line.chars();
     c.next().map_or_else(String::new, |f| {
@@ -994,22 +998,31 @@ mod tests {
         let mut phone = app(flag::ALL);
         phone.owner = "phone".into();
         // Missed calls is Default: sound, no banner (only Urgent banners)
-        assert_eq!(app_summary(&phone, &chans), "Missed calls · sound");
+        assert_eq!(
+            app_summary(Lang::En, &phone, &chans),
+            "Missed calls · sound"
+        );
         // every channel silent: no banner, no sound, whatever the switches say
         let mut quiet = chans.clone();
         quiet
             .iter_mut()
             .for_each(|c| c.effective_flags = flag::ALLOW);
-        assert_eq!(app_summary(&phone, &quiet), "Missed calls · no sound");
+        assert_eq!(
+            app_summary(Lang::En, &phone, &quiet),
+            "Missed calls · no sound"
+        );
         // every channel off: Off
         quiet.iter_mut().for_each(|c| c.effective_flags = 0);
-        assert_eq!(app_summary(&phone, &quiet), "Off");
-        assert_eq!(app_summary(&app(flag::ALL), &[]), "Banners · sound");
+        assert_eq!(app_summary(Lang::En, &phone, &quiet), "Off");
         assert_eq!(
-            app_summary(&app(flag::ALLOW | flag::BANNER), &[]),
+            app_summary(Lang::En, &app(flag::ALL), &[]),
+            "Banners · sound"
+        );
+        assert_eq!(
+            app_summary(Lang::En, &app(flag::ALLOW | flag::BANNER), &[]),
             "Banners · no sound"
         );
-        assert_eq!(app_summary(&app(flag::BANNER), &[]), "Off");
+        assert_eq!(app_summary(Lang::En, &app(flag::BANNER), &[]), "Off");
         assert_eq!(importance_name(0), "Off");
         assert_eq!(importance_name(importance::MIN), "Silent");
     }

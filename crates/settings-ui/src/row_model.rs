@@ -7,6 +7,7 @@ use crate::{SearchHit, SetState, split_match};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use neoui_proto::i18n::{Lang, tr};
 use neoui_proto::settings_app::row_model::{
     ApFact, AppFact, AppId, ChannelFact, Console, DriveFact, Epochs, Facts, Hit, KindsState,
     LinkFact, NotifyFact, RowSnapshot, Sample, SavedFact, Scalar, WifiField, project_all, search,
@@ -223,7 +224,12 @@ pub fn facts(s: &SetState<'_>, sample: Sample, epochs: Epochs) -> Facts {
         .get_storage_kinds()
         .iter()
         .filter_map(|k| {
-            let kind = KINDS.into_iter().find(|x| x.name() == k.name.as_str())?;
+            // (O2) NEOSET shows the kind's name in the UI language
+            let kind = KINDS.into_iter().find(|x| {
+                [Lang::En, Lang::Hy, Lang::Ru]
+                    .into_iter()
+                    .any(|l| tr(l, x.name()) == k.name.as_str())
+            })?;
             Some((kind, String::from(k.size.as_str())))
         })
         .collect();

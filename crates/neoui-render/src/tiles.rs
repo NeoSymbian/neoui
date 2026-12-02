@@ -11,6 +11,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::RefCell;
 
+use neoui_proto::i18n::t;
 use neoui_proto::tile_table::{self, Slots};
 use neoui_proto::tiles::{self, Id};
 use neoui_proto::wifi::Network;
@@ -116,7 +117,7 @@ pub(crate) fn apply(st: &mut State, op: &str, a: i32, cell: i32) {
     let id = u16::try_from(a).unwrap_or(0);
     let i = usize::try_from(a).unwrap_or(usize::MAX);
     st.message = "";
-    let one_left = "One tile always stays";
+    let one_left = t("One tile always stays");
     match (op, st.draft.as_mut()) {
         ("tap", _) => st.taps.push((id, false)),
         ("hold", _) => st.taps.push((id, true)),
@@ -273,20 +274,20 @@ impl Renderer {
     ) {
         let g = self.ui.global::<TilesModel>();
         g.set_joined(joined.map_or_else(WifiRow::default, |n| {
-            row(n, &alloc::format!("Connected · {}", n.band()))
+            row(n, &t("Connected · {band}").replace("{band}", n.band()))
         }));
         let rows: Vec<WifiRow> = others
             .iter()
             .map(|(n, saved)| {
                 row(
                     n,
-                    if *saved {
+                    t(if *saved {
                         "Saved"
                     } else if n.secured {
                         ""
                     } else {
                         "Open"
-                    },
+                    }),
                 )
             })
             .collect();
