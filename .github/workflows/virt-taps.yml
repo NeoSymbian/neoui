@@ -687,6 +687,33 @@ jobs:
           grep -a 'neoui: unlocked (swipe)' $s
           ! grep -aq 'K::Fault\|Kern::Fault\|\[EKERN\] panic\|rust panic' $s
 
+      # O2, the UI language (docs neoui-shell/settings.md, LG0–LG2): Settings, search "display language", its first
+      # result opens Language & keyboard (the row selected, the page at its top); a swipe up scrolls it to its end, where
+      # Display language is the last row (642 dp of the 679 dp body, 25 dp under the status bar: 270,998). Its picker
+      # (set2-language-picker): Հայերեն (583 dp: 270,910) writes ui.language = hy; the shell logs the language with one
+      # word in it (neoui: language hy (Կարգավորումներ), "Settings"). Then back to English (527 dp: 270,826), the
+      # page scrolled to its end again (Armenian rows may run taller).
+      - name: Boot again; Settings → Display language → Armenian, then English
+        working-directory: build
+        run: |
+          cp out/serial.log out/serial-lock.log
+          export SCREEN=539x1079 NAV=gestures
+          . ../neoui/symbian/taps.sh
+          tap 485 973; tap 270 805; expect "neoui: app settings surface"; wait_s 2
+          tap 426 73; wait_s 1; kb_type "display language"
+          tap 270 214; expect "settings: found kb.display_language"; expect "settings: page keyboard"; wait_s 2
+          swipe 270 900 270 300; wait_s 2
+          tap 270 998; wait_s 1
+          tap 270 910; expect "settings: set ui.language = hy (Ok"; expect "neoui: language hy ("; wait_s 2
+          swipe 270 900 270 300; wait_s 2
+          tap 270 998; wait_s 1
+          tap 270 826; expect "settings: set ui.language = en (Ok"; expect "neoui: language en (Settings)"
+          ui_run 180
+          s=out/serial.log
+          grep -a 'neoui: language hy (Կարգավորումներ)' $s
+          grep -a 'neoui: language en (Settings)' $s
+          ! grep -aq 'K::Fault\|Kern::Fault\|\[EKERN\] panic\|rust panic' $s
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -700,3 +727,4 @@ jobs:
             build/out/serial-calls.log
             build/out/serial-gestures.log
             build/out/serial-storage.log
+            build/out/serial-lock.log

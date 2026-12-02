@@ -196,7 +196,17 @@ impl UiMirror {
 
 fn show(ui: &mut Renderer, settings: &Settings, key: &str) {
     match settings.get_raw(key) {
-        Ok(v) if ui.apply_setting(key, &v) => {}
+        // (O2) the language with one translated word, for the taps (virt-taps' language step)
+        Ok(v) if ui.apply_setting(key, &v) => {
+            if key == neoui_proto::settings::keys::UI_LANGUAGE.name() {
+                let lang = ui.lang();
+                dprintln!(
+                    "neoui: language {} ({})",
+                    lang.code(),
+                    neoui_proto::i18n::tr(lang, "Settings")
+                );
+            }
+        }
         other => dprintln!("neoui: setting {} not shown ({:?})", key, other),
     }
 }
