@@ -96,6 +96,11 @@ impl LockScreen {
         }
     }
 
+    /// Locked, whether or not a call or alarm is over the lock screen (a ringing call then comes up full screen).
+    pub fn locked(&self) -> bool {
+        self.lock.locked()
+    }
+
     fn pin_set(&self) -> bool {
         self.record.is_some()
     }
@@ -231,6 +236,18 @@ impl Host {
             l.message.clear();
             dprintln!("neoui: lock PIN dialog closed by a call or an alarm");
         }
+    }
+
+    /// (TP9) The Power menu's Emergency on a locked phone: with a PIN, the pad's emergency dialer (true); without
+    /// one the lock goes as a swipe's would, and Phone's dialer comes up (false).
+    pub fn lock_emergency(&mut self, ui: &mut Renderer) -> bool {
+        let pin_set = self.lock.pin_set();
+        self.lock.lock.swiped(pin_set);
+        let pad = self.lock.lock.pad();
+        if pad {
+            ui.set_lock_emergency();
+        }
+        pad
     }
 
     /// (TP8) A new card's alert: an Urgent one (it has a banner) wakes a dark screen only when `notify.lock` shows

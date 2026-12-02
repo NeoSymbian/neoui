@@ -586,7 +586,8 @@ export component Shell inherits Window {
     // (TP6) the island in the middle of the status bar; over a full-screen app only a call or a recording floats
     // there. Held, it opens in place (over the shade and the banner too)
     island := IslandCompact {
-        visible: Island.on && (Island.alert != "" || Island.shown.length > 0)
+        // (TP8) not over the lock screen or the PIN dialog, like the banner: its taps would act on apps behind it
+        visible: !Lock.shown && !Lock.dialog && Island.on && (Island.alert != "" || Island.shown.length > 0)
             && (!root.full || (Island.pill() >= 0 && (Island.live[Island.pill()].kind <= 2)))
             && !root.power-open;
         x: (root.width - self.width) / 2;
@@ -594,7 +595,7 @@ export component Shell inherits Window {
         pulled => { root.shade-open = true; }
     }
     island-open := IslandExpanded {
-        visible: Island.expanded >= 0 && !root.power-open;
+        visible: Island.expanded >= 0 && !root.power-open && !Lock.shown && !Lock.dialog;
         index: Island.expanded;
         x: 8 * Theme.dp;
         width: root.width - 16 * Theme.dp;

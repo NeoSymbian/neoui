@@ -207,6 +207,25 @@ fn lock_screen_pin_pad_and_pin_dialog() {
     r.set_lock(false, false);
     assert!(!r.overlay_open() && !r.number_pad_up());
 
+    // the Power menu's Emergency on a locked phone (lock.rs `lock_emergency`): the pad comes up on its dialer
+    r.set_lock(true, false);
+    r.set_lock_emergency();
+    r.set_lock(true, true);
+    common::frame(&mut r, &mut buf, w, "emergency from the Power menu");
+    for (c, row) in [(2, 2), (2, 2), (2, 2)] {
+        let (x, y) = key(c, row);
+        common::tap(&mut r, x, y);
+    }
+    assert_eq!(r.take_lock_events(), [], "the dialer, not the PIN pad");
+    let (x, y) = key(2, 3);
+    common::tap(&mut r, x, y);
+    let evs = r.take_lock_events();
+    assert!(
+        matches!(&evs[..], [LockEvent::EmergencyCall(n)] if n.ends_with("999")),
+        "{evs:?}"
+    );
+    r.set_lock(false, false);
+
     // SYSSTART's PIN dialog for Settings (set2-lock-pin), four digits in
     r.show("settings", "");
     r.set_lock_dialog(Some(&DialogText {

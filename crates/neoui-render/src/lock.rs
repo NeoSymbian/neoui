@@ -73,6 +73,12 @@ impl Renderer {
         }
     }
 
+    /// The PIN pad's emergency dialer (the Power menu's Emergency on a locked phone); [`Renderer::set_lock`] with the
+    /// pad up keeps it.
+    pub fn set_lock_emergency(&mut self) {
+        self.ui.global::<Lock>().set_emergency(true);
+    }
+
     /// The lock layer covers the screen: the UI server composes no app over it and gives it every touch.
     #[must_use]
     pub fn lock_shown(&self) -> bool {

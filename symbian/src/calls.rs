@@ -122,8 +122,7 @@ impl Host {
         if !rang {
             return;
         }
-        // shortcut: no lock screen yet (TP8 is W2-C's): `locked` is false until it lands
-        let locked = false;
+        let locked = self.lock.locked(); // (TP8) the call then goes over the lock screen (lock_woke, lib.rs)
         let screen = ui.screen();
         if calls::full_screen(screen_on, locked, screen == "home") || screen == "phone" {
             dprintln!("neoui: call full screen");
@@ -151,6 +150,15 @@ impl Host {
                 dprintln!("neoui: sticky banner {} {}", k, id);
             }
             self.calls.logged = self.calls.sticky;
+        }
+        // (TP8) the phone locked (Power, Lock now) while a call rang as the banner or waited for its card: no banner
+        // shows over the lock screen, so the call goes over it full screen, and the lock comes back when it ends
+        let rings =
+            self.calls.wait.is_some() || self.calls.sticky.is_some_and(|(k, _)| k == "phone");
+        if rings && self.lock.locked() && ui.screen() != "phone" {
+            dprintln!("neoui: call full screen (locked)");
+            self.call_full_screen(ui);
+            self.lock_woke(true, None, "phone");
         }
         if let Some(until) = self.calls.wait {
             let card = self.calls.sticky.is_some_and(|(k, _)| k == "phone") && ui.banner_shown();

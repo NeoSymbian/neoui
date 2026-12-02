@@ -7,7 +7,7 @@
 use crate::settings::access::Caller;
 use crate::settings::kerr;
 use crate::settings_app::{wallpaper, wire};
-use crate::{activity, apps, ipc, media, tiles, widget};
+use crate::{activity, apps, media, tiles, widget};
 use alloc::vec::Vec;
 
 /// The caller of a publishing opcode: `KErrPermissionDenied` unless app `key` has a catalogue SID and the message's

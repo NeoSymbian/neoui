@@ -83,10 +83,12 @@ impl Sheet {
                 Then::Close
             }
             act::EMERGENCY => {
-                // shortcut: Phone's ordinary dialer, which can't place emergency calls yet (phone.rs `dial`); point
-                // this at TP9's restricted emergency dialer once it exists
                 dprintln!("neoui: power: emergency call");
-                ui.show("phone", "dial");
+                // (TP9) locked with a PIN: the lock pad's emergency dialer (Phone's would be under the lock screen)
+                if !host.lock_emergency(ui) {
+                    // shortcut: Phone's ordinary dialer, which can't place emergency calls yet (phone.rs `dial`)
+                    ui.show("phone", "dial");
+                }
                 Then::Close
             }
             act::RESTART | act::FASTBOOT | act::OFF => Then::Power(a),
