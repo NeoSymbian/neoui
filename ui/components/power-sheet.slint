@@ -57,7 +57,7 @@ component HoldButton inherits Rectangle {
         }
     }
 
-    // the ring: its track, then 96 dots around 52 dp, as many as the hold has filled (no Path: the device's software
+    // the ring: its track, then 144 dots around 52 dp (close enough to read as one stroke), as many as the hold has filled (no Path: the device's software
     // renderer is built without it)
     if root.held: Rectangle {
         x: disc.x - 8 * Theme.dp;
@@ -67,10 +67,10 @@ component HoldButton inherits Rectangle {
         border-radius: self.width / 2;
         border-width: 4 * Theme.dp;
         border-color: #ffffff1f;
-        for i in 96: Rectangle {
-            visible: i < root.progress * 96;
-            x: parent.width / 2 + 52 * Theme.dp * Math.sin(i * 3.75deg) - 2 * Theme.dp;
-            y: parent.height / 2 - 52 * Theme.dp * Math.cos(i * 3.75deg) - 2 * Theme.dp;
+        for i in 144: Rectangle {
+            visible: i < root.progress * 144;
+            x: parent.width / 2 + 52 * Theme.dp * Math.sin(i * 2.5deg) - 2 * Theme.dp;
+            y: parent.height / 2 - 52 * Theme.dp * Math.cos(i * 2.5deg) - 2 * Theme.dp;
             width: 4 * Theme.dp;
             height: self.width;
             border-radius: self.width / 2;
