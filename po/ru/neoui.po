@@ -27,1792 +27,1792 @@ msgstr "Проведите вверх, чтобы разблокировать"
 
 # L1a
 msgid "⚠ Not sent · tap to retry"
-msgstr ""
+msgstr "⚠ Не отправлено · нажмите для повтора"
 
 msgid "Text message"
-msgstr ""
+msgstr "Сообщение"
 
 msgid "Send"
-msgstr ""
+msgstr "Отправить"
 
 msgid "Hide password"
-msgstr ""
+msgstr "Скрыть пароль"
 
 msgid "Show password"
-msgstr ""
+msgstr "Показать пароль"
 
 msgid "Search"
-msgstr ""
+msgstr "Поиск"
 
 msgid "Retry"
-msgstr ""
+msgstr "Повторить"
 
 msgid "Hide keyboard"
-msgstr ""
+msgstr "Скрыть клавиатуру"
 
 msgid "Back"
-msgstr ""
+msgstr "Назад"
 
 msgid "Home"
-msgstr ""
+msgstr "Домой"
 
 msgid "Open apps"
-msgstr ""
+msgstr "Открытые приложения"
 
 msgid "Close search"
-msgstr ""
+msgstr "Закрыть поиск"
 
 msgid "Leave selection"
-msgstr ""
+msgstr "Отменить выбор"
 
 msgid "{} selected"
-msgstr ""
+msgstr "Выбрано: {}"
 
 msgid "More options"
-msgstr ""
+msgstr "Ещё"
 
 msgid "Save"
-msgstr ""
+msgstr "Сохранить"
 
 msgid "NEXT"
-msgstr ""
+msgstr "ДАЛЕЕ"
 
 msgid "No events"
-msgstr ""
+msgstr "Нет событий"
 
 msgid "Favourites"
-msgstr ""
+msgstr "Избранное"
 
 msgid "No favourites yet"
-msgstr ""
+msgstr "Избранного пока нет"
 
 msgid "Nothing playing"
-msgstr ""
+msgstr "Ничего не играет"
 
 msgid "Music"
-msgstr ""
+msgstr "Музыка"
 
 msgid "Mute"
-msgstr ""
+msgstr "Без звука"
 
 msgid "Keypad"
-msgstr ""
+msgstr "Клавиатура"
 
 msgid "Speaker"
-msgstr ""
+msgstr "Динамик"
 
 msgid "End"
-msgstr ""
+msgstr "Завершить"
 
 msgid "Call in progress"
-msgstr ""
+msgstr "Идёт вызов"
 
 msgid "Select all"
-msgstr ""
+msgstr "Выбрать все"
 
 msgid "Copy"
-msgstr ""
+msgstr "Копировать"
 
 msgid "Paste"
-msgstr ""
+msgstr "Вставить"
 
 msgid "space"
-msgstr ""
+msgstr "пробел"
 
 msgid "Done"
-msgstr ""
+msgstr "Готово"
 
 msgid "pause"
-msgstr ""
+msgstr "пауза"
 
 msgid "wait"
-msgstr ""
+msgstr "ждать"
 
 msgid "Selected"
-msgstr ""
+msgstr "Выбрано"
 
 msgid "Call"
-msgstr ""
+msgstr "Вызов"
 
 msgid "Delete"
-msgstr ""
+msgstr "Удалить"
 
 msgid "+{} more"
-msgstr ""
+msgstr "ещё {}"
 
 msgid "Screen lock PIN"
-msgstr ""
+msgstr "PIN-код блокировки"
 
 msgid "Media"
-msgstr ""
+msgstr "Медиа"
 
 msgid "· {}, from {}"
-msgstr ""
+msgstr "· {}, из {}"
 
 msgid "Ring {} · Silent {}"
-msgstr ""
+msgstr "Звонок {} · Без звука: {}"
 
 msgid "on"
-msgstr ""
+msgstr "вкл."
 
 msgid "off"
-msgstr ""
+msgstr "выкл."
 
 msgid "incoming call"
-msgstr ""
+msgstr "входящий вызов"
 
 msgid "Reject"
-msgstr ""
+msgstr "Отклонить"
 
 msgid "Answer"
-msgstr ""
+msgstr "Ответить"
 
 msgid "Reply to {}"
-msgstr ""
+msgstr "Ответить: {}"
 
 msgid "OK"
-msgstr ""
+msgstr "ОК"
 
 msgid "On my way"
-msgstr ""
+msgstr "Уже еду"
 
 msgid "Call you later"
-msgstr ""
+msgstr "Перезвоню позже"
 
 msgid "Keep holding…"
-msgstr ""
+msgstr "Удерживайте…"
 
 msgid "General"
-msgstr ""
+msgstr "Обычный"
 
 msgid "Power"
-msgstr ""
+msgstr "Питание"
 
 msgid "Release to cancel"
-msgstr ""
+msgstr "Отпустите для отмены"
 
 msgid "Hold Power off or Restart to confirm"
-msgstr ""
+msgstr "Удерживайте «Выключить» или «Перезапуск»"
 
 msgid "Power off"
-msgstr ""
+msgstr "Выключить"
 
 msgid "Restart"
-msgstr ""
+msgstr "Перезапуск"
 
 msgid "Lock now"
-msgstr ""
+msgstr "Блокировать"
 
 msgid "Screenshot"
-msgstr ""
+msgstr "Скриншот"
 
 msgid "Airplane"
-msgstr ""
+msgstr "Полёт"
 
 msgid "On"
-msgstr ""
+msgstr "Вкл."
 
 msgid "Off"
-msgstr ""
+msgstr "Выкл."
 
 msgid "Vibrate"
-msgstr ""
+msgstr "Вибрация"
 
 msgid "Silent"
-msgstr ""
+msgstr "Без звука"
 
 msgid "Profile"
-msgstr ""
+msgstr "Профиль"
 
 msgid "DEVELOPER"
-msgstr ""
+msgstr "РАЗРАБОТКА"
 
 msgid "Fastboot"
-msgstr ""
+msgstr "Fastboot"
 
 msgid "Swipe down to close"
-msgstr ""
+msgstr "Свайп вниз, чтобы закрыть"
 
 msgid "NOTIFICATIONS"
-msgstr ""
+msgstr "УВЕДОМЛЕНИЯ"
 
 msgid "See all {}"
-msgstr ""
+msgstr "Все ({})"
 
 msgid "LIVE"
-msgstr ""
+msgstr "СЕЙЧАС"
 
 msgid "Clear all"
-msgstr ""
+msgstr "Очистить все"
 
 msgid "Manage notifications"
-msgstr ""
+msgstr "Настроить уведомления"
 
 msgid "Manage"
-msgstr ""
+msgstr "Настроить"
 
 msgid "Set"
-msgstr ""
+msgstr "Готово"
 
 msgid "Set date"
-msgstr ""
+msgstr "Установить дату"
 
 msgid "Set time"
-msgstr ""
+msgstr "Установить время"
 
 msgid "Not connected"
-msgstr ""
+msgstr "Не подключено"
 
 msgid "No service"
-msgstr ""
+msgstr "Нет сети"
 
 msgid "Wide · 2 cells"
-msgstr ""
+msgstr "Широкая · 2 ячейки"
 
 msgid "Pull for all controls"
-msgstr ""
+msgstr "Потяните для всех кнопок"
 
 msgid "Brightness"
-msgstr ""
+msgstr "Яркость"
 
 msgid "Media volume"
-msgstr ""
+msgstr "Громкость медиа"
 
 msgid "Hold a tile for its settings · › for details"
-msgstr ""
+msgstr "Удерживайте плитку для настроек · › — подробнее"
 
 msgid "Edit tiles"
-msgstr ""
+msgstr "Изменить плитки"
 
 msgid "Reset"
-msgstr ""
+msgstr "Сброс"
 
 msgid "Drag to reorder. Hold a tile to make it wide or small. The first 4 also show in the shade's first stop."
-msgstr ""
+msgstr "Перетащите, чтобы упорядочить. Удерживайте плитку, чтобы сделать её широкой или узкой. Первые 4 видны и в свёрнутой шторке."
 
 msgid "DRAG HERE TO REMOVE · AVAILABLE"
-msgstr ""
+msgstr "ПЕРЕТАЩИТЕ СЮДА, ЧТОБЫ УБРАТЬ · ДОСТУПНЫЕ"
 
 msgid "Labelled tiles come from apps."
-msgstr ""
+msgstr "Плитки с подписью добавляют приложения."
 
 msgid "Wi-Fi"
-msgstr ""
+msgstr "Wi-Fi"
 
 msgid "CONNECTED"
-msgstr ""
+msgstr "ПОДКЛЮЧЕНО"
 
 msgid "AVAILABLE"
-msgstr ""
+msgstr "ДОСТУПНЫЕ"
 
 msgid "WI-FI IS OFF"
-msgstr ""
+msgstr "WI-FI ВЫКЛЮЧЕН"
 
 msgid "Scanning"
-msgstr ""
+msgstr "Поиск"
 
 msgid "Wi-Fi settings"
-msgstr ""
+msgstr "Настройки Wi-Fi"
 
 msgid "Photo"
-msgstr ""
+msgstr "Фото"
 
 msgid "Video"
-msgstr ""
+msgstr "Видео"
 
 msgid "Add to home"
-msgstr ""
+msgstr "На главный экран"
 
 msgid "Previous page"
-msgstr ""
+msgstr "Предыдущая страница"
 
 msgid "Page {} of {}"
-msgstr ""
+msgstr "Страница {} из {}"
 
 msgid "Next page"
-msgstr ""
+msgstr "Следующая страница"
 
 msgid "Dock slot {}"
-msgstr ""
+msgstr "Место в доке {}"
 
 msgid "Widgets"
-msgstr ""
+msgstr "Виджеты"
 
 msgid "Apps"
-msgstr ""
+msgstr "Приложения"
 
 msgid "Add {} {}"
-msgstr ""
+msgstr "Добавить {} {}"
 
 msgid "Leave empty"
-msgstr ""
+msgstr "Оставить пустым"
 
 msgid "Remove"
-msgstr ""
+msgstr "Убрать"
 
 msgid "No notifications"
-msgstr ""
+msgstr "Нет уведомлений"
 
 msgid "Nothing on home yet: long-press here, then Edit home"
-msgstr ""
+msgstr "Здесь пока пусто: удерживайте палец, затем «Изменить экран»"
 
 msgid "Edit home"
-msgstr ""
+msgstr "Изменить экран"
 
 msgid "Wallpaper"
-msgstr ""
+msgstr "Обои"
 
 msgid "Remove from home"
-msgstr ""
+msgstr "Убрать с экрана"
 
 msgid "Songs"
-msgstr ""
+msgstr "Песни"
 
 msgid "Albums"
-msgstr ""
+msgstr "Альбомы"
 
 msgid "Artists"
-msgstr ""
+msgstr "Исполнители"
 
 msgid "This week · {} photos"
-msgstr ""
+msgstr "На этой неделе · фото: {}"
 
 msgid "No open apps"
-msgstr ""
+msgstr "Нет открытых приложений"
 
 msgid "Close {}"
-msgstr ""
+msgstr "Закрыть {}"
 
 msgid "Options"
-msgstr ""
+msgstr "Параметры"
 
 msgid "Close all"
-msgstr ""
+msgstr "Закрыть все"
 
 msgid "Modem unavailable · Retry"
-msgstr ""
+msgstr "Модем недоступен · Повторить"
 
 msgid "SIM blocked"
-msgstr ""
+msgstr "SIM заблокирована"
 
 msgid "Unlock SIM"
-msgstr ""
+msgstr "Разблокировать SIM"
 
 msgid "{} PIN attempts remaining"
-msgstr ""
+msgstr "Осталось попыток PIN: {}"
 
 msgid "Unlock the SIM with your carrier's PUK procedure."
-msgstr ""
+msgstr "Разблокируйте SIM-карту PUK-кодом через оператора."
 
 msgid "Enter the SIM PIN"
-msgstr ""
+msgstr "Введите PIN-код SIM"
 
 msgid "PIN"
-msgstr ""
+msgstr "PIN-код"
 
 msgid "Unlock"
-msgstr ""
+msgstr "Разблокировать"
 
 msgid "Not now"
-msgstr ""
+msgstr "Не сейчас"
 
 msgid "Buttons"
-msgstr ""
+msgstr "Кнопки"
 
 msgid "N9 gestures"
-msgstr ""
+msgstr "Жесты N9"
 
 msgid "Gestures"
-msgstr ""
+msgstr "Жесты"
 
 msgid "Phone"
-msgstr ""
+msgstr "Телефон"
 
 msgid "Contacts"
-msgstr ""
+msgstr "Контакты"
 
 msgid "Browser"
-msgstr ""
+msgstr "Браузер"
 
 msgid "Camera"
-msgstr ""
+msgstr "Камера"
 
 msgid "Photos"
-msgstr ""
+msgstr "Фото"
 
 msgid "Now playing"
-msgstr ""
+msgstr "Сейчас играет"
 
 msgid "Calendar"
-msgstr ""
+msgstr "Календарь"
 
 msgid "Clock"
-msgstr ""
+msgstr "Часы"
 
 msgid "Files"
-msgstr ""
+msgstr "Файлы"
 
 msgid "Terminal"
-msgstr ""
+msgstr "Терминал"
 
 msgid "Dev tools"
-msgstr ""
+msgstr "Dev tools"
 
 msgid "UI kit"
-msgstr ""
+msgstr "UI kit"
 
 msgid "Classic apps"
-msgstr ""
+msgstr "Классика"
 
 msgid "Messages"
-msgstr ""
+msgstr "SMS"
 
 msgid "Night"
-msgstr ""
+msgstr "Ночь"
 
 msgid "Black"
-msgstr ""
+msgstr "Чёрный"
 
 msgid "Graphite"
-msgstr ""
+msgstr "Графит"
 
 msgid "Blue"
-msgstr ""
+msgstr "Синий"
 
 msgid "Green"
-msgstr ""
+msgstr "Зелёный"
 
 msgid "Plum"
-msgstr ""
+msgstr "Слива"
 
 msgid "Amber"
-msgstr ""
+msgstr "Янтарь"
 
 msgid "Dusk"
-msgstr ""
+msgstr "Сумерки"
 
 msgid "January"
-msgstr ""
+msgstr "Январь"
 
 msgid "February"
-msgstr ""
+msgstr "Февраль"
 
 msgid "March"
-msgstr ""
+msgstr "Март"
 
 msgid "April"
-msgstr ""
+msgstr "Апрель"
 
 msgid "May"
-msgstr ""
+msgstr "Май"
 
 msgid "June"
-msgstr ""
+msgstr "Июнь"
 
 msgid "July"
-msgstr ""
+msgstr "Июль"
 
 msgid "August"
-msgstr ""
+msgstr "Август"
 
 msgid "September"
-msgstr ""
+msgstr "Сентябрь"
 
 msgid "October"
-msgstr ""
+msgstr "Октябрь"
 
 msgid "November"
-msgstr ""
+msgstr "Ноябрь"
 
 msgid "December"
-msgstr ""
+msgstr "Декабрь"
 
 # L1a review: the date picker's weekday initials (msgctxt = the day: T and S repeat in English)
 msgctxt "Monday"
 msgid "M"
-msgstr ""
+msgstr "П"
 
 msgctxt "Tuesday"
 msgid "T"
-msgstr ""
+msgstr "В"
 
 msgctxt "Wednesday"
 msgid "W"
-msgstr ""
+msgstr "С"
 
 msgctxt "Thursday"
 msgid "T"
-msgstr ""
+msgstr "Ч"
 
 msgctxt "Friday"
 msgid "F"
-msgstr ""
+msgstr "П"
 
 msgctxt "Saturday"
 msgid "S"
-msgstr ""
+msgstr "С"
 
 msgctxt "Sunday"
 msgid "S"
-msgstr ""
+msgstr "В"
 
 # L1b: Settings (NEOSET), crates/settings-ui/ui
 
 msgid "{}, not yet"
-msgstr ""
+msgstr "{}, пока нет"
 
 msgid "Colours"
-msgstr ""
+msgstr "Цвета"
 
 msgid "Pictures"
-msgstr ""
+msgstr "Изображения"
 
 msgid "From Files"
-msgstr ""
+msgstr "Из Файлов"
 
 msgid "From Photos"
-msgstr ""
+msgstr "Из Фото"
 
 msgid "A tap applies it to home at once. Pictures are JPEG, PNG, GIF, WebP or BMP from C: or E:, scaled to fill the screen. From Photos: not yet."
-msgstr ""
+msgstr "Касание сразу применяет обои. Изображения — JPEG, PNG, GIF, WebP или BMP с C: или E:, растягиваются на весь экран. Из Фото: пока нет."
 
 msgid "Preview"
-msgstr ""
+msgstr "Предпросмотр"
 
 msgid "Preview at {}"
-msgstr ""
+msgstr "Предпросмотр: {}"
 
 msgid "Running late, see you at 7?"
-msgstr ""
+msgstr "Опаздываю, встретимся в 7?"
 
 msgid "Lists, messages and settings follow this size."
-msgstr ""
+msgstr "Списки, сообщения и настройки следуют этому размеру."
 
 msgid "Size"
-msgstr ""
+msgstr "Размер"
 
 msgid "The status bar and the keys keep their size. Settings, home and the shade follow at once; other apps when they update."
-msgstr ""
+msgstr "Строка состояния и клавиши сохраняют размер. Настройки, главный экран и шторка меняются сразу, другие приложения — после обновления."
 
 msgid "Disconnect"
-msgstr ""
+msgstr "Отключить"
 
 msgid "Forget"
-msgstr ""
+msgstr "Забыть"
 
 msgid "Use for"
-msgstr ""
+msgstr "Использовать для"
 
 msgid "Audio"
-msgstr ""
+msgstr "Аудио"
 
 msgid "Music and media · Not yet (D14)"
-msgstr ""
+msgstr "Музыка и медиа · Пока нет (D14)"
 
 msgid "Calls"
-msgstr ""
+msgstr "Вызовы"
 
 msgid "Phone calls · Not yet (D14)"
-msgstr ""
+msgstr "Телефонные вызовы · Пока нет (D14)"
 
 msgid "Input"
-msgstr ""
+msgstr "Ввод"
 
 msgid "Not offered"
-msgstr ""
+msgstr "Не предлагается"
 
 msgid "Rename"
-msgstr ""
+msgstr "Переименовать"
 
 msgid "{} · Not yet (D14)"
-msgstr ""
+msgstr "{} · Пока нет (D14)"
 
 msgid "Not yet (D14): connections, profiles and names come with the Bluetooth stack."
-msgstr ""
+msgstr "Пока нет (D14): подключения, профили и имена появятся со стеком Bluetooth."
 
 msgid "Pair with {}?"
-msgstr ""
+msgstr "Подключить {}?"
 
 msgid "Check that {} shows the same code."
-msgstr ""
+msgstr "Убедитесь, что на {} тот же код."
 
 msgid "Paired devices can reach your calls and audio. Not yet (D14): pairing comes with the Bluetooth stack."
-msgstr ""
+msgstr "Сопряжённые устройства получают доступ к вызовам и звуку. Пока нет (D14): сопряжение появится со стеком Bluetooth."
 
 msgid "Pair"
-msgstr ""
+msgstr "Подключить"
 
 msgid "Wireless"
-msgstr ""
+msgstr "Беспроводные сети"
 
 msgid "Connected to {}"
-msgstr ""
+msgstr "Подключено к {}"
 
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 msgid "On · no driver yet"
-msgstr ""
+msgstr "Вкл. · драйвера пока нет"
 
 msgid "Mobile"
-msgstr ""
+msgstr "Мобильная связь"
 
 msgid "Mobile data"
-msgstr ""
+msgstr "Мобильные данные"
 
 msgid "Airplane mode"
-msgstr ""
+msgstr "Режим полёта"
 
 msgid "Turning radio off…"
-msgstr ""
+msgstr "Отключение радио…"
 
 msgid "Radio off"
-msgstr ""
+msgstr "Радио выкл."
 
 msgid "Radio on"
-msgstr ""
+msgstr "Радио вкл."
 
 msgid "Waiting for radio"
-msgstr ""
+msgstr "Ожидание радио"
 
 msgid "Wi-Fi and Bluetooth can be turned back on while airplane mode stays on."
-msgstr ""
+msgstr "Wi-Fi и Bluetooth можно снова включить, не выходя из режима полёта."
 
 msgid "SIM"
-msgstr ""
+msgstr "SIM"
 
 msgid "SIM card & operator"
-msgstr ""
+msgstr "SIM-карта и оператор"
 
 msgid "No operator"
-msgstr ""
+msgstr "Нет оператора"
 
 msgid "SIM card lock"
-msgstr ""
+msgstr "Блокировка SIM-карты"
 
 msgid "Data"
-msgstr ""
+msgstr "Данные"
 
 msgid "{} · roaming"
-msgstr ""
+msgstr "{} · роуминг"
 
 msgid "Network mode"
-msgstr ""
+msgstr "Режим сети"
 
 msgid "Not yet (D13)"
-msgstr ""
+msgstr "Пока нет (D13)"
 
 msgid "Roaming"
-msgstr ""
+msgstr "Роуминг"
 
 msgid "Access point names"
-msgstr ""
+msgstr "Точки доступа (APN)"
 
 msgid "Data usage"
-msgstr ""
+msgstr "Трафик"
 
 msgid "Visible to nearby devices"
-msgstr ""
+msgstr "Видимость для устройств рядом"
 
 msgid "Not yet (D14)"
-msgstr ""
+msgstr "Пока нет (D14)"
 
 msgid "Paired devices"
-msgstr ""
+msgstr "Сопряжённые устройства"
 
 msgid "No driver yet: the switch is saved and takes effect once Bluetooth works (B3). Pairing and devices come then."
-msgstr ""
+msgstr "Драйвера пока нет: переключатель сохранится и заработает вместе с Bluetooth (B3). Тогда же появятся сопряжение и устройства."
 
 msgid "Appearance"
-msgstr ""
+msgstr "Оформление"
 
 msgid "Dark theme"
-msgstr ""
+msgstr "Тёмная тема"
 
 msgid "Font size"
-msgstr ""
+msgstr "Размер шрифта"
 
 msgid "Screen timeout"
-msgstr ""
+msgstr "Отключение экрана"
 
 msgid "Power menu"
-msgstr ""
+msgstr "Меню питания"
 
 msgid "Navigation"
-msgstr ""
+msgstr "Навигация"
 
 msgid "Swipe down closes apps"
-msgstr ""
+msgstr "Свайп вниз закрывает приложения"
 
 msgid "Gestures and N9 gestures only"
-msgstr ""
+msgstr "Только для жестов и жестов N9"
 
 msgid "Top edge on an app"
-msgstr ""
+msgstr "Верхний край в приложении"
 
 msgid "Open apps columns"
-msgstr ""
+msgstr "Столбцы открытых приложений"
 
 msgid "Home style"
-msgstr ""
+msgstr "Вид главного экрана"
 
 msgid "Or long-press home"
-msgstr ""
+msgstr "Или удерживайте главный экран"
 
 msgid "The top edge over an app closes it; a tap on the status bar opens the shade. Switching may resize open apps once."
-msgstr ""
+msgstr "Верхний край закрывает приложение; нажатие на строку состояния открывает шторку. При переключении открытые приложения могут один раз изменить размер."
 
 msgid "The top edge opens the shade in every mode. Switching may resize open apps once."
-msgstr ""
+msgstr "Верхний край во всех режимах открывает шторку. При переключении открытые приложения могут один раз изменить размер."
 
 msgid "Active"
-msgstr ""
+msgstr "Активный"
 
 msgid "Profiles"
-msgstr ""
+msgstr "Профили"
 
 msgid "Add profile"
-msgstr ""
+msgstr "Добавить профиль"
 
 msgid "The shade's Silent tile and the power menu switch profiles too."
-msgstr ""
+msgstr "Профили переключаются и плиткой «Без звука» в шторке, и в меню питания."
 
 msgid "Apps, games and the volume keys outside a call"
-msgstr ""
+msgstr "Приложения, игры и кнопки громкости вне вызова"
 
 msgid "Quieter"
-msgstr ""
+msgstr "Тише"
 
 msgid "Louder"
-msgstr ""
+msgstr "Громче"
 
 msgid "Play media on"
-msgstr ""
+msgstr "Воспроизводить через"
 
 msgid "Microphone"
-msgstr ""
+msgstr "Микрофон"
 
 msgid "For recordings (calls use the main one)"
-msgstr ""
+msgstr "Для записи (вызовы используют основной)"
 
 msgid "Test sound"
-msgstr ""
+msgstr "Проверить звук"
 
 msgid "Record and play back"
-msgstr ""
+msgstr "Записать и прослушать"
 
 msgid "{} · USB {}"
-msgstr ""
+msgstr "{} · USB {}"
 
 msgid "Battery voltage: {}"
-msgstr ""
+msgstr "Напряжение батареи: {}"
 
 msgid "Reported by the PMIC · battery profile unverified"
-msgstr ""
+msgstr "Данные PMIC · профиль батареи не проверен"
 
 msgid "Battery level · last 24 hours"
-msgstr ""
+msgstr "Заряд · последние 24 часа"
 
 msgid "24 hours ago"
-msgstr ""
+msgstr "24 ч назад"
 
 msgid "Now"
-msgstr ""
+msgstr "Сейчас"
 
 msgid "0–100% · one sample per minute. Gaps mean no reading; history begins with real observations."
-msgstr ""
+msgstr "0–100% · одно измерение в минуту. Пропуски — нет показаний; история начинается с реальных данных."
 
 msgid "Saving"
-msgstr ""
+msgstr "Экономия"
 
 msgid "Battery saver"
-msgstr ""
+msgstr "Энергосбережение"
 
 msgid "Dims the screen"
-msgstr ""
+msgstr "Затемняет экран"
 
 msgid "Show percentage"
-msgstr ""
+msgstr "Показывать проценты"
 
 msgid "In the status bar"
-msgstr ""
+msgstr "В строке состояния"
 
 msgid "Battery usage"
-msgstr ""
+msgstr "Расход батареи"
 
 msgid "Screen-on time: {}"
-msgstr ""
+msgstr "Время работы экрана: {}"
 
 msgid "Level and time on battery"
-msgstr ""
+msgstr "Заряд и время от батареи"
 
 msgid "No data yet. The record starts with the first readings after the phone starts."
-msgstr ""
+msgstr "Данных пока нет. Запись начнётся с первых показаний после запуска телефона."
 
 msgid "Screen-on time"
-msgstr ""
+msgstr "Время работы экрана"
 
 msgid "Not recorded yet"
-msgstr ""
+msgstr "Ещё не записано"
 
 msgid "By app"
-msgstr ""
+msgstr "По приложениям"
 
 msgid "Not yet (D16): shares per app need a calibrated energy model."
-msgstr ""
+msgstr "Пока нет (D16): для долей по приложениям нужна откалиброванная модель энергопотребления."
 
 msgid "Use {}"
-msgstr ""
+msgstr "Включить {}"
 
 msgid "Offline turns the mobile network, Wi-Fi and Bluetooth off, and sounds like General. Leaving it turns them back on."
-msgstr ""
+msgstr "«Офлайн» выключает мобильную сеть, Wi-Fi и Bluetooth, а звучит как «Обычный». При выходе они снова включаются."
 
 msgid "Ringtone"
-msgstr ""
+msgstr "Мелодия"
 
 msgid "Calls vibrate only, so Vibrate stays on."
-msgstr ""
+msgstr "Звонки только вибрируют, поэтому вибрация остаётся включённой."
 
 msgid "A tone you pick plays once, at the media volume; calls ring at the ring volume."
-msgstr ""
+msgstr "Выбранный сигнал звучит один раз с громкостью медиа; звонки — с громкостью звонка."
 
 msgid "Ring"
-msgstr ""
+msgstr "Звонок"
 
 msgid "The ringtone sounds"
-msgstr ""
+msgstr "Мелодия звучит"
 
 msgid "Silent: no ringing"
-msgstr ""
+msgstr "Без звука: звонок не звучит"
 
 msgid "Ring volume"
-msgstr ""
+msgstr "Громкость звонка"
 
 msgid "0 to 10"
-msgstr ""
+msgstr "От 0 до 10"
 
 msgid "Messages & touch"
-msgstr ""
+msgstr "Сообщения и касания"
 
 msgid "Message tone"
-msgstr ""
+msgstr "Сигнал сообщения"
 
 msgid "Keypad tones"
-msgstr ""
+msgstr "Звуки клавиатуры"
 
 msgid "Vibrate on touch"
-msgstr ""
+msgstr "Вибрация при касании"
 
 msgid "Activate"
-msgstr ""
+msgstr "Включить"
 
 msgid "Change"
-msgstr ""
+msgstr "Изменить"
 
 msgid "Rename profile"
-msgstr ""
+msgstr "Переименовать профиль"
 
 msgid "Name"
-msgstr ""
+msgstr "Название"
 
 msgid "Add"
-msgstr ""
+msgstr "Добавить"
 
 msgid "Rename or delete {}"
-msgstr ""
+msgstr "Переименовать или удалить {}"
 
 msgid "Pause {}"
-msgstr ""
+msgstr "Пауза: {}"
 
 msgid "Play {}"
-msgstr ""
+msgstr "Воспроизвести {}"
 
 msgid "Built in"
-msgstr ""
+msgstr "Встроенные"
 
 msgid "Vibrate only"
-msgstr ""
+msgstr "Только вибрация"
 
 msgid "Your sounds"
-msgstr ""
+msgstr "Ваши звуки"
 
 msgid "Add from Files"
-msgstr ""
+msgstr "Добавить из Файлов"
 
 msgid "WAV from C: or E:"
-msgstr ""
+msgstr "WAV с C: или E:"
 
 msgid "▶ plays a tone at the profile's ring volume (the media volume applies too); leaving the page stops it. A tap chooses it; on your sounds the More button (or a long press) renames or deletes one. Your sounds ring for 2 s, then again."
-msgstr ""
+msgstr "▶ воспроизводит сигнал с громкостью звонка профиля (учитывается и громкость медиа); при уходе со страницы он останавливается. Касание выбирает сигнал; у ваших звуков кнопка «Ещё» (или долгое нажатие) переименовывает или удаляет. Ваши звуки звучат 2 с, затем снова."
 
 msgid "Deleting it puts the profiles that use it back on the built-in ringtone."
-msgstr ""
+msgstr "После удаления профили, где он выбран, вернутся к встроенной мелодии."
 
 msgid "Software"
-msgstr ""
+msgstr "Программы"
 
 msgid "Apache-2.0 · the kernel port, the Rust crates and tools; GPL-3.0-only where they link Slint"
-msgstr ""
+msgstr "Apache-2.0 · порт ядра, крейты Rust и инструменты; GPL-3.0-only там, где подключён Slint"
 
 msgid "EPL-1.0; files NeoSymbian changed: EPL-2.0 · the kernel and user side"
-msgstr ""
+msgstr "EPL-1.0; файлы, изменённые NeoSymbian: EPL-2.0 · ядро и пользовательская часть"
 
 msgid "GPL-3.0-only · the UI toolkit, and the UI server and apps that link it"
-msgstr ""
+msgstr "GPL-3.0-only · UI-тулкит, а также сервер UI и приложения, которые его подключают"
 
 msgid "Fonts"
-msgstr ""
+msgstr "Шрифты"
 
 msgid "OFL-1.1 · Inter and Noto Sans Armenian, merged"
-msgstr ""
+msgstr "OFL-1.1 · Inter и Noto Sans Armenian, объединённые"
 
 msgid "Ubuntu-font-1.0 · the terminal"
-msgstr ""
+msgstr "Ubuntu-font-1.0 · терминал"
 
 msgid "Each licence's text: spdx.org/licenses/<id>.html (Ubuntu Font Licence: ubuntu.com/legal/font-licence)."
-msgstr ""
+msgstr "Текст каждой лицензии: spdx.org/licenses/<id>.html (Ubuntu Font Licence: ubuntu.com/legal/font-licence)."
 
 msgid "Lock screen"
-msgstr ""
+msgstr "Экран блокировки"
 
 msgid "No lock screen"
-msgstr ""
+msgstr "Без экрана блокировки"
 
 msgid "Swipe in from any edge"
-msgstr ""
+msgstr "Свайп от любого края"
 
 msgid "Lock screen style"
-msgstr ""
+msgstr "Вид экрана блокировки"
 
 msgid "The PIN keeps the lock on"
-msgstr ""
+msgstr "PIN-код сохраняет блокировку"
 
 msgid "Swipe up"
-msgstr ""
+msgstr "Свайп вверх"
 
 msgid "Swipe · any edge"
-msgstr ""
+msgstr "Свайп · любой край"
 
 msgid "The phone opens at once"
-msgstr ""
+msgstr "Телефон открывается сразу"
 
 msgid "Double-tap to wake"
-msgstr ""
+msgstr "Двойное касание для пробуждения"
 
 msgid "Not yet (kernel)"
-msgstr ""
+msgstr "Пока нет (ядро)"
 
 msgid "Notifications on lock screen"
-msgstr ""
+msgstr "Уведомления на экране блокировки"
 
 msgid "Who sent them, not what"
-msgstr ""
+msgstr "Кто прислал, но не что"
 
 msgid "Missed calls, messages"
-msgstr ""
+msgstr "Пропущенные вызовы, сообщения"
 
 msgid "Security"
-msgstr ""
+msgstr "Защита"
 
 msgid "Asked on wake"
-msgstr ""
+msgstr "Запрос при выходе из сна"
 
 msgid "SIM PIN lock"
-msgstr ""
+msgstr "Блокировка PIN-кодом SIM"
 
 msgid "Mobile network › SIM"
-msgstr ""
+msgstr "Мобильная сеть › SIM"
 
 msgid "Top panel"
-msgstr ""
+msgstr "Верхняя панель"
 
 msgid "Tiles"
-msgstr ""
+msgstr "Плитки"
 
 msgid "Edit"
-msgstr ""
+msgstr "Изменить"
 
 msgid "Not yet (protocol 1.22)"
-msgstr ""
+msgstr "Пока нет (протокол 1.22)"
 
 msgid "Tap on the status bar"
-msgstr ""
+msgstr "Нажатие на строку состояния"
 
 msgid "Swipe down on home opens the shade"
-msgstr ""
+msgstr "Свайп вниз на главном открывает шторку"
 
 msgid "Notifications"
-msgstr ""
+msgstr "Уведомления"
 
 msgid "App notifications"
-msgstr ""
+msgstr "Уведомления приложений"
 
 msgid "Per app and per channel"
-msgstr ""
+msgstr "По приложениям и каналам"
 
 msgid "Do not disturb"
-msgstr ""
+msgstr "Не беспокоить"
 
 msgid "Not yet (protocol 1.21)"
-msgstr ""
+msgstr "Пока нет (протокол 1.21)"
 
 msgid "Pop-up time"
-msgstr ""
+msgstr "Время показа"
 
 msgid "How long a banner stays"
-msgstr ""
+msgstr "Сколько виден баннер"
 
 msgid "Show on lock screen"
-msgstr ""
+msgstr "На экране блокировки"
 
 msgid "{} notifications"
-msgstr ""
+msgstr "Уведомления: {}"
 
 msgid "This shell doesn't say what each app may do yet (protocol 1.21)."
-msgstr ""
+msgstr "Оболочка пока не сообщает, что разрешено каждому приложению (протокол 1.21)."
 
 msgid "Allow notifications"
-msgstr ""
+msgstr "Разрешить уведомления"
 
 msgid "Status bar icon, badge, shade"
-msgstr ""
+msgstr "Значок в строке состояния, на иконке, в шторке"
 
 msgid "Banners"
-msgstr ""
+msgstr "Баннеры"
 
 msgid "Urgent ones slide down for {} s"
-msgstr ""
+msgstr "Срочные выезжают на {} с"
 
 msgid "Sound"
-msgstr ""
+msgstr "Звук"
 
 msgid "Not yet (NeoModem)"
-msgstr ""
+msgstr "Пока нет (NeoModem)"
 
 msgid "Badge on the icon"
-msgstr ""
+msgstr "Значок на иконке"
 
 msgid "Channels · declared by the app"
-msgstr ""
+msgstr "Каналы · заданы приложением"
 
 msgid "The app declares no channels"
-msgstr ""
+msgstr "Приложение не задаёт каналов"
 
 msgid "Do not disturb holds banners and sounds from apps. Incoming calls and SMS tones come from the modem and still ring."
-msgstr ""
+msgstr "«Не беспокоить» задерживает баннеры и звуки приложений. Входящие вызовы и сигналы SMS идут от модема и звучат по-прежнему."
 
 msgid "Network time"
-msgstr ""
+msgstr "Время сети"
 
 msgid "Automatic time"
-msgstr ""
+msgstr "Время сети"
 
 msgid "Last set: {}"
-msgstr ""
+msgstr "Последняя установка: {}"
 
 msgid "Automatic time zone"
-msgstr ""
+msgstr "Часовой пояс сети"
 
 msgid "From the mobile network"
-msgstr ""
+msgstr "Из мобильной сети"
 
 msgid "Time zone"
-msgstr ""
+msgstr "Часовой пояс"
 
 msgid "Network"
-msgstr ""
+msgstr "Сеть"
 
 msgid "Format"
-msgstr ""
+msgstr "Формат"
 
 msgid "24-hour time"
-msgstr ""
+msgstr "24-часовой формат"
 
 msgid "Seconds in the status bar"
-msgstr ""
+msgstr "Секунды в строке состояния"
 
 msgid "Uses more battery"
-msgstr ""
+msgstr "Расходует больше заряда"
 
 msgid "Date in the shade"
-msgstr ""
+msgstr "Дата в шторке"
 
 msgid "Date format"
-msgstr ""
+msgstr "Формат даты"
 
 msgid "Search cities"
-msgstr ""
+msgstr "Поиск городов"
 
 msgid "Automatic time zone is off. A city brings its rule, summer time too."
-msgstr ""
+msgstr "Автоматический часовой пояс выключен. Город задаёт свои правила, включая летнее время."
 
 msgid "Current"
-msgstr ""
+msgstr "Текущий"
 
 msgid "No city by that name."
-msgstr ""
+msgstr "Город с таким названием не найден."
 
 msgid "Keyboards"
-msgstr ""
+msgstr "Клавиатуры"
 
 msgid "Typing"
-msgstr ""
+msgstr "Ввод текста"
 
 msgid "Current language"
-msgstr ""
+msgstr "Текущий язык"
 
 msgid "Same height for all languages"
-msgstr ""
+msgstr "Одна высота для всех языков"
 
 msgid "Shorter ones get a row of digits"
-msgstr ""
+msgstr "В более коротких появится ряд цифр"
 
 msgid "Keypress vibration"
-msgstr ""
+msgstr "Вибрация при нажатии"
 
 msgid "A short pulse on each key"
-msgstr ""
+msgstr "Короткий импульс на каждую клавишу"
 
 msgid "Word suggestions"
-msgstr ""
+msgstr "Подсказки слов"
 
 msgid "Common words above the keys"
-msgstr ""
+msgstr "Частые слова над клавишами"
 
 msgid "Language"
-msgstr ""
+msgstr "Язык"
 
 msgid "Display language"
-msgstr ""
+msgstr "Язык интерфейса"
 
 msgid "Clipboard"
-msgstr ""
+msgstr "Буфер обмена"
 
 msgid "Clear clipboard"
-msgstr ""
+msgstr "Очистить буфер обмена"
 
 msgid "Holds up to 2048 B"
-msgstr ""
+msgstr "Вмещает до 2048 Б"
 
 msgid "Show when an app reads it"
-msgstr ""
+msgstr "Сообщать о чтении приложением"
 
 msgid "Toast on CLIP_GET"
-msgstr ""
+msgstr "Уведомление при CLIP_GET"
 
 msgid "App permissions"
-msgstr ""
+msgstr "Разрешения приложений"
 
 msgid "ROM apps: all · on each app's page"
-msgstr ""
+msgstr "Приложения ROM: все · на странице приложения"
 
 msgid "Diagnostics"
-msgstr ""
+msgstr "Диагностика"
 
 msgid "Usage & diagnostics"
-msgstr ""
+msgstr "Использование и диагностика"
 
 msgid "Nothing is sent"
-msgstr ""
+msgstr "Ничего не отправляется"
 
 msgid "Apps in the ROM get every capability; apps on C: only those they declare. No automatic diagnostics upload: Dev tools shows the log and saves it only when you ask."
-msgstr ""
+msgstr "Приложения в ROM получают все возможности, приложения на C: — только заявленные. Диагностика не отправляется автоматически: Dev tools показывает журнал и сохраняет его только по вашей просьбе."
 
 msgid "Connections"
-msgstr ""
+msgstr "Подключения"
 
 msgid "Mobile network"
-msgstr ""
+msgstr "Мобильная сеть"
 
 msgid "Device"
-msgstr ""
+msgstr "Устройство"
 
 msgid "Display"
-msgstr ""
+msgstr "Экран"
 
 msgid "Home & navigation"
-msgstr ""
+msgstr "Главная и навигация"
 
 msgid "Sounds & profiles"
-msgstr ""
+msgstr "Звуки и профили"
 
 msgid "Battery"
-msgstr ""
+msgstr "Батарея"
 
 msgid "Storage"
-msgstr ""
+msgstr "Память"
 
 msgid "Personal"
-msgstr ""
+msgstr "Личные"
 
 msgid "Lock screen & security"
-msgstr ""
+msgstr "Блокировка и защита"
 
 msgid "Date & time"
-msgstr ""
+msgstr "Дата и время"
 
 msgid "Language & keyboard"
-msgstr ""
+msgstr "Язык и ввод"
 
 msgid "Privacy"
-msgstr ""
+msgstr "Приватность"
 
 msgid "System"
-msgstr ""
+msgstr "Система"
 
 msgid "Developer options"
-msgstr ""
+msgstr "Для разработчиков"
 
 msgid "About phone"
-msgstr ""
+msgstr "О телефоне"
 
 msgid "Connectivity"
-msgstr ""
+msgstr "Связь"
 
 msgid "Sounds"
-msgstr ""
+msgstr "Звуки"
 
 msgid "Time"
-msgstr ""
+msgstr "Время"
 
 msgid "Developer"
-msgstr ""
+msgstr "Разработка"
 
 msgid "About"
-msgstr ""
+msgstr "О телефоне"
 
 msgid "{n} result"
 msgid_plural "{n} results"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} результат"
+msgstr[1] "{n} результата"
+msgstr[2] "{n} результатов"
 
 msgid "Type to search every setting."
-msgstr ""
+msgstr "Введите текст для поиска по всем настройкам."
 
 msgid "Use SIM PIN"
-msgstr ""
+msgstr "Запрашивать PIN-код SIM"
 
 msgid "Ask for the PIN when the phone starts"
-msgstr ""
+msgstr "Запрашивать PIN-код при запуске телефона"
 
 msgid "Change SIM PIN"
-msgstr ""
+msgstr "Сменить PIN-код SIM"
 
 msgid "4 to 8 digits"
-msgstr ""
+msgstr "От 4 до 8 цифр"
 
 msgid "Turn on Use SIM PIN first"
-msgstr ""
+msgstr "Сначала включите «Запрашивать PIN-код SIM»"
 
 msgid "PIN attempts left"
-msgstr ""
+msgstr "Осталось попыток PIN"
 
 msgid "Unknown"
-msgstr ""
+msgstr "Неизвестно"
 
 msgid "Waiting for the SIM's answer…"
-msgstr ""
+msgstr "Ожидание ответа SIM-карты…"
 
 msgid "Turn on SIM PIN"
-msgstr ""
+msgstr "Включить PIN-код SIM"
 
 msgid "Turn off SIM PIN"
-msgstr ""
+msgstr "Выключить PIN-код SIM"
 
 msgid "{} A wrong PIN uses one; with none left the SIM needs your carrier's PUK, which Settings can't enter."
-msgstr ""
+msgstr "{} Неверный PIN-код отнимает попытку; когда их не останется, понадобится PUK-код оператора, а его нельзя ввести в Настройках."
 
 msgid "The SIM doesn't say how many attempts are left."
-msgstr ""
+msgstr "SIM-карта не сообщает, сколько осталось попыток."
 
 msgid "{n} attempt left."
 msgid_plural "{n} attempts left."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Осталась {n} попытка."
+msgstr[1] "Осталось {n} попытки."
+msgstr[2] "Осталось {n} попыток."
 
 msgid "Current PIN"
-msgstr ""
+msgstr "Текущий PIN-код"
 
 msgid "SIM PIN"
-msgstr ""
+msgstr "PIN-код SIM"
 
 msgid "Current SIM PIN"
-msgstr ""
+msgstr "Текущий PIN-код SIM"
 
 msgid "New PIN (4 to 8 digits)"
-msgstr ""
+msgstr "Новый PIN-код (4–8 цифр)"
 
 msgid "New SIM PIN"
-msgstr ""
+msgstr "Новый PIN-код SIM"
 
 msgid "New PIN again"
-msgstr ""
+msgstr "Новый PIN-код ещё раз"
 
 msgid "New SIM PIN again"
-msgstr ""
+msgstr "Новый PIN-код SIM ещё раз"
 
 msgid "Checking…"
-msgstr ""
+msgstr "Проверка…"
 
 msgid "Turn on"
-msgstr ""
+msgstr "Включить"
 
 msgid "Turn off"
-msgstr ""
+msgstr "Выключить"
 
 msgid "used"
-msgstr ""
+msgstr "занято"
 
 msgid "Drive"
-msgstr ""
+msgstr "Диск"
 
 msgid "File system"
-msgstr ""
+msgstr "Файловая система"
 
 msgid "Open in Files"
-msgstr ""
+msgstr "Открыть в Файлах"
 
 msgid "Eject for USB"
-msgstr ""
+msgstr "Извлечь для USB"
 
 msgid "Eject unmounts E: here so a PC can use it. C: stays mounted, so the system and apps keep running. Not yet (FS6)."
-msgstr ""
+msgstr "«Извлечь» отключает E: здесь, чтобы им мог пользоваться ПК. C: остаётся подключённым, система и приложения продолжают работать. Пока нет (FS6)."
 
 msgid "Drives"
-msgstr ""
+msgstr "Диски"
 
 msgid "USB"
-msgstr ""
+msgstr "USB"
 
 msgid "Share E: over USB"
-msgstr ""
+msgstr "Открыть E: по USB"
 
 msgid "Not yet (FS6) · E: would unmount here"
-msgstr ""
+msgstr "Пока нет (FS6) · E: отключится здесь"
 
 msgid "C: and E: by kind"
-msgstr ""
+msgstr "C: и E: по типам"
 
 msgid "Counting…"
-msgstr ""
+msgstr "Подсчёт…"
 
 msgid "Recount"
-msgstr ""
+msgstr "Пересчитать"
 
 msgid "Open Files"
-msgstr ""
+msgstr "Открыть Файлы"
 
 msgid "Browse C:, E: and the rest"
-msgstr ""
+msgstr "Обзор C:, E: и остальных"
 
 msgid "{n} app"
 msgid_plural "{n} apps"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} приложение"
+msgstr[1] "{n} приложения"
+msgstr[2] "{n} приложений"
 
 msgid "ROM · has its own settings"
-msgstr ""
+msgstr "ROM · есть свои настройки"
 
 msgid "ROM"
-msgstr ""
+msgstr "ROM"
 
 msgid "S60 app"
-msgstr ""
+msgstr "Приложение S60"
 
 msgid "{} of {} classic apps: the rest didn't fit in the Classic apps list either."
-msgstr ""
+msgstr "{} из {} классических приложений: остальные не поместились и в список «Классики»."
 
 msgid "Classic apps are listed once Classic apps has been opened since the phone started."
-msgstr ""
+msgstr "Классические приложения появятся в списке, после того как «Классика» будет открыта с момента запуска телефона."
 
 msgid "Open Classic apps"
-msgstr ""
+msgstr "Открыть «Классику»"
 
 msgid "This UI server can't list classic apps."
-msgstr ""
+msgstr "Этот сервер UI не умеет показывать классические приложения."
 
 msgid "Key pads for classic apps"
-msgstr ""
+msgstr "Панели для классических приложений"
 
 msgid "Pads, buttons and vibration for S60 apps"
-msgstr ""
+msgstr "Панели, кнопки и вибрация для приложений S60"
 
 msgid "Open {}"
-msgstr ""
+msgstr "Открыть {}"
 
 msgid "In the phone's ROM"
-msgstr ""
+msgstr "В ROM телефона"
 
 msgid "Storage used"
-msgstr ""
+msgstr "Занято памяти"
 
 msgid "Clear data"
-msgstr ""
+msgstr "Очистить данные"
 
 msgid "App"
-msgstr ""
+msgstr "Приложение"
 
 msgid "Open app settings"
-msgstr ""
+msgstr "Настройки приложения"
 
 msgid "{} settings"
-msgstr ""
+msgstr "Настройки: {}"
 
 msgid "Stop app"
-msgstr ""
+msgstr "Остановить"
 
 msgid "Running · closes it now; what isn't saved is lost"
-msgstr ""
+msgstr "Работает · закроется сразу; несохранённое пропадёт"
 
 msgid "Not running"
-msgstr ""
+msgstr "Не запущено"
 
 msgid "Permissions"
-msgstr ""
+msgstr "Разрешения"
 
 msgid "Capabilities"
-msgstr ""
+msgstr "Возможности"
 
 msgid "Each reset asks first, then restarts the phone. Contacts, messages, alarms, files and apps stay."
-msgstr ""
+msgstr "Каждый сброс сначала спрашивает, затем перезапускает телефон. Контакты, сообщения, будильники, файлы и приложения остаются."
 
 msgid "Reset network settings"
-msgstr ""
+msgstr "Сбросить настройки сети"
 
 msgid "Wi-Fi networks · BT, APN not yet (D19)"
-msgstr ""
+msgstr "Сети Wi-Fi · BT, APN пока нет (D19)"
 
 msgid "Reset settings"
-msgstr ""
+msgstr "Сбросить настройки"
 
 msgid "Back to defaults; sound profiles stay"
-msgstr ""
+msgstr "Исходные значения; звуковые профили остаются"
 
 msgid "Erase"
-msgstr ""
+msgstr "Стереть"
 
 msgid "Erase C:"
-msgstr ""
+msgstr "Стереть C:"
 
 msgid "Not yet (D19) · needs the recovery step"
-msgstr ""
+msgstr "Пока нет (D19) · нужен этап восстановления"
 
 msgid "An S60 app, run by the Classic apps bridge."
-msgstr ""
+msgstr "Приложение S60, запускается через мост «Классики»."
 
 msgid "In the phone's ROM."
-msgstr ""
+msgstr "В ROM телефона."
 
 msgid "Open"
-msgstr ""
+msgstr "Открыть"
 
 # the Wi-Fi security choice (no password), not the verb
 msgctxt "Wi-Fi security"
 msgid "Open"
-msgstr ""
+msgstr "Открытая"
 
 msgid "App settings"
-msgstr ""
+msgstr "Настройки приложения"
 
 msgid "Vibration"
-msgstr ""
+msgstr "Вибрация"
 
 msgid "Key vibration"
-msgstr ""
+msgstr "Вибрация клавиш"
 
 msgid "Vibration strength"
-msgstr ""
+msgstr "Сила вибрации"
 
 msgid "Pads"
-msgstr ""
+msgstr "Панели"
 
 msgid "Default pad for new apps"
-msgstr ""
+msgstr "Панель для новых приложений"
 
 msgid "Auto · games get Gamepad"
-msgstr ""
+msgstr "Авто · играм — геймпад"
 
 msgid "Gamepad directions"
-msgstr ""
+msgstr "Направления геймпада"
 
 msgid "Gamepad A button"
-msgstr ""
+msgstr "Кнопка A геймпада"
 
 msgid "Gamepad B button"
-msgstr ""
+msgstr "Кнопка B геймпада"
 
 msgid "Left-handed gamepad"
-msgstr ""
+msgstr "Геймпад для левши"
 
 msgid "Swaps the d-pad and the buttons"
-msgstr ""
+msgstr "Меняет местами крестовину и кнопки"
 
 msgid "Open games in the console"
-msgstr ""
+msgstr "Игры в режиме консоли"
 
 msgid "Landscape: d-pad left, buttons right"
-msgstr ""
+msgstr "Альбомная: крестовина слева, кнопки справа"
 
 msgid "Reset remembered pads"
-msgstr ""
+msgstr "Сбросить запомненные панели"
 
 msgid "Debugging"
-msgstr ""
+msgstr "Отладка"
 
 msgid "USB debugging"
-msgstr ""
+msgstr "Отладка по USB"
 
 msgid "Second USB port · phone.py sh"
-msgstr ""
+msgstr "Второй порт USB · phone.py sh"
 
 msgid "Logs"
-msgstr ""
+msgstr "Журналы"
 
 msgid "Kernel log"
-msgstr ""
+msgstr "Журнал ядра"
 
 msgid "Live, in Dev tools › Console"
-msgstr ""
+msgstr "Вживую, в Dev tools › Console"
 
 msgid "Save logs"
-msgstr ""
+msgstr "Сохранить журналы"
 
 msgid "To E:\\logs (C:\\logs without E:), in Dev tools"
-msgstr ""
+msgstr "В E:\\logs (C:\\logs без E:), в Dev tools"
 
 msgid "Console overlay"
-msgstr ""
+msgstr "Консоль поверх экрана"
 
 msgid "The kernel console over the screen"
-msgstr ""
+msgstr "Консоль ядра поверх экрана"
 
 msgid "Show touches"
-msgstr ""
+msgstr "Показывать касания"
 
 msgid "A dot under each finger"
-msgstr ""
+msgstr "Точка под каждым пальцем"
 
 msgid "Tools"
-msgstr ""
+msgstr "Инструменты"
 
 msgid "Open Dev tools"
-msgstr ""
+msgstr "Открыть Dev tools"
 
 msgid "Devices, the kernel log, processes, saving logs"
-msgstr ""
+msgstr "Устройства, журнал ядра, процессы, сохранение журналов"
 
 msgid "Developer preview · neoui"
-msgstr ""
+msgstr "Предварительная версия · neoui"
 
 msgid "EKA2 on AArch64 (ILP32) · 2010 user side"
-msgstr ""
+msgstr "EKA2 на AArch64 (ILP32) · пользовательская часть 2010"
 
 msgid "Model"
-msgstr ""
+msgstr "Модель"
 
 msgid "Kernel"
-msgstr ""
+msgstr "Ядро"
 
 msgid "User side"
-msgstr ""
+msgstr "Польз. часть"
 
 msgid "UI"
-msgstr ""
+msgstr "UI"
 
 msgid "Active slot"
-msgstr ""
+msgstr "Активный слот"
 
 msgid "Build"
-msgstr ""
+msgstr "Сборка"
 
 msgid "Licences"
-msgstr ""
+msgstr "Лицензии"
 
 msgid "Apache-2.0 · EPL · GPL-3.0 (Slint) · fonts"
-msgstr ""
+msgstr "Apache-2.0 · EPL · GPL-3.0 (Slint) · шрифты"
 
 msgid "Check for updates"
-msgstr ""
+msgstr "Проверить обновления"
 
 msgid "Slot {} · Update service unavailable"
-msgstr ""
+msgstr "Слот {} · Служба обновлений недоступна"
 
 msgid "Slot unavailable · Update service unavailable"
-msgstr ""
+msgstr "Слот недоступен · Служба обновлений недоступна"
 
 msgid "Network settings, settings"
-msgstr ""
+msgstr "Настройки сети, настройки"
 
 msgid "Network name"
-msgstr ""
+msgstr "Имя сети"
 
 msgid "Password"
-msgstr ""
+msgstr "Пароль"
 
 msgid "The network doesn't show its name, so the phone asks for it by name when it scans. Save joins it."
-msgstr ""
+msgstr "Сеть не показывает своё имя, поэтому телефон ищет её по имени. «Сохранить» подключает к ней."
 
 msgid "Not yet (D12): the Wi-Fi driver can't scan for a network by name yet."
-msgstr ""
+msgstr "Пока нет (D12): драйвер Wi-Fi ещё не умеет искать сеть по имени."
 
 msgid "Current network"
-msgstr ""
+msgstr "Текущая сеть"
 
 msgid "Available networks"
-msgstr ""
+msgstr "Доступные сети"
 
 msgid "Searching…"
-msgstr ""
+msgstr "Поиск…"
 
 msgid "Looking for networks…"
-msgstr ""
+msgstr "Поиск сетей…"
 
 msgid "No networks found. Tap refresh to search again."
-msgstr ""
+msgstr "Сети не найдены. Нажмите «Обновить» для нового поиска."
 
 msgid "{n} hidden network nearby"
 msgid_plural "{n} hidden networks nearby"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} скрытая сеть рядом"
+msgstr[1] "{n} скрытые сети рядом"
+msgstr[2] "{n} скрытых сетей рядом"
 
 msgid "Add hidden network"
-msgstr ""
+msgstr "Добавить скрытую сеть"
 
 msgid "Not yet (D12)"
-msgstr ""
+msgstr "Пока нет (D12)"
 
 msgid "Turn on Wi-Fi to see available networks."
-msgstr ""
+msgstr "Включите Wi-Fi, чтобы увидеть доступные сети."
 
 msgid "Saved networks"
-msgstr ""
+msgstr "Сохранённые сети"
 
 msgid "The phone rejoins these networks when it sees them. It keeps each network's key, never the password."
-msgstr ""
+msgstr "Телефон снова подключается к этим сетям, когда видит их. Хранится ключ сети, но не пароль."
 
 msgid "No saved networks. A network is saved once the phone joins it with its password."
-msgstr ""
+msgstr "Нет сохранённых сетей. Сеть сохраняется после подключения с паролем."
 
 msgid "The Wi-Fi service here is too old to list its networks."
-msgstr ""
+msgstr "Служба Wi-Fi здесь слишком старая, чтобы показать сети."
 
 msgid "Stored in C:\\private\\e0004002\\wifi.dat"
-msgstr ""
+msgstr "Хранятся в C:\\private\\e0004002\\wifi.dat"
 
 msgid "Signal {} · {} · {} · channel {}"
-msgstr ""
+msgstr "Сигнал {} · {} · {} · канал {}"
 
 msgid "Secured (WPA2/WPA3)"
-msgstr ""
+msgstr "Защищена (WPA2/WPA3)"
 
 msgid "Connected"
-msgstr ""
+msgstr "Подключено"
 
 msgid "Connecting…"
-msgstr ""
+msgstr "Подключение…"
 
 msgid "Connect"
-msgstr ""
+msgstr "Подключить"
 
 msgid "Sign in"
-msgstr ""
+msgstr "Войти"
 
 msgid "DEFAULT"
-msgstr ""
+msgstr "ПО УМОЛЧАНИЮ"
 
 msgid "ACTIVE PROFILE"
-msgstr ""
+msgstr "АКТИВНЫЙ ПРОФИЛЬ"
 
 msgid "Change {}"
-msgstr ""
+msgstr "Изменить: {}"
 
 msgid "Search settings"
-msgstr ""
+msgstr "Поиск настроек"
 
 msgid "View as list"
-msgstr ""
+msgstr "Списком"
 
 msgid "View as grid"
-msgstr ""
+msgstr "Сеткой"
 
 msgid "None"
-msgstr ""
+msgstr "Нет"
 
 msgid "Swipe"
-msgstr ""
+msgstr "Свайп"
 
 msgid "Change PIN"
-msgstr ""
+msgstr "Сменить PIN-код"
 
 msgid "Remove PIN"
-msgstr ""
+msgstr "Удалить PIN-код"
 
 msgid "Big buttons; hold to power off or restart"
-msgstr ""
+msgstr "Крупные кнопки; удерживайте для выключения или перезапуска"
 
 msgid "Profiles, Power off, Restart"
-msgstr ""
+msgstr "Профили, выключение, перезапуск"
 
 msgid "Weekday, day and month"
-msgstr ""
+msgstr "День недели, число и месяц"
 
 msgid "Day.month.year"
-msgstr ""
+msgstr "День.месяц.год"
 
 msgid "Year-month-day (ISO 8601)"
-msgstr ""
+msgstr "Год-месяц-день (ISO 8601)"
 
 msgid "Month/day/year"
-msgstr ""
+msgstr "Месяц/день/год"
 
 msgid "Pull again for all controls"
-msgstr ""
+msgstr "Потяните ещё раз для всех кнопок"
 
 msgid "Tiles, brightness and media at once"
-msgstr ""
+msgstr "Плитки, яркость и медиа сразу"
 
 msgid "Shade first"
-msgstr ""
+msgstr "Сначала шторка"
 
 msgid "Control centre"
-msgstr ""
+msgstr "Пункт управления"
 
 msgid "Urgent"
-msgstr ""
+msgstr "Срочно"
 
 msgid "Default"
-msgstr ""
+msgstr "По умолчанию"
 
 msgid "Low"
-msgstr ""
+msgstr "Низкая"
 
 msgid "Sound, pop-up banner"
-msgstr ""
+msgstr "Звук, всплывающий баннер"
 
 msgid "Sound, status bar glyph, in the shade"
-msgstr ""
+msgstr "Звук, значок в строке состояния, в шторке"
 
 msgid "No sound, no glyph, in the shade"
-msgstr ""
+msgstr "Без звука и значка, в шторке"
 
 msgid "Folded under Silent at the bottom"
-msgstr ""
+msgstr "Свёрнуты под «Без звука» внизу"
 
 msgid "Nothing from this channel"
-msgstr ""
+msgstr "Ничего из этого канала"
 
 msgid "Full screen"
-msgstr ""
+msgstr "Весь экран"
 
 msgid "Short list"
-msgstr ""
+msgstr "Краткий список"
 
 msgid "Show all"
-msgstr ""
+msgstr "Показывать всё"
 
 msgid "Hide content"
-msgstr ""
+msgstr "Скрывать содержимое"
