@@ -132,6 +132,51 @@ pub fn gate(lock: Lock, tries: Option<u8>, change: bool, confirmed: bool) -> Gat
 /// The one-try warning the sheet shows before the second press.
 pub const LAST_TRY: &str = "Only 1 attempt left. If this PIN is wrong the SIM is blocked and needs your carrier's PUK. Press again to continue.";
 
+/// What MODEMD said when the sheet opened (D11): a request is for that card, slot, application and try count only.
+/// A refusal leaves the sheet open on a card that changed (a wrong PIN used a try, MODEMD restarted), so it is
+/// re-read: nothing is sent until the next poll's status, which MODEMD published after the refusal, freezes it again.
+#[derive(Clone, Copy)]
+pub struct Opened<T: Copy> {
+    at: Option<T>,
+    reread: bool,
+}
+
+impl<T: Copy> Default for Opened<T> {
+    fn default() -> Self {
+        Opened {
+            at: None,
+            reread: false,
+        }
+    }
+}
+
+impl<T: Copy> Opened<T> {
+    /// The sheet opens on `now`.
+    pub fn open(&mut self, now: Option<T>) {
+        (self.at, self.reread) = (now, false);
+    }
+    /// A request was refused and the sheet stays.
+    pub fn refused(&mut self) {
+        (self.at, self.reread) = (None, true);
+    }
+    /// MODEMD's latest status, each poll (before that poll's outcome is taken).
+    pub fn poll(&mut self, now: Option<T>) {
+        if self.reread {
+            (self.at, self.reread) = (now, false);
+        }
+    }
+    /// The status a request is for; `None`: nothing may be sent.
+    #[must_use]
+    pub fn get(&self) -> Option<T> {
+        self.at
+    }
+    /// Waiting for the status after a refusal.
+    #[must_use]
+    pub fn rereading(&self) -> bool {
+        self.reread
+    }
+}
+
 /// A PIN as typed: 4 to 8 digits, leading zeroes kept.
 pub fn check(pin: &[u8]) -> Result<(), &'static str> {
     if !(4..=8).contains(&pin.len()) {
@@ -173,6 +218,69 @@ pub fn outcome(result: i32, on: Option<bool>, tries: Option<u8>) -> alloc::strin
         -5 => String::from("This modem service can't change the SIM PIN."),
         e => format!("The SIM refused ({e}). {}", left(tries)),
     }
+}
+
+/// A PIN field's digits, held here and not in the UI (D11): the sheet sends each key ([`PinBuf::key`]) and shows
+/// only [`PinBuf::len`] dots, so no UI string ever holds the PIN. Zeroed by [`PinBuf::clear`] and on drop.
+#[derive(Default)]
+pub struct PinBuf {
+    b: [u8; 8],
+    n: usize,
+}
+
+impl PinBuf {
+    /// A key from the field: a digit is added (up to 8), Backspace (U+0008) takes the last one away. False for
+    /// any other key, which the field leaves to others.
+    pub fn key(&mut self, key: &str) -> bool {
+        match key.as_bytes() {
+            [d] if d.is_ascii_digit() => {
+                if self.n < self.b.len() {
+                    self.b[self.n] = *d;
+                    self.n += 1;
+                }
+                true
+            }
+            [8] => {
+                if self.n > 0 {
+                    self.n -= 1;
+                    wipe(&mut self.b[self.n..]);
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.n
+    }
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.n == 0
+    }
+    #[must_use]
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.b[..self.n]
+    }
+    pub fn clear(&mut self) {
+        wipe(&mut self.b);
+        self.n = 0;
+    }
+}
+
+impl Drop for PinBuf {
+    fn drop(&mut self) {
+        self.clear();
+    }
+}
+
+/// Zero `b` so the compiler can't drop the writes as dead (the buffer is freed or reused next).
+pub fn wipe(b: &mut [u8]) {
+    for x in b.iter_mut() {
+        // SAFETY: a valid, aligned, exclusive reference.
+        unsafe { core::ptr::write_volatile(x, 0) };
+    }
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
 }
 
 #[cfg(test)]
@@ -236,5 +344,61 @@ mod tests {
         assert!(outcome(-1035, None, Some(0)).contains("PUK"));
         assert_eq!(outcome(0, None, Some(3)), "SIM PIN changed.");
         assert!(Lock::Blocked.note().contains("can't enter a PUK"));
+    }
+
+    #[test]
+    fn the_sheet_is_for_the_card_it_opened_on() {
+        let mut o = Opened::default();
+        o.poll(Some(3));
+        assert_eq!(o.get(), None, "nothing before the sheet opens");
+        o.open(Some(3));
+        o.poll(Some(2));
+        assert_eq!(
+            o.get(),
+            Some(3),
+            "a status while the sheet is open doesn't move it"
+        );
+        o.open(None);
+        assert_eq!(o.get(), None, "opened with MODEMD silent: nothing is sent");
+    }
+
+    #[test]
+    fn a_refused_request_refreezes_the_sheet_from_the_next_status() {
+        let mut o = Opened::default();
+        assert_eq!(o.get(), None);
+        o.open(Some(3)); // the sheet opens at 3 tries
+        o.poll(Some(3));
+        assert_eq!(o.get(), Some(3));
+        // a wrong PIN: the sheet stays; the status that carried the answer may predate the card's re-read
+        o.refused();
+        assert_eq!(o.get(), None);
+        assert!(o.rereading());
+        o.poll(Some(2)); // the next read: the card says 2
+        assert_eq!((o.get(), o.rereading()), (Some(2), false));
+        o.poll(Some(1)); // later reads don't move it
+        assert_eq!(o.get(), Some(2));
+        // the sheet opens again: that status, and no re-read pending
+        o.refused();
+        o.open(Some(5));
+        o.poll(Some(4));
+        assert_eq!((o.get(), o.rereading()), (Some(5), false));
+    }
+
+    #[test]
+    fn a_pin_buffer_takes_digits_and_backspace_only_and_wipes() {
+        let mut p = PinBuf::default();
+        for k in ["0", "1", "x", "2", "3", "\u{1b}"] {
+            p.key(k);
+        }
+        assert_eq!(p.as_bytes(), b"0123");
+        assert!(!p.key("a") && !p.key("12") && p.key("\u{8}"));
+        assert_eq!(p.as_bytes(), b"012");
+        assert_eq!(p.b[3], 0, "a removed digit is zeroed");
+        for _ in 0..10 {
+            p.key("9");
+        }
+        assert_eq!(p.len(), 8, "8 digits at most");
+        p.clear();
+        assert!(p.is_empty() && p.b == [0; 8]);
     }
 }

@@ -918,7 +918,7 @@ dependencies = [
 [[package]]
 name = "e32"
 version = "0.1.0"
-source = "git+https://github.com/NeoSymbian/e32-rs?rev=7d6ab96f8bc7a062f750dac3a0c9fe3e640cc359#7d6ab96f8bc7a062f750dac3a0c9fe3e640cc359"
+source = "git+https://github.com/NeoSymbian/e32-rs?rev=f808b4399cb91724821bf89aad43eb31aa3b8111#f808b4399cb91724821bf89aad43eb31aa3b8111"
 dependencies = [
  "critical-section",
  "e32-sys",
@@ -928,7 +928,7 @@ dependencies = [
 [[package]]
 name = "e32-sys"
 version = "0.1.0"
-source = "git+https://github.com/NeoSymbian/e32-rs?rev=7d6ab96f8bc7a062f750dac3a0c9fe3e640cc359#7d6ab96f8bc7a062f750dac3a0c9fe3e640cc359"
+source = "git+https://github.com/NeoSymbian/e32-rs?rev=f808b4399cb91724821bf89aad43eb31aa3b8111#f808b4399cb91724821bf89aad43eb31aa3b8111"
 
 [[package]]
 name = "either"
@@ -1632,7 +1632,7 @@ checksum = "48ce8546b993eaf241d69ded33b1be6d205dd9857ec879d9d18bd05d3676e144"
 [[package]]
 name = "hub-ipc"
 version = "0.1.0"
-source = "git+https://github.com/NeoSymbian/neohw?rev=87627092aa42b79bc77cd5ee7fbc17a536b43226#87627092aa42b79bc77cd5ee7fbc17a536b43226"
+source = "git+https://github.com/NeoSymbian/neohw?rev=05e4ea2e895a6efc3d6beba0ea073a0014641f70#05e4ea2e895a6efc3d6beba0ea073a0014641f70"
 
 [[package]]
 name = "hybrid-array"
@@ -2462,7 +2462,7 @@ checksum = "4744e383959f0db86ede514b809b1c53251889093803c05267acc7d4e7030d70"
 [[package]]
 name = "loc"
 version = "0.1.0"
-source = "git+https://github.com/NeoSymbian/neohw?rev=87627092aa42b79bc77cd5ee7fbc17a536b43226#87627092aa42b79bc77cd5ee7fbc17a536b43226"
+source = "git+https://github.com/NeoSymbian/neohw?rev=05e4ea2e895a6efc3d6beba0ea073a0014641f70#05e4ea2e895a6efc3d6beba0ea073a0014641f70"
 dependencies = [
  "hub-ipc",
  "qrtr",
@@ -2593,7 +2593,7 @@ dependencies = [
 [[package]]
 name = "modem-ipc"
 version = "0.1.0"
-source = "git+https://github.com/NeoSymbian/neohw?rev=87627092aa42b79bc77cd5ee7fbc17a536b43226#87627092aa42b79bc77cd5ee7fbc17a536b43226"
+source = "git+https://github.com/NeoSymbian/neohw?rev=05e4ea2e895a6efc3d6beba0ea073a0014641f70#05e4ea2e895a6efc3d6beba0ea073a0014641f70"
 
 [[package]]
 name = "moxcms"
@@ -2772,7 +2772,7 @@ dependencies = [
 [[package]]
 name = "neoaudio"
 version = "0.1.0"
-source = "git+https://github.com/NeoSymbian/neohw?rev=87627092aa42b79bc77cd5ee7fbc17a536b43226#87627092aa42b79bc77cd5ee7fbc17a536b43226"
+source = "git+https://github.com/NeoSymbian/neohw?rev=05e4ea2e895a6efc3d6beba0ea073a0014641f70#05e4ea2e895a6efc3d6beba0ea073a0014641f70"
 
 [[package]]
 name = "neodevtools"
@@ -2857,7 +2857,7 @@ dependencies = [
 [[package]]
 name = "net"
 version = "0.1.0"
-source = "git+https://github.com/NeoSymbian/neohw?rev=87627092aa42b79bc77cd5ee7fbc17a536b43226#87627092aa42b79bc77cd5ee7fbc17a536b43226"
+source = "git+https://github.com/NeoSymbian/neohw?rev=05e4ea2e895a6efc3d6beba0ea073a0014641f70#05e4ea2e895a6efc3d6beba0ea073a0014641f70"
 dependencies = [
  "e32",
  "heapless",
@@ -3406,7 +3406,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "phone-rules"
 version = "0.1.0"
-source = "git+https://github.com/NeoSymbian/neohw?rev=87627092aa42b79bc77cd5ee7fbc17a536b43226#87627092aa42b79bc77cd5ee7fbc17a536b43226"
+source = "git+https://github.com/NeoSymbian/neohw?rev=05e4ea2e895a6efc3d6beba0ea073a0014641f70#05e4ea2e895a6efc3d6beba0ea073a0014641f70"
 
 [[package]]
 name = "pico-args"
@@ -3600,7 +3600,7 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 [[package]]
 name = "qrtr"
 version = "0.1.0"
-source = "git+https://github.com/NeoSymbian/neohw?rev=87627092aa42b79bc77cd5ee7fbc17a536b43226#87627092aa42b79bc77cd5ee7fbc17a536b43226"
+source = "git+https://github.com/NeoSymbian/neohw?rev=05e4ea2e895a6efc3d6beba0ea073a0014641f70#05e4ea2e895a6efc3d6beba0ea073a0014641f70"
 
 [[package]]
 name = "quick-error"
@@ -5058,7 +5058,7 @@ dependencies = [
 [[package]]
 name = "wifi"
 version = "0.1.0"
-source = "git+https://github.com/NeoSymbian/neohw?rev=87627092aa42b79bc77cd5ee7fbc17a536b43226#87627092aa42b79bc77cd5ee7fbc17a536b43226"
+source = "git+https://github.com/NeoSymbian/neohw?rev=05e4ea2e895a6efc3d6beba0ea073a0014641f70#05e4ea2e895a6efc3d6beba0ea073a0014641f70"
 dependencies = [
  "hub-ipc",
  "qrtr",
@@ -5393,7 +5393,7 @@ dependencies = [
 [[package]]
 name = "wlfw"
 version = "0.1.0"
-source = "git+https://github.com/NeoSymbian/neohw?rev=87627092aa42b79bc77cd5ee7fbc17a536b43226#87627092aa42b79bc77cd5ee7fbc17a536b43226"
+source = "git+https://github.com/NeoSymbian/neohw?rev=05e4ea2e895a6efc3d6beba0ea073a0014641f70#05e4ea2e895a6efc3d6beba0ea073a0014641f70"
 
 [[package]]
 name = "write-fonts"

@@ -3,19 +3,24 @@
 //! Mobile row and the page, and Use SIM PIN / Change SIM PIN on a worker thread with its own NeoModem session, so
 //! the card's answer (up to MODEMD's 15 s) never holds the UI.
 //!
-//! The PINs: the sheet's masked fields are copied into fixed buffers and cleared at once (submit, Back, hide, another
-//! page); the buffers are wiped after the request. They never reach a log, the settings store, the row model's facts
-//! or search. Slint's own string memory can't be wiped (shortcut: cleared, not zeroed, until Slint offers a secret
-//! string). Nothing here retries: a lost answer is "Result unknown".
+//! The PINs never live in Slint: each key of a PIN field comes here (`SetState.pin-key`) into a [`PinBuf`] (zeroed on
+//! clear and drop), and the field only draws dots (shortcut: each key still passes through Slint as a one-character
+//! event string, freed unwiped, until Slint has a secret key event). The buffers are wiped at submit, Back, hide and
+//! another page; the request's one copy is boxed (only its pointer moves) and wiped after the request. They never reach a log, the settings store, the row model's facts or search.
+//! The sheet freezes the card it opened on (epoch = card slot + application, generation, tries); the worker and MODEMD
+//! both refuse the request if any of them moved. MODEMD is authenticated by its SID before anything is sent. Nothing
+//! here retries: a lost answer is "Result unknown".
 use alloc::boxed::Box;
 use alloc::string::String;
-use core::cell::Cell;
+use core::cell::{Cell, RefCell};
 use e32::dprintln;
 use e32::ipc::{Session, TIpcArgs, TVersion};
 use e32::sync::Mutex;
 use e32::sys::{TPtr8, TPtrC8};
 use modem_ipc::{Protection, Status, op, pin, sim};
-use neoui_proto::settings_app::sim_lock::{self as sl, Gate, Lock};
+use neoui_proto::settings_app::sim_lock::{
+    self as sl, Gate, Lock, Opened, PinBuf, wipe as wipe_bytes,
+};
 use settings_ui::{SetState, SettingsApp};
 use slint::{ComponentHandle, SharedString};
 
@@ -45,19 +50,28 @@ struct Job {
 #[derive(Default)]
 struct Shared {
     busy: bool,
-    job: Option<Job>,
-    /// the finished request: (result, protection asked for)
-    done: Option<(i32, Option<bool>)>,
+    /// boxed: a moved `Job` would leave its PINs behind in the slot it left
+    job: Option<Box<Job>>,
+    /// the finished request: (result, protection asked for, the card's tries read after it)
+    done: Option<(i32, Option<bool>, Option<u8>)>,
 }
 
-/// D11: the PIN changes are held back until their review's P1s are fixed (MODEMD refuses them too).
-const PIN_CHANGES_ENABLED: bool = false;
+/// The sheet's three PIN fields.
+#[derive(Default)]
+struct Pins {
+    old: PinBuf,
+    new: PinBuf,
+    again: PinBuf,
+}
 
 pub struct SimLock {
     shared: Option<&'static Mutex<Shared>>,
     seen: Cell<Option<Seen>>,
+    /// what MODEMD said when the sheet opened (re-read after a refusal): the request is for that card only
+    opened: Cell<Opened<Seen>>,
     /// the one-try warning was shown: the next press sends
     confirmed: Cell<bool>,
+    pins: RefCell<Pins>,
 }
 
 impl Default for SimLock {
@@ -67,7 +81,9 @@ impl Default for SimLock {
                 .ok()
                 .map(|m| &*Box::leak(Box::new(m))),
             seen: Cell::new(None),
+            opened: Cell::default(),
             confirmed: Cell::new(false),
+            pins: RefCell::default(),
         }
     }
 }
@@ -109,34 +125,39 @@ impl SimLock {
         let s = ui.global::<SetState>();
         let lock = lock_of(st);
         let tries = st.and_then(|(st, _)| sl::attempts(st.pin_attempts));
-        self.seen.set(st.map(|(st, p)| Seen {
+        let seen = st.map(|(st, p)| Seen {
             lock,
             tries,
             epoch: p.map_or(0, |p| p.epoch),
             generation: st.generation,
-        }));
+        });
+        self.seen.set(seen);
+        let mut opened = self.opened.get();
+        opened.poll(seen); // before this poll's outcome: a refusal waits for the next status
+        self.opened.set(opened);
         s.set_sim_lock_text(lock.summary().into());
         s.set_sim_pin_on(matches!(lock, Lock::On | Lock::Required));
-        // shortcut: changing the PIN is held back (MODEMD answers KErrNotSupported) until the D11 review's P1s are
-        // fixed; the page reads the card only. Enable with MODEMD's PIN_CHANGES_ENABLED.
-        s.set_sim_can_toggle(PIN_CHANGES_ENABLED && lock.can_toggle());
-        s.set_sim_can_change(PIN_CHANGES_ENABLED && lock.can_change());
+        s.set_sim_can_toggle(lock.can_toggle());
+        s.set_sim_can_change(lock.can_change());
         s.set_sim_attempts(
             tries
                 .map_or_else(String::new, |n| alloc::format!("{n}"))
                 .into(),
         );
-        s.set_sim_note(if PIN_CHANGES_ENABLED {
-            lock.note().into()
-        } else {
-            "Read only for now: turning the SIM PIN on or off and changing it come after their security review.".into()
-        });
+        s.set_sim_note(lock.note().into());
         let Some(shared) = self.shared else { return };
         let mut g = shared.lock();
         s.set_sim_busy(g.busy);
-        if let Some((r, on)) = g.done.take() {
+        if let Some((r, on, after)) = g.done.take() {
             dprintln!("settings: SIM PIN request finished ({})", r);
-            s.set_sim_outcome(sl::outcome(r, on, tries).into());
+            // the tries the worker read after the answer: this poll's status may predate it
+            s.set_sim_outcome(sl::outcome(r, on, after.or(tries)).into());
+            if r != 0 {
+                // the card may have changed (a try used): a retry is for the card as MODEMD reads it next
+                let mut opened = self.opened.get();
+                opened.refused();
+                self.opened.set(opened);
+            }
             // done: the sheet closes; refused: it stays with the outcome (its fields are empty already)
             if r == 0 && s.get_sheet().starts_with("sim-") {
                 s.set_sheet(SharedString::new());
@@ -153,7 +174,7 @@ impl SimLock {
         let lock = seen.map_or(Lock::NoModem, |v| v.lock);
         match action {
             "sim-toggle" | "sim-change" => {
-                clear(ui);
+                self.clear(ui);
                 self.confirmed.set(false);
                 s.set_sim_warning(SharedString::new());
                 s.set_sim_outcome(SharedString::new());
@@ -164,15 +185,20 @@ impl SimLock {
                     lock.can_toggle()
                 };
                 if !ok {
+                    dprintln!("settings: SIM PIN sheet refused ({:?})", lock);
                     s.set_sim_outcome(lock.note().into());
                     return;
                 }
+                dprintln!("settings: SIM PIN sheet opened");
                 s.set_sim_want_on(value == "1");
+                let mut opened = Opened::default();
+                opened.open(seen); // D11: the sheet is for this card as it is now
+                self.opened.set(opened);
                 s.set_sheet(if change { "sim-change" } else { "sim-pin" }.into());
             }
             "sim-submit" => self.submit(ui),
             _ => {
-                clear(ui);
+                self.clear(ui);
                 self.confirmed.set(false);
             }
         }
@@ -181,36 +207,43 @@ impl SimLock {
     fn submit(&self, ui: &SettingsApp) {
         let s = ui.global::<SetState>();
         let change = s.get_sheet() == "sim-change";
-        let mut job = Job {
+        let mut job = Box::new(Job {
             on: (!change).then(|| s.get_sim_want_on()),
             ..Job::default()
-        };
+        });
         // copy the digits out, then empty the fields whatever happens next
-        let copy = |t: &str, buf: &mut [u8; 8]| -> Result<usize, &'static str> {
-            sl::check(t.as_bytes())?;
-            buf[..t.len()].copy_from_slice(t.as_bytes());
-            Ok(t.len())
+        let copy = |p: &PinBuf, buf: &mut [u8; 8]| -> Result<usize, &'static str> {
+            sl::check(p.as_bytes())?;
+            buf[..p.len()].copy_from_slice(p.as_bytes());
+            Ok(p.len())
         };
         let checked = (|| {
-            job.old_n = copy(s.get_sim_old().as_str(), &mut job.old)?;
+            let pins = self.pins.borrow();
+            job.old_n = copy(&pins.old, &mut job.old)?;
             if change {
-                job.new_n = copy(s.get_sim_new().as_str(), &mut job.new)?;
-                if s.get_sim_new() != s.get_sim_again() {
+                job.new_n = copy(&pins.new, &mut job.new)?;
+                if pins.new.as_bytes() != pins.again.as_bytes() {
                     return Err("The new PINs don't match");
                 }
             }
             Ok(())
         })();
         let warned = self.confirmed.replace(false);
-        clear(ui);
+        self.clear(ui);
         if let Err(why) = checked {
             wipe(&mut job);
             s.set_sim_warning(why.into());
             return;
         }
-        let Some(seen) = self.seen.get() else {
+        // the card the sheet opened on; the worker checks MODEMD still says the same
+        let opened = self.opened.get();
+        let Some(seen) = opened.get() else {
             wipe(&mut job);
-            s.set_sim_warning(Lock::NoModem.note().into());
+            s.set_sim_warning(if opened.rereading() {
+                "Reading the SIM again; try again in a moment.".into()
+            } else {
+                Lock::NoModem.note().into()
+            });
             return;
         };
         match sl::gate(seen.lock, seen.tries, change, warned) {
@@ -250,10 +283,10 @@ impl SimLock {
         s.set_sim_outcome(SharedString::new());
         // shortcut: the JoinHandle is dropped (as storage.rs's scan), a few bytes per request until e32 frees it
         let spawned = e32::thread::spawn(move || {
-            let (r, on) = work(shared);
+            let done = work(shared);
             let mut g = shared.lock();
             g.busy = false;
-            g.done = Some((r, on));
+            g.done = Some(done);
             0
         });
         if let Err(e) = spawned {
@@ -270,34 +303,35 @@ impl SimLock {
 }
 
 /// The worker: its own session, the status on it (MODEMD checks the session saw the epoch and generation it
-/// names), the same card and tries the user saw, then the one request. Its PINs are wiped before it returns.
-fn work(shared: &'static Mutex<Shared>) -> (i32, Option<bool>) {
+/// names), the same card and tries the user saw, then the one request, then the card's tries after it. Its PINs are
+/// wiped before it returns.
+fn work(shared: &'static Mutex<Shared>) -> (i32, Option<bool>, Option<u8>) {
     let Some(mut job) = shared.lock().job.take() else {
-        return (-18, None);
+        return (-18, None, None);
     };
     let on = job.on;
-    let r = send(&job);
+    let (r, after) = send(&job);
     wipe(&mut job);
-    (r, on)
+    (r, on, after)
 }
 
-fn send(job: &Job) -> i32 {
+fn send(job: &Job) -> (i32, Option<u8>) {
     let (major, minor, build) = modem_ipc::VERSION;
     let v = TVersion {
         major: major as u8,
         minor: minor as u8,
         build: build as u16,
     };
-    let Ok(session) = Session::connect(modem_ipc::NAME, v) else {
-        return -18;
+    let Ok(session) = Session::connect_checked(modem_ipc::NAME, v, modem_ipc::SERVER_SID) else {
+        return (-18, None);
     };
     match read(&session) {
         Some((st, Some(p)))
             if p.epoch == job.epoch
                 && st.generation == job.generation
                 && st.pin_attempts == job.tries => {}
-        Some((_, None)) => return -5, // a 2.8 MODEMD: no PIN changes
-        _ => return pin::STALE,
+        Some((_, None)) => return (-5, None), // a 2.8 MODEMD: no PIN changes
+        _ => return (pin::STALE, None),
     }
     let old = TPtrC8::new(&job.old[..job.old_n]);
     let new = TPtrC8::new(&job.new[..job.new_n]);
@@ -315,28 +349,61 @@ fn send(job: &Job) -> i32 {
             op::CHANGE_PIN
         }
     };
-    session
+    let r = session
         .send_receive(function, &args)
-        .map_or_else(|e| e, |_| 0)
+        .map_or_else(|e| e, |_| 0);
+    // MODEMD finishes a request only after reading the card again, so this is the count after the answer
+    let after = read(&session).and_then(|(st, _)| sl::attempts(st.pin_attempts));
+    (r, after)
 }
 
 fn wipe(job: &mut Job) {
-    for b in job.old.iter_mut().chain(job.new.iter_mut()) {
-        // SAFETY: a valid, exclusive reference.
-        unsafe { core::ptr::write_volatile(b, 0) };
-    }
+    wipe_bytes(&mut job.old);
+    wipe_bytes(&mut job.new);
     job.old_n = 0;
     job.new_n = 0;
 }
 
-/// Empty the sheet's PIN fields (submit, Back, hide, another page).
-pub fn clear(ui: &SettingsApp) {
-    let s = ui.global::<SetState>();
-    for set in [
-        SetState::set_sim_old,
-        SetState::set_sim_new,
-        SetState::set_sim_again,
-    ] {
-        set(&s, SharedString::new());
+impl Drop for Job {
+    fn drop(&mut self) {
+        wipe(self);
+    }
+}
+
+impl SimLock {
+    /// A key in PIN field `field` ("old", "new", "again"): into its buffer; the field shows the new count as dots.
+    pub fn key(&self, ui: &SettingsApp, field: &str, key: &str) -> bool {
+        let mut pins = self.pins.borrow_mut();
+        let s = ui.global::<SetState>();
+        let buf = match field {
+            "old" => &mut pins.old,
+            "new" => &mut pins.new,
+            "again" => &mut pins.again,
+            _ => return false,
+        };
+        let took = buf.key(key);
+        let n = buf.len() as i32;
+        match field {
+            "old" => s.set_sim_old_n(n),
+            "new" => s.set_sim_new_n(n),
+            _ => s.set_sim_again_n(n),
+        }
+        took
+    }
+
+    /// Empty the sheet's PIN fields, buffers wiped (submit, Back, hide, another page).
+    pub fn clear(&self, ui: &SettingsApp) {
+        let mut pins = self.pins.borrow_mut();
+        pins.old.clear();
+        pins.new.clear();
+        pins.again.clear();
+        let s = ui.global::<SetState>();
+        for set in [
+            SetState::set_sim_old_n,
+            SetState::set_sim_new_n,
+            SetState::set_sim_again_n,
+        ] {
+            set(&s, 0);
+        }
     }
 }
