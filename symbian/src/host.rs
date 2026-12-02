@@ -58,6 +58,15 @@ pub mod wallpaper;
 // (TP3) the media session
 #[path = "media.rs"]
 pub mod media;
+// (TP5, TP4 reply) calls in the panel and inline replies
+#[path = "calls.rs"]
+pub mod calls;
+// (TP6) the live island
+#[path = "island.rs"]
+pub mod island;
+
+#[path = "lock.rs"]
+pub mod lock;
 
 /// Apps whose shell screen is a launcher grid until they request FRONT(1).
 // shortcut: a fixed table like APPS; apps declare launcher support when apps are installable.
@@ -254,8 +263,10 @@ pub struct Host {
     pub requested_screen: Option<&'static str>,
     /// With [`Self::requested_screen`] from `OPEN`: the app that opened it (Back at its root returns there).
     pub requested_from: Option<&'static str>,
-    /// A service's `OPEN` with `OPEN_WAKE` (1.19): the main loop turns the screen on.
-    pub wake: bool,
+    /// A service's `OPEN` with `OPEN_WAKE` (1.19), and which: the main loop turns the screen on.
+    pub wake: Option<&'static str>,
+    /// (TP9) Settings asked for the PIN dialog (`ACTION_LOCK_DIALOG`'s mode): the main loop opens it (lock.rs).
+    pub lock_dialog: Option<u8>,
     /// (D6) Finger 0's presses delivered to an app, and which app got the last one: a `CONTROL_FEEDBACK` answers one.
     presses: neoui_proto::effects::PressGate,
     press_app: Option<&'static str>,
@@ -322,6 +333,11 @@ pub struct Host {
     pub wallpaper: wallpaper::Wallpaper,
     /// (TP3) the media session ([`media`])
     pub media: media::Media,
+    /// (TP8, TP9) the lock screen and its PIN ([`lock`])
+    pub lock: lock::LockScreen,
+    /// (TP5, TP4) held call keys and replies, the sticky banner ([`calls`]); (TP6) the island ([`island`])
+    pub calls: calls::Calls,
+    live: island::Live,
 }
 
 impl Host {
@@ -344,7 +360,8 @@ impl Host {
             front: None,
             requested_screen: None,
             requested_from: None,
-            wake: false,
+            wake: None,
+            lock_dialog: None,
             presses: neoui_proto::effects::PressGate::default(),
             press_app: None,
             feedback: None,
@@ -377,6 +394,9 @@ impl Host {
             tiles: tiles::Tiles::boot(),
             wallpaper: wallpaper::Wallpaper::boot(),
             media: media::Media::default(),
+            lock: lock::LockScreen::boot(),
+            calls: calls::Calls::default(),
+            live: island::Live::default(),
         }
     }
 
@@ -407,6 +427,7 @@ impl Host {
         let key = app.key;
         self.unbound.remove(i);
         self.tiles_bound(key, minor);
+        self.calls_bound(key, minor);
         if let Ok(pid) = pid {
             self.saw_caps(key, pid); // (D8) what it may do, for Settings → Apps
         }
@@ -569,6 +590,10 @@ impl Host {
             key,
             action
         );
+        // (TP5) a ringing call's Answer or Reject: the app hears it where it is
+        if action == neoui_proto::page::CALL_ANSWER || action == neoui_proto::page::CALL_REJECT {
+            return self.call_key(key, n.id, action, now_ms);
+        }
         // an in-place action (Mark read): the app hears it where it is, started hidden if it isn't running; a
         // service (1.19) hears every tap so, and opens what it wants itself
         let in_place = apps::is_service(key)
@@ -687,7 +712,7 @@ impl Host {
         // a service has no screen to return to: Back at the app's root goes home (not to a stale origin)
         self.requested_from = Some(if service { "home" } else { from });
         if service && flags & proto::OPEN_WAKE != 0 {
-            self.wake = true; // ui.show closes the shade
+            self.wake = Some(from); // ui.show closes the shade
         }
     }
 
@@ -1595,6 +1620,8 @@ impl Service for Host {
                                 .map(|(_, o)| o.clone());
                             self.admit(key, &n, old.as_ref(), now)?;
                         }
+                        // (TP4) a reply waiting for the card goes with the old one
+                        self.forget_reply(key, n.id);
                         notify(&mut self.notifications, key, n, unix_ms())
                     });
                 if r.is_ok() {
@@ -1624,11 +1651,15 @@ impl Service for Host {
                 let r = self.media_message(key, &m);
                 m.complete(r);
             }
-            // 1.22's contract: checked, not acted on yet (their producers and consumers land in W1–W3)
-            // (the caller by a positive catalogue SID match first: the legacy bridge publishes none of these)
-            op if contract::is_publisher_opcode(op) => {
-                let r =
-                    contract::ingress(op, app.key, m.client_sid(), |max| read_bytes(&m, 0, max));
+            // (TP6) an activity; (TP4) an inline reply's text
+            proto::ACTIVITY => {
+                let key = app.key;
+                let r = self.activity_message(key, &m);
+                m.complete(r);
+            }
+            proto::REPLY_TEXT => {
+                let key = app.key;
+                let r = self.reply_text_message(key, &m);
                 m.complete(r);
             }
             proto::SHELL_VERSION => {
@@ -1746,12 +1777,19 @@ impl Service for Host {
             }
             proto::SETTINGS_ACTION => {
                 let caller = access::caller(app.key, m.client_sid());
-                // 1.22's actions (wallpaper, tile editor, PIN dialog): checked, not acted on yet
-                let new = contract::settings_action(m.int(0), caller, |max| {
-                    read_bytes(&m, 1, max).map_err(|_| kerr::ARGUMENT)
-                });
                 let r = match m.int(0) {
-                    _ if new.is_some() => new.unwrap_or(kerr::ARGUMENT),
+                    // (TP9) SYSSTART's own PIN dialog (lock.rs); Settings only
+                    proto::ACTION_LOCK_DIALOG => {
+                        match contract::lock_dialog_request(caller, |max| {
+                            read_bytes(&m, 1, max).map_err(|_| kerr::ARGUMENT)
+                        }) {
+                            Ok(mode) => {
+                                self.lock_dialog = Some(mode);
+                                0
+                            }
+                            Err(e) => e,
+                        }
+                    }
                     proto::ACTION_SIGN_IN if self.portal.is_some() => {
                         dprintln!("neoui: {} asks to sign in to the Wi-Fi network", app.key);
                         self.open_portal(e32::time::millis());

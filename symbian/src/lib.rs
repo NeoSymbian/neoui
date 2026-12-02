@@ -21,6 +21,7 @@ mod netclock;
 mod peek;
 mod perf;
 mod phone;
+mod power_sheet;
 mod screen;
 mod settings;
 mod sound;
@@ -70,6 +71,8 @@ const DISPLAY_SET_STATE: i32 = 20;
 const DISPLAY_STATE: i32 = 21;
 /// `EStdKeyDevice0` (`e32keys.h`): the Pixel's Power key (kernel `a64_keys.cpp`).
 const SCAN_POWER: i32 = 0xa4;
+/// EStdKeyF12: the Power key on QEMU virt, which has none (no panel there, so never on the phone).
+const SCAN_F12: i32 = 0x6b;
 /// `EStdKeyIncVolume` / `EStdKeyDecVolume`: during a call they set its volume (telephony C6)
 const SCAN_VOL_UP: i32 = 0xa2;
 const SCAN_VOL_DOWN: i32 = 0xa3;
@@ -189,6 +192,7 @@ fn main() -> i32 {
     let mut pulse_logged = false;
     // the Power menu covers the whole screen: no app surface over it, every touch to the shell
     let mut power_menu = false;
+    let mut sheet = power_sheet::Sheet::default();
     // the store's change counter the sound profiles last looked at (u32::MAX: not yet, so the upgrade runs once)
     let mut profiles_seq = u32::MAX;
     let mut overlay_shown = false;
@@ -281,6 +285,7 @@ fn main() -> i32 {
                 }),
                 (banner_until != 0).then(|| banner_until.saturating_sub(time::millis()) * 1000),
                 host.media_wake_us(time::millis()),
+                host.island_wake_us(time::millis()),
             ]
             .into_iter()
             .flatten()
@@ -302,7 +307,9 @@ fn main() -> i32 {
                             // Power is the system's: held, it opens the Power menu (below)
                             Ok(ev)
                                 if matches!(ev.i_type, raw::EKEY_DOWN | raw::EKEY_UP)
-                                    && ev.scan_code() == SCAN_POWER =>
+                                    && (ev.scan_code() == SCAN_POWER
+                                        // (TP8) virt has no Power key: F12 is one there (virt-taps locks with it)
+                                        || (panel_max == 0 && ev.scan_code() == SCAN_F12)) =>
                             {
                                 let now = time::millis();
                                 let change = if ev.i_type == raw::EKEY_DOWN {
@@ -507,7 +514,11 @@ fn main() -> i32 {
                     let mut evs = routed;
                     coalesce_moves(&mut evs);
                     for event in evs {
-                        let app_on_screen = host.front().is_some() && !phone.modal();
+                        // (TP8) nor under the lock screen or the PIN dialog: its keys go to the shell
+                        let app_on_screen = host.front().is_some()
+                            && !phone.modal()
+                            && !ui.lock_shown()
+                            && !ui.lock_pin_up();
                         match event {
                             // fingers after the first: the app's when they press in it (the shell's widgets and
                             // gestures follow finger 0 only), until they lift or another app comes to the front
@@ -521,7 +532,8 @@ fn main() -> i32 {
                                     && !power_menu
                                     && !ui.overlay_open()
                                     && contains(&host.app_area(), x, y)
-                                    && !ui.banner_rect().is_some_and(|r| contains(&r, x, y));
+                                    && !ui.banner_rect().is_some_and(|r| contains(&r, x, y))
+                                    && !ui.island_rect().is_some_and(|r| contains(&r, x, y));
                                 if phase == TouchPhase::Down && in_app {
                                     fingers_app = front;
                                 }
@@ -558,7 +570,8 @@ fn main() -> i32 {
                                         && !power_menu
                                         && !ui.overlay_open()
                                         && contains(&host.app_area(), x, y)
-                                        && !ui.banner_rect().is_some_and(|r| contains(&r, x, y));
+                                        && !ui.banner_rect().is_some_and(|r| contains(&r, x, y))
+                                        && !ui.island_rect().is_some_and(|r| contains(&r, x, y));
                                     // Buttons over a full-screen page: the first tap shows the key row for a moment
                                     // (rule 13), the app doesn't get it
                                     if to_app
@@ -674,6 +687,7 @@ fn main() -> i32 {
                                 if to_app {
                                     if phase == TouchPhase::Down {
                                         ui.touch_outside_keyboard(y);
+                                        ui.fold_island(); // (TP6) a tap outside the island held open
                                     }
                                     let (x, y) = (x - body.x, y - body.y);
                                     host.send(AppEvent::Input(InputEvent::Touch {
@@ -728,6 +742,8 @@ fn main() -> i32 {
             // Apply modem navigation (a call brings the Phone app up) before the app lifecycle/compositor decides which
             // surface is visible.
             phone.poll(&mut ui, &host.settings);
+            // (TP5) a ringing call: the banner while the phone is in use, else the full-screen call
+            host.ringing(&mut ui, phone.take_ring_pull(), scr.is_on(), time::millis());
             let modal = phone.modal();
             let modal_changed = modal != phone_modal;
             phone_modal = modal;
@@ -943,15 +959,25 @@ fn main() -> i32 {
             // (TP4) a new card's alert: the banner (never over a full-screen call or the keyboard's field), its chime
             // and buzz; the banner goes after notify.bannert seconds
             if let Some(p) = host.policies.pending.take() {
+                host.lock_card_alert(p.key, p.id, p.banner); // (TP8) an Urgent card may wake the screen
                 let covered = (phone.in_call() && ui.screen() == "phone") || ui.keyboard_h() > 0;
-                if p.banner && !covered && scr.is_on() {
+                // (TP5) a sticky banner (a ringing call) isn't replaced by an ordinary one
+                let held = !p.sticky
+                    && host
+                        .calls
+                        .sticky
+                        .is_some_and(|(k, id)| ui.banner_shows(k, id));
+                if p.banner && !covered && !held && scr.is_on() {
                     ui.set_banner(Some((p.key, p.id)));
                     let secs = host
                         .settings
                         .get(keys::NOTIFY_BANNERT)
                         .unwrap_or(5)
                         .clamp(1, 30);
-                    banner_until = ms + secs as u64 * 1000;
+                    // (TP5) a sticky card's banner (a ringing call) has no time: it goes when the card stops ringing
+                    host.calls.sticky = p.sticky.then_some((p.key, p.id));
+                    banner_until = if p.sticky { 0 } else { ms + secs as u64 * 1000 };
+                    ui.set_banner_seconds(if p.sticky { 0 } else { secs as u32 });
                 }
                 if let Some(tone) = p.chime {
                     let volume = host.settings.get(keys::SOUND_RING_VOLUME).unwrap_or(8);
@@ -961,12 +987,16 @@ fn main() -> i32 {
                     let _ = haptic(200, 100);
                 }
             }
-            if banner_until != 0 && (ms >= banner_until || !ui.banner_shown()) {
+            // (TP4) not while the user writes a reply in it
+            if banner_until != 0 && !ui.replying() && (ms >= banner_until || !ui.banner_shown()) {
                 banner_until = 0;
                 ui.set_banner(None);
             }
             // (TP3) the media session: the player, its buttons, the HUD's end
             host.media_frame(&mut ui, ms);
+            // (TP6) the island; (TP5, TP4) a ringing call's banner, the call keys and inline replies
+            host.island_frame(&mut ui, ms);
+            host.calls_frame(&mut ui, ms);
             // by (app, id): whatever moved in the list since, the card the user touched (or nothing, if it went)
             for (key, id, action) in ui.take_notes_opened() {
                 host.open_notification(&key, id, action, ms);
@@ -1001,36 +1031,29 @@ fn main() -> i32 {
             overlay_shown = overlay;
             // the shade's ⏻ (TP1) opens it like a held Power key, without touching the key's own timer
             let asked = ui.take_power_asked() && scr.is_on() && !power_menu;
-            if asked || power_down_at.is_some_and(|t| ms.saturating_sub(t) >= POWER_HOLD_MS) {
-                if !asked {
-                    power_down_at = None;
-                }
-                dprintln!("neoui: power menu");
-                let p = sound_profile::store::load(&host.settings);
-                // the active profile first: the menu shows only as many as fit
-                let mut names: Vec<(u8, &str)> =
-                    p.list.iter().map(|x| (x.id, x.name.as_str())).collect();
-                names.sort_by_key(|(id, _)| *id != p.active);
-                ui.set_power_profiles(&names, p.active);
-                ui.set_power_menu(true);
+            let held = power_down_at.is_some_and(|t| ms.saturating_sub(t) >= POWER_HOLD_MS);
+            if held {
+                power_down_at = None;
+            }
+            // not again while open: the backdrop would be the sheet itself
+            if (asked || held) && !power_menu {
+                sheet.open(&mut ui, &host, &frame, (w, h));
                 power_menu = true;
             }
-            let mut power = host.power.take();
+            let (mut power, mut lock) = (host.power.take(), false);
             for a in ui.take_power() {
+                match sheet.chosen(a, &mut ui, &mut host, ms) {
+                    power_sheet::Then::Stay => continue,
+                    power_sheet::Then::Close => {}
+                    power_sheet::Then::Power(a) => power = Some(a),
+                    power_sheet::Then::Lock => lock = true,
+                }
                 ui.set_power_menu(false);
                 power_menu = false;
                 host.refresh = true; // the app's surface again, whole
-                if a >= 100 {
-                    // a sound profile (SE2a)
-                    let r = sound_profile::store::apply(
-                        &mut host.settings,
-                        sound_profile::Command::Choose((a - 100) as u8),
-                        ms,
-                    );
-                    dprintln!("neoui: power menu profile {} ({:?})", a - 100, r);
-                } else if a >= 0 {
-                    power = Some(a);
-                }
+            }
+            if lock && let Some(c) = scr.lock() {
+                battery.display(set_screen(c, &mut host));
             }
             if let Some(a) = power {
                 settings::log_save(host.settings.flush());
@@ -1079,7 +1102,9 @@ fn main() -> i32 {
             }
             clockwork.frame(&mut ui, &mut host, ms);
             // a ringing call, or a service's OPEN_WAKE (an alarm, 1.19)
-            let woke = if phone.take_ring() | core::mem::take(&mut host.wake) {
+            let (ring, alarm) = (phone.take_ring(), core::mem::take(&mut host.wake));
+            host.lock_woke(ring, alarm, &ui.screen()); // (TP8) a call or an alarm shows over the lock
+            let woke = if ring | alarm.is_some() | host.lock.take_urgent() {
                 scr.wake(ms)
             } else {
                 None
@@ -1100,6 +1125,7 @@ fn main() -> i32 {
                     host.send(AppEvent::InputReset);
                 }
             }
+            host.lock_frame(&mut ui, &mut phone); // (TP8, TP9) the lock screen, its pad, the PIN dialog
             if panel_max > 0 && scr.is_on() {
                 // Battery saver caps the level without moving the setting (SE3a); off, the setting's level at once
                 let setting = host.settings.get(keys::DISPLAY_BRIGHTNESS).unwrap_or(160);
@@ -1157,7 +1183,14 @@ fn main() -> i32 {
                 if ui.shade_open() {
                     ui.close_shade(); // like an app's transient UI, the shade doesn't outlive the screen
                 }
+                // (TP4, TP6) a reply being written and the island held open don't outlive the screen
+                if ui.replying() {
+                    ui.set_banner(None);
+                }
+                ui.fold_island();
                 touches.clear(); // a sleeping touchscreen sends no lifts; the rings go at the next frame
+                // nor to Slint: a press held as it went dark lets go without a click (a Power menu hold would confirm)
+                ui.cancel_touch();
                 close_restore |= peek.is_some(); // (G2) nor a peek's: it would wait for one at wake
                 peek::abort(&mut peek, &mut ui);
                 host.release_frames(); // apps go on (their frames aren't shown)
@@ -1194,6 +1227,7 @@ fn main() -> i32 {
                 dprintln!("neoui: app {} closed", key);
                 host.close(&key, time::millis());
             }
+            sheet.after_frame(&mut host, &frame, (w, h)); // (POWER) a screenshot asked for
             perf.shifts(ui.take_shifts());
             // (G2) the peek: the page over its target, then the gesture it settled onto, with no fade
             if let Some(p) = peek.as_mut() {
@@ -1323,11 +1357,11 @@ fn main() -> i32 {
                         let rh = (r.h as usize).min(h.saturating_sub(y));
                         display.blit(&frame, w, x, y, rw, rh);
                     }
-                    // (TP3) the volume HUD too
-                    if !covered
-                        && app_px > 0
-                        && let Some(r) = ui.hud_rect()
-                    {
+                    // (TP3) the volume HUD too, and (TP6) the island held open or floating over a full-screen call
+                    for r in [ui.hud_rect(), ui.island_rect()].into_iter().flatten() {
+                        if covered || app_px == 0 {
+                            break;
+                        }
                         let (x, y) = (r.x.max(0) as usize, r.y.max(0) as usize);
                         let rw = (r.w as usize).min(w.saturating_sub(x));
                         let rh = (r.h as usize).min(h.saturating_sub(y));
@@ -1867,6 +1901,7 @@ fn set_screen(c: screen::Change, host: &mut Host) -> Option<bool> {
     };
     dprintln!("neoui: screen {} ({})", if on { "on" } else { "off" }, r);
     host.screen_power(on);
+    host.lock_screen_power(on); // (TP8)
     display_state()
 }
 

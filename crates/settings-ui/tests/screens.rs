@@ -1115,6 +1115,27 @@ fn every_page() {
     sheet(&sh, "pad-b");
     sh.shoot("pad-settings-b");
 
+    // TP8/TP9: Lock screen & security (set2-lock): the preview, the style (derived), double-tap not yet, the cards on
+    // it and the PIN; without a PIN its row asks the shell's dialog to enrol, with one a sheet offers Change and Remove
+    s.set_nav_mode(2);
+    page(&sh, 34, "Lock screen & security");
+    sh.shoot("set2-lock");
+    sh.take_acts();
+    sh.tap(100.0, 48.0 + 34.0 + 128.0 + 3.0 * 72.0 + 34.0 + 36.0);
+    assert_eq!(sh.take_acts(), acts(&[("lock-pin", "0")]));
+    sh.tap(100.0, 48.0 + 34.0 + 128.0 + 36.0);
+    assert_eq!(s.get_sheet(), "lock-style");
+    s.set_sheet(SharedString::new());
+    s.set_lock_pin_set(true);
+    sh.tap(100.0, 48.0 + 34.0 + 128.0 + 36.0);
+    assert_eq!(s.get_sheet(), "", "a PIN keeps the lock: no style to pick");
+    sh.tap(100.0, 48.0 + 34.0 + 128.0 + 3.0 * 72.0 + 34.0 + 36.0);
+    assert_eq!(s.get_sheet(), "lock-pin");
+    sh.shoot("set2-lock-sheet");
+    s.set_sheet(SharedString::new());
+    s.set_lock_pin_set(false);
+    s.set_nav_mode(1);
+
     // TP4: Panel & notifications (tp-settings), Notifications (set2-notifications), Messages' page with its channels
     // (set2-notify-app, nt-settings) and a channel's importance sheet; their taps ask the app
     page(&sh, 27, "Panel & notifications");
@@ -1183,20 +1204,36 @@ fn every_page() {
     // the masked form (dots only), at one try left the warning first, then Change SIM PIN's three fields
     s.set_sim_want_on(false);
     sheet(&sh, "sim-pin");
-    s.set_sim_old("4321".into());
+    s.set_sim_old_n(4);
     sh.draw(); // the field's focus reserves the keyboard's room first
     sh.shoot("set2-sim-lock-sheet");
+    // (D11) the PIN field's keys go to pin-key (NEOSET's wipeable buffer), never through act; Slint keeps a count
+    let keys = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let k = keys.clone();
+    s.on_pin_key(move |f, key| {
+        k.borrow_mut().push((f.to_string(), key.to_string()));
+        key != "x"
+    });
+    sh.take_acts();
+    for key in ["1", "2", "x"] {
+        sh.key(key);
+    }
+    assert_eq!(
+        *keys.borrow(),
+        [("old", "1"), ("old", "2"), ("old", "x")].map(|(f, k)| (f.to_string(), k.to_string()))
+    );
+    assert!(sh.take_acts().is_empty(), "no digit through act");
     sim_lock(&s, Lock::On, "1");
-    s.set_sim_old("".into());
+    s.set_sim_old_n(0);
     s.set_sim_warning(sl::LAST_TRY.into());
     sh.shoot("set2-sim-lock-last");
     s.set_sim_warning("".into());
     sheet(&sh, "sim-change");
-    s.set_sim_old("1111".into());
-    s.set_sim_new("2222".into());
+    s.set_sim_old_n(4);
+    s.set_sim_new_n(4);
     sh.draw();
-    for set in [SetState::set_sim_old, SetState::set_sim_new] {
-        set(&s, "".into());
+    for set in [SetState::set_sim_old_n, SetState::set_sim_new_n] {
+        set(&s, 0);
     }
     // waiting for the card, then its answer on the page
     page(&sh, 30, "SIM card lock");

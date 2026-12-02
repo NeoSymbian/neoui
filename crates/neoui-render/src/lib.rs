@@ -7,10 +7,13 @@
 extern crate alloc;
 
 mod home;
+mod island;
 pub mod keyboard;
 pub mod layer;
+pub mod lock;
 mod media;
 pub mod peek;
+mod reply;
 mod settings;
 mod suggest;
 mod tiles;
@@ -259,14 +262,19 @@ fn shade_note(key: &str, n: &Notification, clock: (u64, i32, bool)) -> ShadeNote
         ))),
         initials: n.initials.as_str().into(),
         tint: slint::Color::from_argb_encoded(0xff00_0000 | n.tint),
-        // an old record's own text; a 1.18 one's time as the shade writes it
+        // an old record's own text; a 1.18 one's time as the shade writes it; (TP6) a Chrono card's ticking time
         time: if n.when == 0 || !n.time.is_empty() {
             n.time.as_str().into()
+        } else if n.style == neoui_proto::page::style::CHRONO {
+            neoui_proto::shade::chrono_text(n.when, now).into()
         } else {
             neoui_proto::shade::when_text(n.when, now, offset, h24).into()
         },
         expanded: true,
         progress: n.progress.map_or(-1.0, |p| f32::from(p) / 100.0),
+        style: i32::from(n.style),
+        sticky: n.flags & neoui_proto::page::NOTIFY_STICKY != 0,
+        inline_reply: false,
         section: "".into(),
         count: 1,
         open: false,
@@ -373,6 +381,11 @@ pub struct Renderer {
     /// when the last [`Renderer::cancel_touch`] ran, while its second exit is due, and the touches held until then
     cancelled_at: Option<u64>,
     held: Vec<InputEvent>,
+    /// (TP8, TP9) the lock screen's, PIN pad's and PIN dialog's events
+    lock: lock::Events,
+    /// (TP6) the island's rows and taps; (TP4) the inline reply's apps and sent replies
+    island: island::State,
+    reply: reply::State,
 }
 
 /// Slint's lines for a scrolled list's frame (smooth-ui S2d): the rows of `list` outside `draw` were moved into place
@@ -525,6 +538,9 @@ impl Renderer {
         let home = home::wire(&ui, edited.clone());
         let tiles = tiles::wire(&ui, edited.clone());
         let media = media::wire(&ui);
+        let lock = lock::wire(&ui);
+        let island = island::wire(&ui);
+        let reply = reply::wire(&ui, banner.clone(), shade_rows.clone());
         Ok(Self {
             window,
             ui,
@@ -559,6 +575,9 @@ impl Renderer {
             now_ms,
             cancelled_at: None,
             held: Vec::new(),
+            lock,
+            island,
+            reply,
         })
     }
 
@@ -803,7 +822,7 @@ impl Renderer {
             0 if focus.get_open() => focus.get_mode(),
             m => m,
         };
-        mode == 3 && self.keyboard_h() > 0
+        (mode == 3 && self.keyboard_h() > 0) || self.lock_pin_up() // (TP9)
     }
 
     /// The user put the keyboard away with the toolbar's keyboard button: the app in front gets its body back.
@@ -921,6 +940,7 @@ impl Renderer {
                         .is_some_and(|(k, g)| k == key && *g == n.group)
                         && r.count > 1,
                     member: r.member,
+                    inline_reply: self.inline_reply(key),
                     ..shade_note(key, n, clock)
                 }
             })
@@ -928,10 +948,14 @@ impl Renderer {
         // the banner's card as it is now (gone from the shade: the banner goes too)
         let shown = self.banner.borrow().clone();
         match shown.and_then(|(k, id)| list.iter().find(|(lk, n)| *lk == k && n.id == id)) {
-            Some((k, n)) => self.ui.set_banner(shade_note(k, n, clock)),
+            Some((k, n)) => self.ui.set_banner(ShadeNote {
+                inline_reply: self.inline_reply(k),
+                ..shade_note(k, n, clock)
+            }),
             None => {
                 *self.banner.borrow_mut() = None;
                 self.ui.set_banner_shown(false);
+                self.close_reply();
             }
         }
         *self.shade_rows.borrow_mut() = rows
@@ -954,6 +978,7 @@ impl Renderer {
     pub fn set_banner(&mut self, card: Option<(&str, u32)>) {
         *self.banner.borrow_mut() = card.map(|(k, id)| (k.into(), id));
         self.ui.set_banner_shown(card.is_some());
+        self.close_reply();
         self.lay_out_notes();
     }
 
@@ -961,6 +986,17 @@ impl Renderer {
     #[must_use]
     pub fn banner_shown(&self) -> bool {
         self.ui.get_banner_shown()
+    }
+
+    /// (TP5) The banner shows app `key`'s card `id`.
+    #[must_use]
+    pub fn banner_shows(&self, key: &str, id: u32) -> bool {
+        self.banner_shown()
+            && self
+                .banner
+                .borrow()
+                .as_ref()
+                .is_some_and(|(k, i)| k == key && *i == id)
     }
 
     /// (TP4) Do not disturb's moon in the status bar.
@@ -1130,7 +1166,12 @@ impl Renderer {
     /// Is the shade or a dialog open over the app area? The UI server neither composes the app's surface over it nor
     /// gives it the touches meanwhile.
     pub fn overlay_open(&self) -> bool {
-        self.ui.get_shade_open() || (self.ui.get_app_front() && self.ui.get_query_open())
+        // (TP4) the banner's reply field and its keyboard cover the app like the shade
+        self.ui.get_shade_open()
+            || (self.ui.get_app_front() && self.ui.get_query_open())
+            || self.replying()
+            || self.lock_shown() // (TP8)
+            || self.ui.global::<Lock>().get_dialog() // (TP9)
     }
 
     /// Show or hide the Power menu (the UI server opens it when Power is held).
@@ -1138,7 +1179,23 @@ impl Renderer {
         self.ui.set_power_open(open);
         if open {
             self.ui.set_shade_open(false); // from the shade's ⏻: one change, nothing under them in between
+        } else {
+            self.ui.set_power_backdrop(slint::Image::default()); // its memory goes with the sheet
         }
+    }
+
+    /// (POWER) What the v2 sheet lies over: the screen (`row(y, out)` fills screen row `y`), small and blurred.
+    pub fn set_power_backdrop(&mut self, w: usize, h: usize, row: impl FnMut(usize, &mut [u32])) {
+        // 2 dp blocks, blurred over about 7 dp (the board's 14 px blur)
+        let step = w.min(h) * 2 / 360;
+        let (mut rgb, bw, bh) = neoui_proto::power_menu::backdrop(w, h, step, row);
+        for _ in 0..2 {
+            neoui_proto::power_menu::blur(&mut rgb, bw, bh, 2);
+        }
+        let buf = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(
+            &rgb, bw as u32, bh as u32,
+        );
+        self.ui.set_power_backdrop(slint::Image::from_rgb8(buf));
     }
 
     /// The sound profiles the Power menu offers (id, name) and the active one.
