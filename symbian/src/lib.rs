@@ -318,6 +318,9 @@ fn main() -> i32 {
                                 };
                                 if let Some(c) = change {
                                     battery.display(set_screen(c, &mut host));
+                                    if c == screen::Change::Off {
+                                        ui.cancel_touch(); // nor does the shell's
+                                    }
                                     if c == screen::Change::Off
                                         && (core::mem::take(&mut to_app) | fingers.take())
                                     {
@@ -1090,6 +1093,9 @@ fn main() -> i32 {
             let hold = phone.in_call() || power_menu || host.front_awake();
             if let Some(c) = woke.or_else(|| scr.tick(ms, timeout, hold)) {
                 battery.display(set_screen(c, &mut host));
+                if c == screen::Change::Off {
+                    ui.cancel_touch(); // a sleeping touchscreen sends no lifts
+                }
                 if c == screen::Change::Off && (core::mem::take(&mut to_app) | fingers.take()) {
                     host.send(AppEvent::InputReset);
                 }
@@ -1180,6 +1186,14 @@ fn main() -> i32 {
             let (px, damage, render_us, mut copy_us) =
                 present(&mut ui, &mut frame, &display, &perf, !fading);
             keyboard::after_frame(&mut ui, &mut host);
+            // touches the render replayed (Renderer::cancel_touch) may have asked for these
+            for n in ui.take_nav() {
+                host.send_nav(n);
+            }
+            for key in ui.take_closed() {
+                dprintln!("neoui: app {} closed", key);
+                host.close(&key, time::millis());
+            }
             perf.shifts(ui.take_shifts());
             // (G2) the peek: the page over its target, then the gesture it settled onto, with no fade
             if let Some(p) = peek.as_mut() {

@@ -1455,6 +1455,17 @@ impl Renderer {
         // the pointer, so the next touches went there, even on another screen (W1: the Apps menu's taps went to
         // home's widgets). A second exit once it has arrived lets go of it; touches until then wait for it.
         self.cancelled_at = Some((self.now_ms)());
+        // the touch being taken over may be one of those: only the finished ones stay
+        let done = self.held.iter().rposition(|e| {
+            matches!(
+                e,
+                InputEvent::Touch {
+                    phase: TouchPhase::Up,
+                    ..
+                }
+            )
+        });
+        self.held.truncate(done.map_or(0, |i| i + 1));
     }
 
     /// The second exit of [`Renderer::cancel_touch`], once Slint has forwarded any press it held back, then the

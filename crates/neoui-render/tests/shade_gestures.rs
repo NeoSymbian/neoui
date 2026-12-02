@@ -54,6 +54,11 @@ fn edge_gestures_and_screen_off_close_the_shade() {
     r.gesture(Gesture::Home);
     common::frame(&mut r, &mut buf, w, "home from clock");
     assert!(!r.overlay_open());
+    assert_eq!(
+        r.screen(),
+        "clock",
+        "over an app too, Home only closes the shade"
+    );
 
     // the screen goes off: the shade closes, and opens again at its first stop without the sheet
     r.show("home", "");
