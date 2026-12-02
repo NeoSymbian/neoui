@@ -104,7 +104,7 @@ pub fn clears_data(key: &str) -> bool {
 /// hidden for it, and the `clear_scope` each offers once it registered with the clear capability
 /// (`settings_app::wire::scope`). Any other app is measured by the shell itself (its EXE and private folder) and is
 /// never started for a size: a 1.19 app's normal startup (Files' index, Contacts' migration) would change what it
-/// measures. Clock, Calendar, Files, Browser, Phone and Messages join when their own repos land their owners.
+/// measures. Messages joins when MODEMD can delete every message (`scope::SMS`).
 #[must_use]
 pub fn owner_scope(key: &str) -> Option<u32> {
     use crate::settings_app::wire::scope;
@@ -113,6 +113,15 @@ pub fn owner_scope(key: &str) -> Option<u32> {
         "devtools" => Some(scope::LOGS),
         // nothing kept: the screen and the ESHELL session go with the process
         "terminal" => Some(0),
+        // the call history, cleared through MODEMD (phone#13)
+        "phone" => Some(scope::CALL_LOG),
+        // recents, favourites and the index; the files themselves stay (files#19)
+        "files" => Some(scope::CACHE | scope::FILES_INDEX),
+        // datetime_core::owner (datetime#2)
+        "clock" => Some(scope::CLOCK | scope::PREFERENCES),
+        "calendar" => Some(scope::CALENDAR | scope::PREFERENCES),
+        // history, cookies, site storage, cache; bookmarks and downloads stay (browser#19)
+        "browser" => Some(scope::BROWSER),
         _ => None,
     }
 }
@@ -307,11 +316,15 @@ mod tests {
             assert!(listed().any(|l| l.key == a.key), "{}", a.key);
             assert!(a.key != "kit", "the kit shares the bridge's SID");
         }
+        use crate::settings_app::wire::scope;
+        assert_eq!(owner_scope("phone"), Some(scope::CALL_LOG));
         assert_eq!(
             owner_scope("files"),
-            None,
-            "a 1.19 app is never started for a size"
+            Some(scope::CACHE | scope::FILES_INDEX)
         );
+        assert_eq!(owner_scope("browser"), Some(scope::BROWSER));
+        assert_eq!(owner_scope("messages"), None, "no SMS clear in MODEMD yet");
+        assert_eq!(owner_scope("dtsrv"), None, "a service has no owner");
     }
 
     /// Every app the shell's Apps menu shows that is a process here has the same name there (ui/screens/menu.slint);
