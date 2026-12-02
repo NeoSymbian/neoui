@@ -15,8 +15,9 @@ fn long_press_only_when_held_still() {
     r.show("home", "");
     common::frame(&mut r, &mut buf, w, "home");
     let calm = buf.clone();
-    // the empty part of page 0, between the music card and the page dots
-    let (x, y) = (540, 1680);
+    // the empty part of page 0, between the date and the agenda card (1680, once empty, is the music card now: the
+    // last press opened Music, through the grab a cancelled press left behind, and passed for a long press)
+    let (x, y) = (540, 560);
     let touch = |r: &mut neoui_render::Renderer, y: i32, phase| {
         r.dispatch(InputEvent::Touch { id: 0, x, y, phase });
     };
@@ -44,6 +45,28 @@ fn long_press_only_when_held_still() {
     );
     touch(&mut r, y, TouchPhase::Up);
     common::frame(&mut r, &mut buf, w, "taken over, released");
+
+    // two take-overs within Slint's 100 ms (two quick page slides): the second press, held until the first's second
+    // exit, is cancelled too and never reaches home (it used to be replayed and held: the menu opened)
+    touch(&mut r, y, TouchPhase::Down);
+    r.cancel_touch();
+    common::advance(30);
+    r.render(&mut buf, w as usize);
+    touch(&mut r, y, TouchPhase::Down);
+    touch(&mut r, y + 1, TouchPhase::Move);
+    r.cancel_touch();
+    for _ in 0..50 {
+        common::advance(17);
+        r.render(&mut buf, w as usize);
+    }
+    common::frame(&mut r, &mut buf, w, "twice taken over");
+    assert_eq!(
+        differ(&buf, &calm),
+        0,
+        "a press taken over during a hold opens nothing"
+    );
+    touch(&mut r, y + 1, TouchPhase::Up);
+    common::frame(&mut r, &mut buf, w, "twice taken over, released");
 
     // held still: the menu
     touch(&mut r, y, TouchPhase::Down);

@@ -63,6 +63,20 @@ impl Gesture {
     }
 }
 
+/// The edges that take gestures in `nav.mode` `mode` (Buttons, 0, has none: D18): home keeps its sides for its pages
+/// (N9's right edge is Open apps there), except under the `shade`, which Back closes; `top` adds the status bar's drag
+/// down over an app (G4), never while the shade is open.
+#[must_use]
+pub fn live_edges(mode: i32, home: bool, shade: bool, top: bool) -> &'static [Edge] {
+    match (mode, home && !shade, top && !shade) {
+        (0, _, _) => &[],
+        (2, true, _) => &[Edge::Right, Edge::Bottom],
+        (_, true, _) => &[Edge::Bottom],
+        (_, _, true) => &[Edge::Left, Edge::Right, Edge::Bottom, Edge::Top],
+        _ => &[Edge::Left, Edge::Right, Edge::Bottom],
+    }
+}
+
 /// What the server does with the touch it just fed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -243,6 +257,15 @@ impl Recognizer {
             self.state,
             State::Held { .. } | State::Tracking { .. } | State::Along { .. }
         )
+    }
+
+    /// (G2) The touch is a Thumb move along the bottom band (its `Track`s are the previous / next app's, not a swipe
+    /// up from it): how far it went (px, rightwards positive).
+    pub fn along_dx(&self) -> Option<i32> {
+        match self.state {
+            State::Along { dx, .. } => Some(dx),
+            _ => None,
+        }
     }
 
     /// Forget the touch in progress (the screen changed under it): the server drops what it held, and the rest of
@@ -740,6 +763,16 @@ mod tests {
             ],
         );
         assert_eq!(next, Step::Commit(Gesture::NextApp));
+        // (G2) the server tells a move along the band from a swipe up by the state, not the Track
+        r.feed(Down, 300, 2150, 0, ALL);
+        r.feed(Move, 340, 2150, 50, ALL);
+        assert_eq!(r.along_dx(), Some(40));
+        r.feed(Up, 340, 2150, 60, ALL);
+        assert_eq!(r.along_dx(), None);
+        r.feed(Down, 300, 2150, 0, ALL);
+        r.feed(Move, 300, 2100, 50, ALL);
+        assert_eq!(r.along_dx(), None, "up from the band");
+        r.feed(Up, 300, 2100, 60, ALL);
         let short = run(
             &mut r,
             &[
