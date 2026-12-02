@@ -1250,6 +1250,16 @@ impl Host {
         {
             self.set_front(None);
         }
+        for app in &gone {
+            // nothing would end an exited app's ongoing cards or its island activities (a replacement keeps them)
+            if self.apps.find(|a| a.key == app.key).is_none() {
+                if neoui_proto::page::end_ongoing(&mut self.notifications, &app.key) {
+                    dprintln!("neoui: ongoing cards of {} end", app.key);
+                    self.notes_changed = true;
+                }
+                self.end_activities(app.key);
+            }
+        }
         gone.iter()
             .map(|app| {
                 let (t, r) = app.process.exit_info().unwrap_or((0, 0));
