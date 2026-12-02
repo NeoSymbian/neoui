@@ -1162,6 +1162,14 @@ fn every_page() {
     sh.shoot("set2-lock-sheet");
     s.set_sheet(SharedString::new());
     s.set_lock_pin_set(false);
+    // (O2) a language picked while the app runs redraws its @tr strings (the preview's "Swipe up to unlock" has an
+    // Armenian msgstr), and English comes back
+    s.set_nav_mode(0);
+    let en = sh.draw();
+    slint::select_bundled_translation("hy").expect("hy");
+    assert_ne!(sh.draw(), en, "Armenian redraws the page");
+    slint::select_bundled_translation("en").expect("en");
+    assert_eq!(sh.draw(), en, "English again");
     s.set_nav_mode(1);
 
     // TP4: Panel & notifications (tp-settings), Notifications (set2-notifications), Messages' page with its channels

@@ -839,11 +839,11 @@ msgstr ""
 msgid "The SIM doesn't say how many attempts are left."
 msgstr ""
 
-msgid "1 attempt left."
-msgstr ""
-
-msgid "{} attempts left."
-msgstr ""
+msgid "{n} attempt left."
+msgid_plural "{n} attempts left."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
 
 msgid "Current PIN"
 msgstr ""
@@ -1025,6 +1025,11 @@ msgstr ""
 msgid "In the phone's ROM."
 msgstr ""
 
+msgid "Open"
+msgstr ""
+
+# the Wi-Fi security choice (no password), not the verb
+msgctxt "Wi-Fi security"
 msgid "Open"
 msgstr ""
 

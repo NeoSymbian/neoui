@@ -120,7 +120,7 @@ export component SimPinSheet inherits Sheet {
         padding-right: 20 * Theme.dp;
         spacing: 14 * Theme.dp;
         Text {
-            text: @tr("{} A wrong PIN uses one; with none left the SIM needs your carrier's PUK, which Settings can't enter.", SetState.sim-attempts == "" ? @tr("The SIM doesn't say how many attempts are left.") : SetState.sim-attempts == "1" ? @tr("1 attempt left.") : @tr("{} attempts left.", SetState.sim-attempts));
+            text: @tr("{} A wrong PIN uses one; with none left the SIM needs your carrier's PUK, which Settings can't enter.", SetState.sim-attempts == "" ? @tr("The SIM doesn't say how many attempts are left.") : @tr("{n} attempt left." | "{n} attempts left." % SetState.sim-attempts.to-float()));
             font-size: Theme.font-label;
             color: Theme.text-secondary;
             wrap: word-wrap;

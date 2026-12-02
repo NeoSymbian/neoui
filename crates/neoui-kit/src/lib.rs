@@ -20,7 +20,7 @@ pub fn ui_dir() -> PathBuf {
     ui.canonicalize().unwrap_or(ui)
 }
 
-/// (O2) neoui's translations, `po/<lang>/neoui.po` (gettext, no msgctxt), copied for the crate being built as
+/// (O2) neoui's translations, `po/<lang>/neoui.po` (gettext; a msgctxt only for an explicit `@tr("ctx" => …)`), copied for the crate being built as
 /// slint-build expects them: `$OUT_DIR/po/<lang>/LC_MESSAGES/$CARGO_PKG_NAME.po` (its domain is the crate's name).
 /// One source for every crate, so the kit's strings are translated in every app. Call from a build script.
 pub fn translations_dir() -> PathBuf {
@@ -109,8 +109,9 @@ mod tests {
         }
     }
 
-    /// A po file's msgids (continuation lines joined, the header's empty one left out); panics on a msgctxt, which
-    /// `DefaultTranslationContext::None`'s lookups would never match.
+    /// A po file's entries as the `@tr(` call that looks each up: `@tr("id"`, or `@tr("ctx" => "id"` for one with a
+    /// msgctxt (continuation lines joined, the header left out). Contexts are off by default
+    /// (`DefaultTranslationContext::None`), so a msgctxt matches only an explicit one.
     fn msgids(po: &std::path::Path) -> std::collections::BTreeSet<String> {
         let text = std::fs::read_to_string(po).unwrap();
         let unq = |s: &str| {
@@ -119,18 +120,25 @@ mod tests {
                 .unwrap_or(s)
                 .to_owned()
         };
-        let (mut ids, mut cur): (_, Option<String>) = (std::collections::BTreeSet::new(), None);
+        let key = |ctx: Option<String>, id: String| match ctx {
+            _ if id.is_empty() => None,
+            Some(c) => Some(format!("@tr(\"{c}\" => \"{id}\"")),
+            None => Some(format!("@tr(\"{id}\"")),
+        };
+        let mut ids = std::collections::BTreeSet::new();
+        let (mut ctx, mut id): (Option<String>, Option<String>) = (None, None);
         for line in text.lines().map(str::trim) {
-            assert!(!line.starts_with("msgctxt"), "{}: no msgctxt", po.display());
-            if let Some(s) = line.strip_prefix("msgid ") {
-                cur = Some(unq(s));
-            } else if let (Some(c), true) = (cur.as_mut(), line.starts_with('"')) {
+            if let Some(s) = line.strip_prefix("msgctxt ") {
+                ctx = Some(unq(s));
+            } else if let Some(s) = line.strip_prefix("msgid ") {
+                id = Some(unq(s));
+            } else if let (Some(c), true) = (id.as_mut().or(ctx.as_mut()), line.starts_with('"')) {
                 c.push_str(&unq(line));
-            } else if let Some(c) = cur.take().filter(|c| !c.is_empty()) {
-                ids.insert(c);
+            } else if let Some(i) = id.take() {
+                ids.extend(key(ctx.take(), i));
             }
         }
-        ids.extend(cur.filter(|c| !c.is_empty()));
+        ids.extend(id.and_then(|i| key(ctx, i)));
         ids
     }
 
@@ -160,11 +168,8 @@ mod tests {
         let mut slint = String::new();
         slint_text(&ui, &mut slint);
         slint_text(&ui.join("../crates/settings-ui/ui"), &mut slint);
-        for id in &hy {
-            assert!(
-                slint.contains(&format!("@tr(\"{id}\"")),
-                "msgid {id:?} has no @tr"
-            );
+        for call in &hy {
+            assert!(slint.contains(call.as_str()), "msgid {call:?} has no @tr");
         }
     }
 }

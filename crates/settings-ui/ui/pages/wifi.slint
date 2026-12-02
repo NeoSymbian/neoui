@@ -174,7 +174,7 @@ export component WifiJoinSheet inherits Sheet {
         padding-right: 20 * Theme.dp;
         spacing: 14 * Theme.dp;
         Text {
-            text: @tr("Signal {} · {} · {} · channel {}", SetState.wifi-current.signal, SetState.wifi-current.secured ? @tr("Secured (WPA2/WPA3)") : @tr("Open"), SetState.wifi-current.band, SetState.wifi-current.channel);
+            text: @tr("Signal {} · {} · {} · channel {}", SetState.wifi-current.signal, SetState.wifi-current.secured ? @tr("Secured (WPA2/WPA3)") : @tr("Wi-Fi security" => "Open"), SetState.wifi-current.band, SetState.wifi-current.channel);
             font-size: Theme.font-label;
             color: Theme.text-secondary;
             wrap: word-wrap;

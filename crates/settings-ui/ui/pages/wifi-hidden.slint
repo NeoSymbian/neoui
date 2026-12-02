@@ -57,7 +57,7 @@ export component WifiHiddenPage inherits NeoList {
         HorizontalLayout {
             spacing: 10 * Theme.dp;
             Choice {
-                text: @tr("Open");
+                text: @tr("Wi-Fi security" => "Open");
                 on: !root.secured;
                 clicked => { root.secured = false; }
             }
