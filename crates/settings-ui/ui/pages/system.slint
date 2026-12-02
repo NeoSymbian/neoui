@@ -28,23 +28,23 @@ export global AppIcon {
 export component AppsPage inherits NeoList {
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: SetState.apps.length + " apps"; }
+        SectionHeader { text: @tr("{n} app" | "{n} apps" % SetState.apps.length); }
         for a[i] in SetState.apps: ListRow {
             value-bright: true;
             title: a.name;
             checked: SetState.found == "apps." + a.key;
-            subtitle: SetState.app-subs[i] != "" ? SetState.app-subs[i] : a.settings ? "ROM · has its own settings" : "ROM";
+            subtitle: SetState.app-subs[i] != "" ? SetState.app-subs[i] : a.settings ? @tr("ROM · has its own settings") : @tr("ROM");
             has-icon: true;
             icon: AppIcon.of(a.key, false);
             chevron: true;
             clicked => { SetState.act("app-detail", a.key); }
         }
 
-        SectionHeader { text: "Classic apps"; }
+        SectionHeader { text: @tr("Classic apps"); }
         for a in SetState.old-apps: ListRow {
             value-bright: true;
             title: a.name;
-            subtitle: "S60 app";
+            subtitle: @tr("S60 app");
             has-icon: true;
             icon: AppIcon.of(a.key, true);
             chevron: true;
@@ -54,10 +54,10 @@ export component AppsPage inherits NeoList {
             }
         }
         if SetState.old-total > SetState.old-apps.length: Note {
-            text: SetState.old-apps.length + " of " + SetState.old-total + " classic apps: the rest didn't fit in the Classic apps list either.";
+            text: @tr("{} of {} classic apps: the rest didn't fit in the Classic apps list either.", SetState.old-apps.length, SetState.old-total);
         }
         if SetState.old-ok && SetState.old-apps.length == 0: Note {
-            text: "Classic apps are listed once Classic apps has been opened since the phone started.";
+            text: @tr("Classic apps are listed once Classic apps has been opened since the phone started.");
         }
         // a button, not a row: search can't lead to it once old apps are listed
         if SetState.old-ok && SetState.old-apps.length == 0: HorizontalLayout {
@@ -65,17 +65,17 @@ export component AppsPage inherits NeoList {
             padding-right: Theme.margin;
             padding-bottom: 8 * Theme.dp;
             Button {
-                text: "Open Classic apps";
+                text: @tr("Open Classic apps");
                 primary: false;
                 clicked => { SetState.act("app-open", "classic"); }
             }
         }
-        if !SetState.old-ok: Note { text: "This UI server can't list classic apps."; }
+        if !SetState.old-ok: Note { text: @tr("This UI server can't list classic apps."); }
         ListRow {
             value-bright: true;
-            title: "Key pads for classic apps";
+            title: @tr("Key pads for classic apps");
             checked: SetState.found == "apps.oldapps";
-            subtitle: "Pads, buttons and vibration for S60 apps";
+            subtitle: @tr("Pads, buttons and vibration for S60 apps");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/keyboard.svg");
             chevron: true;
@@ -94,7 +94,7 @@ export component AppDetailPage inherits NeoList {
             height: 72 * Theme.dp;
             background: open.pressed ? Theme.pressed : transparent;
             accessible-role: button;
-            accessible-label: "Open " + SetState.app-current.name;
+            accessible-label: @tr("Open {}", SetState.app-current.name);
             accessible-action-default => { SetState.act("app-open", SetState.app-current.key); }
             open := TouchArea {
                 clicked => { SetState.act("app-open", SetState.app-current.key); }
@@ -128,7 +128,7 @@ export component AppDetailPage inherits NeoList {
                         overflow: elide;
                     }
                     Text {
-                        text: SetState.app-identity != "" ? SetState.app-identity : "In the phone's ROM";
+                        text: SetState.app-identity != "" ? SetState.app-identity : @tr("In the phone's ROM");
                         color: Theme.text-dim;
                         font-size: Theme.font-label;
                         overflow: elide;
@@ -136,10 +136,10 @@ export component AppDetailPage inherits NeoList {
                 }
             }
         }
-        if SetState.app-size-shown || SetState.app-clear != "": SectionHeader { text: "Storage"; }
+        if SetState.app-size-shown || SetState.app-clear != "": SectionHeader { text: @tr("Storage"); }
         if SetState.app-size-shown: ListRow {
             value-bright: true;
-            title: "Storage used";
+            title: @tr("Storage used");
             subtitle: SetState.app-size-sub;
             value: SetState.app-size;
             divider: SetState.app-clear != "";
@@ -147,34 +147,34 @@ export component AppDetailPage inherits NeoList {
         // what it deletes is in the question (app-clear)
         if SetState.app-clear != "": ListRow {
             value-bright: true;
-            title: "Clear data";
+            title: @tr("Clear data");
             danger: true;
             divider: false;
             clicked => { SetState.act("app-clear", SetState.app-current.key); }
         }
-        SectionHeader { text: "App"; }
+        SectionHeader { text: @tr("App"); }
         if SetState.app-current.settings: ListRow {
             value-bright: true;
-            title: "Open app settings";
-            subtitle: SetState.app-current.name + " settings";
+            title: @tr("Open app settings");
+            subtitle: @tr("{} settings", SetState.app-current.name);
             chevron: true;
             clicked => { SetState.act("app", SetState.app-current.key); }
         }
         if SetState.app-stoppable: ListRow {
             value-bright: true;
-            title: "Stop app";
+            title: @tr("Stop app");
             danger: SetState.app-running;
-            subtitle: SetState.app-running ? "Running · closes it now; what isn't saved is lost" : "Not running";
+            subtitle: SetState.app-running ? @tr("Running · closes it now; what isn't saved is lost") : @tr("Not running");
             divider: false;
             clicked => {
                 if SetState.app-running { SetState.act("app-stop", SetState.app-current.key); }
             }
         }
         // (SE4/D8) read only, last so the rows above keep their places: what the kernel lets it do
-        if SetState.app-perm-sub != "": SectionHeader { text: "Permissions"; }
+        if SetState.app-perm-sub != "": SectionHeader { text: @tr("Permissions"); }
         if SetState.app-perm-sub != "": ListRow {
             value-bright: true;
-            title: "Capabilities";
+            title: @tr("Capabilities");
             subtitle: SetState.app-perm-sub;
             value: SetState.app-perm;
             divider: false;
@@ -188,14 +188,14 @@ export component ResetPage inherits NeoList {
     VerticalLayout {
         alignment: start;
         Note {
-            text: "Each reset asks first, then restarts the phone. Contacts, messages, alarms, files and apps stay.";
+            text: @tr("Each reset asks first, then restarts the phone. Contacts, messages, alarms, files and apps stay.");
         }
-        SectionHeader { text: "Reset"; }
+        SectionHeader { text: @tr("Reset"); }
         ListRow {
             value-bright: true;
-            title: "Reset network settings";
+            title: @tr("Reset network settings");
             checked: SetState.found == "reset.network";
-            subtitle: "Wi-Fi networks · BT, APN not yet (D19)";
+            subtitle: @tr("Wi-Fi networks · BT, APN not yet (D19)");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/wifi.svg");
             chevron: true;
@@ -203,9 +203,9 @@ export component ResetPage inherits NeoList {
         }
         ListRow {
             value-bright: true;
-            title: "Reset settings";
+            title: @tr("Reset settings");
             checked: SetState.found == "reset.settings";
-            subtitle: "Back to defaults; sound profiles stay";
+            subtitle: @tr("Back to defaults; sound profiles stay");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/refresh.svg");
             chevron: true;
@@ -213,12 +213,12 @@ export component ResetPage inherits NeoList {
             clicked => { SetState.act("reset", "settings"); }
         }
 
-        SectionHeader { text: "Erase"; }
+        SectionHeader { text: @tr("Erase"); }
         ListRow {
             value-bright: true;
-            title: "Erase C:";
+            title: @tr("Erase C:");
             checked: SetState.found == "reset.erase";
-            subtitle: "Not yet (D19) · needs the recovery step";
+            subtitle: @tr("Not yet (D19) · needs the recovery step");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/phone_storage.svg");
             divider: false;
@@ -235,14 +235,14 @@ export component AppSheet inherits Sheet {
         padding-right: 20 * Theme.dp;
         spacing: 14 * Theme.dp;
         Text {
-            text: SetState.app-current.old ? "An S60 app, run by the Classic apps bridge." : "In the phone's ROM.";
+            text: SetState.app-current.old ? @tr("An S60 app, run by the Classic apps bridge.") : @tr("In the phone's ROM.");
             font-size: Theme.font-label;
             color: Theme.text-secondary;
             wrap: word-wrap;
         }
 
         Button {
-            text: "Open";
+            text: @tr("Open");
             clicked => {
                 SetState.act(SetState.app-current.old ? "old-open" : "app-open", SetState.app-current.key);
                 root.close();
@@ -250,7 +250,7 @@ export component AppSheet inherits Sheet {
         }
 
         if SetState.app-current.settings: Button {
-            text: "App settings";
+            text: @tr("App settings");
             primary: false;
             clicked => {
                 SetState.act("app", SetState.app-current.key);
@@ -258,7 +258,7 @@ export component AppSheet inherits Sheet {
             }
         }
         Button {
-            text: "Cancel";
+            text: @tr("Cancel");
             primary: false;
             clicked => { root.close(); }
         }
@@ -268,10 +268,10 @@ export component AppSheet inherits Sheet {
 export component OldAppsPage inherits NeoList {
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Vibration"; }
+        SectionHeader { text: @tr("Vibration"); }
         ListRow {
             value-bright: true;
-            title: "Key vibration";
+            title: @tr("Key vibration");
             checked: SetState.found == "pads.vibrate";
             has-switch: true;
             switch-on <=> SetState.pad-vibrate;
@@ -281,19 +281,19 @@ export component OldAppsPage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Vibration strength";
+            title: @tr("Vibration strength");
             checked: SetState.found == "pads.strength";
             subtitle: SetState.pad-strengths.length > SetState.pad-strength ? SetState.pad-strengths[SetState.pad-strength] : "";
             chevron: true;
             clicked => { SetState.sheet = "pad-strength"; }
         }
 
-        SectionHeader { text: "Pads"; }
+        SectionHeader { text: @tr("Pads"); }
         ListRow {
             value-bright: true;
-            title: "Default pad for new apps";
+            title: @tr("Default pad for new apps");
             checked: SetState.found == "pads.default";
-            subtitle: SetState.pad-default == 0 ? "Auto · games get Gamepad" : SetState.pad-defaults.length > SetState.pad-default ? SetState.pad-defaults[SetState.pad-default] : "";
+            subtitle: SetState.pad-default == 0 ? @tr("Auto · games get Gamepad") : SetState.pad-defaults.length > SetState.pad-default ? SetState.pad-defaults[SetState.pad-default] : "";
             chevron: true;
             clicked => { SetState.sheet = "pad-default"; }
         }
@@ -301,7 +301,7 @@ export component OldAppsPage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Gamepad directions";
+            title: @tr("Gamepad directions");
             checked: SetState.found == "pads.dirs";
             subtitle: SetState.pad-dirs-names.length > SetState.pad-dirs ? SetState.pad-dirs-names[SetState.pad-dirs] : "";
             chevron: true;
@@ -311,7 +311,7 @@ export component OldAppsPage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Gamepad A button";
+            title: @tr("Gamepad A button");
             checked: SetState.found == "pads.a";
             subtitle: SetState.pad-a-names.length > SetState.pad-a ? SetState.pad-a-names[SetState.pad-a] : "";
             chevron: true;
@@ -321,7 +321,7 @@ export component OldAppsPage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Gamepad B button";
+            title: @tr("Gamepad B button");
             checked: SetState.found == "pads.b";
             subtitle: SetState.pad-b-names.length > SetState.pad-b ? SetState.pad-b-names[SetState.pad-b] : "";
             chevron: true;
@@ -331,9 +331,9 @@ export component OldAppsPage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Left-handed gamepad";
+            title: @tr("Left-handed gamepad");
             checked: SetState.found == "pads.lefty";
-            subtitle: "Swaps the d-pad and the buttons";
+            subtitle: @tr("Swaps the d-pad and the buttons");
             has-switch: true;
             switch-on <=> SetState.pad-lefty;
             switch-toggled(v) => { SetState.act("legacy.pad.lefty", v ? "1" : "0"); }
@@ -342,9 +342,9 @@ export component OldAppsPage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Open games in the console";
+            title: @tr("Open games in the console");
             checked: SetState.found == "pads.console";
-            subtitle: "Landscape: d-pad left, buttons right";
+            subtitle: @tr("Landscape: d-pad left, buttons right");
             has-switch: true;
             switch-on <=> SetState.pad-console;
             switch-toggled(v) => { SetState.act("legacy.pad.console", v ? "1" : "0"); }
@@ -355,7 +355,7 @@ export component OldAppsPage inherits NeoList {
             background: reset.pressed ? Theme.pressed : transparent;
             Text {
                 x: Theme.margin + 4 * Theme.dp;
-                text: "Reset remembered pads";
+                text: @tr("Reset remembered pads");
                 color: Theme.danger;
                 font-size: Theme.font-body;
                 vertical-alignment: center;
@@ -371,23 +371,23 @@ export component OldAppsPage inherits NeoList {
 export component DeveloperPage inherits NeoList {
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Debugging"; }
+        SectionHeader { text: @tr("Debugging"); }
         ListRow {
             value-bright: true;
-            title: "USB debugging";
+            title: @tr("USB debugging");
             checked: SetState.found == "dev.usb";
-            subtitle: "Second USB port · phone.py sh";
+            subtitle: @tr("Second USB port · phone.py sh");
             has-switch: true;
             switch-on <=> SetState.usb-debugging;
             switch-toggled(v) => { SetState.act("developer.usb_debugging", v ? "1" : "0"); }
         }
 
-        SectionHeader { text: "Logs"; }
+        SectionHeader { text: @tr("Logs"); }
         ListRow {
             value-bright: true;
-            title: "Kernel log";
+            title: @tr("Kernel log");
             checked: SetState.found == "dev.log";
-            subtitle: "Live, in Dev tools › Console";
+            subtitle: @tr("Live, in Dev tools › Console");
             chevron: true;
             clicked => { SetState.act("devtools", "console"); }
         }
@@ -395,9 +395,9 @@ export component DeveloperPage inherits NeoList {
         ListRow {
 
             value-bright: true;
-            title: "Save logs";
+            title: @tr("Save logs");
             checked: SetState.found == "dev.save";
-            subtitle: "To E:\\logs (C:\\logs without E:), in Dev tools";
+            subtitle: @tr("To E:\\logs (C:\\logs without E:), in Dev tools");
             chevron: true;
             clicked => { SetState.act("devtools", "tools"); }
         }
@@ -405,32 +405,32 @@ export component DeveloperPage inherits NeoList {
         // D2: Dev tools can change it too; the app reads it back on open and resume
         if SetState.console-ok: ListRow {
             value-bright: true;
-            title: "Console overlay";
+            title: @tr("Console overlay");
             checked: SetState.found == "dev.console";
-            subtitle: "The kernel console over the screen";
+            subtitle: @tr("The kernel console over the screen");
             has-switch: true;
             switch-on <=> SetState.console-shown;
             switch-toggled(v) => { SetState.act("console", v ? "1" : "0"); }
         }
 
-        SectionHeader { text: "Input"; }
+        SectionHeader { text: @tr("Input"); }
         ListRow {
             value-bright: true;
-            title: "Show touches";
+            title: @tr("Show touches");
             checked: SetState.found == "dev.touches";
-            subtitle: "A dot under each finger";
+            subtitle: @tr("A dot under each finger");
             has-switch: true;
             switch-on <=> SetState.show-touches;
             switch-toggled(v) => { SetState.act("developer.show_touches", v ? "1" : "0"); }
             divider: false;
         }
 
-        SectionHeader { text: "Tools"; }
+        SectionHeader { text: @tr("Tools"); }
         ListRow {
             value-bright: true;
-            title: "Open Dev tools";
+            title: @tr("Open Dev tools");
             checked: SetState.found == "dev.tools";
-            subtitle: "Devices, the kernel log, processes, saving logs";
+            subtitle: @tr("Devices, the kernel log, processes, saving logs");
             has-icon: true;
             icon: AppIcon.of("devtools", false);
             chevron: true;
@@ -485,13 +485,13 @@ export component AboutPage inherits NeoList {
                     }
 
                     Text {
-                        text: "Developer preview · neoui";
+                        text: @tr("Developer preview · neoui");
                         color: Theme.text-secondary;
                         font-size: Theme.font-body;
                     }
 
                     Text {
-                        text: "EKA2 on AArch64 (ILP32) · 2010 user side";
+                        text: @tr("EKA2 on AArch64 (ILP32) · 2010 user side");
                         color: Theme.text-dim;
                         font-size: Theme.font-label;
                     }
@@ -500,13 +500,13 @@ export component AboutPage inherits NeoList {
 
             // set2-about: 36 dp key/value rows, the build lines close together
             VerticalLayout {
-                for kv in [["Model", "Pixel 3a XL (bonito)"], ["Kernel", "EKA2, AArch64 ILP32"], ["User side", "Symbian^3 (2010), ARMv8-A"], ["UI", "neoui (Rust + Slint)"]]: AboutRow {
+                for kv in [[@tr("Model"), "Pixel 3a XL (bonito)"], [@tr("Kernel"), "EKA2, AArch64 ILP32"], [@tr("User side"), "Symbian^3 (2010), ARMv8-A"], [@tr("UI"), "neoui (Rust + Slint)"]]: AboutRow {
                     key: kv[0];
                     value: kv[1];
                 }
                 // D2: the booted A/B slot, only when the kernel read it
                 if SetState.slot != "": AboutRow {
-                    key: "Active slot";
+                    key: @tr("Active slot");
                     value: SetState.slot;
                 }
             }
@@ -516,7 +516,7 @@ export component AboutPage inherits NeoList {
                 padding-right: 4 * Theme.dp;
                 spacing: 3 * Theme.dp;
                 Text {
-                    text: "Build";
+                    text: @tr("Build");
                     color: Theme.text-dim;
                     font-size: Theme.font-label;
                 }
@@ -532,24 +532,24 @@ export component AboutPage inherits NeoList {
 
         ListRow {
             value-bright: true;
-            title: "Licences";
+            title: @tr("Licences");
             checked: SetState.found == "about.licences";
-            subtitle: "Apache-2.0 · EPL · GPL-3.0 (Slint) · fonts";
+            subtitle: @tr("Apache-2.0 · EPL · GPL-3.0 (Slint) · fonts");
             chevron: true;
             clicked => { SetState.act("open", "16"); }
         }
         // D18: no update feed or signed release metadata exists, so it never checks; the slot as D2 read it
         ListRow {
             value-bright: true;
-            title: "Check for updates";
+            title: @tr("Check for updates");
             checked: SetState.found == "about.updates";
-            subtitle: (SetState.slot != "" ? "Slot " + SetState.slot : "Slot unavailable") + " · Update service unavailable";
+            subtitle: SetState.slot != "" ? @tr("Slot {} · Update service unavailable", SetState.slot) : @tr("Slot unavailable · Update service unavailable");
         }
         ListRow {
             value-bright: true;
-            title: "Reset";
+            title: @tr("Reset");
             checked: SetState.found == "about.reset";
-            subtitle: "Network settings, settings";
+            subtitle: @tr("Network settings, settings");
             chevron: true;
             divider: false;
             clicked => { SetState.act("open", "22"); }

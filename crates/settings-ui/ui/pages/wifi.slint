@@ -11,9 +11,9 @@ export component WifiPage inherits NeoList {
         alignment: start;
         ListRow {
             value-bright: true;
-            title: "Wi-Fi";
+            title: @tr("Wi-Fi");
             checked: SetState.found == "wifi.switch";
-            subtitle: !SetState.wifi ? "Off" : SetState.wifi-link.connected ? "Connected to " + SetState.wifi-link.name : "Not connected";
+            subtitle: !SetState.wifi ? @tr("Off") : SetState.wifi-link.connected ? @tr("Connected to {}", SetState.wifi-link.name) : @tr("Not connected");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/wifi.svg");
             has-switch: true;
@@ -21,7 +21,7 @@ export component WifiPage inherits NeoList {
             switch-toggled(v) => { SetState.act("radio.wifi", v ? "1" : "0"); }
         }
 
-        if SetState.wifi && SetState.wifi-link.shown: SectionHeader { text: "Current network"; }
+        if SetState.wifi && SetState.wifi-link.shown: SectionHeader { text: @tr("Current network"); }
         if SetState.wifi && SetState.wifi-link.shown: ListRow {
             value-bright: true;
             title: SetState.wifi-link.name;
@@ -45,13 +45,13 @@ export component WifiPage inherits NeoList {
             SectionHeader {
                 y: parent.height - self.height;
                 width: parent.width;
-                text: "Available networks";
+                text: @tr("Available networks");
             }
 
             Text {
                 x: parent.width - self.width - 56 * Theme.dp;
                 y: parent.height - self.height - 6 * Theme.dp;
-                text: SetState.wifi-scanning ? "Searching…" : "";
+                text: SetState.wifi-scanning ? @tr("Searching…") : "";
                 color: Theme.text-dim;
                 font-size: Theme.font-status;
             }
@@ -95,17 +95,17 @@ export component WifiPage inherits NeoList {
         }
 
         if SetState.wifi && SetState.wifi-networks.length == 0: Note {
-            text: SetState.wifi-scanning ? "Looking for networks…" : "No networks found. Tap refresh to search again.";
+            text: SetState.wifi-scanning ? @tr("Looking for networks…") : @tr("No networks found. Tap refresh to search again.");
         }
         if SetState.wifi && SetState.wifi-hidden > 0: Note {
-            text: SetState.wifi-hidden == 1 ? "1 hidden network nearby" : SetState.wifi-hidden + " hidden networks nearby";
+            text: @tr("{n} hidden network nearby" | "{n} hidden networks nearby" % SetState.wifi-hidden);
         }
         // D12: joining one needs a directed scan the driver doesn't do yet
         if SetState.wifi: ListRow {
             value-bright: true;
-            title: "Add hidden network";
+            title: @tr("Add hidden network");
             checked: SetState.found == "wifi.hidden";
-            subtitle: "Not yet (D12)";
+            subtitle: @tr("Not yet (D12)");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/add.svg");
             chevron: true;
@@ -116,7 +116,7 @@ export component WifiPage inherits NeoList {
             padding-right: Theme.margin + 4 * Theme.dp;
             min-height: 64 * Theme.dp;
             Text {
-                text: "Turn on Wi-Fi to see available networks.";
+                text: @tr("Turn on Wi-Fi to see available networks.");
                 color: Theme.text-secondary;
                 font-size: Theme.font-body;
                 vertical-alignment: center;
@@ -125,7 +125,7 @@ export component WifiPage inherits NeoList {
         }
         if SetState.wifi-saved-ok: ListRow {
             value-bright: true;
-            title: "Saved networks";
+            title: @tr("Saved networks");
             checked: SetState.found == "wifi.saved";
             value: SetState.wifi-saved.length;
             chevron: true;
@@ -140,7 +140,7 @@ export component WifiPage inherits NeoList {
 export component WifiSavedPage inherits NeoList {
     VerticalLayout {
         alignment: start;
-        Note { text: "The phone rejoins these networks when it sees them. It keeps each network's key, never the password."; }
+        Note { text: @tr("The phone rejoins these networks when it sees them. It keeps each network's key, never the password."); }
         for net[i] in SetState.wifi-saved: ListRow {
             value-bright: true;
             title: net.name;
@@ -151,13 +151,13 @@ export component WifiSavedPage inherits NeoList {
             icon-tint: net.connected ? Theme.accent : Theme.text-secondary;
             has-badge: true;
             badge: @image-url("@neoui/icons/sys/lock.svg");
-            pill: "Forget";
+            pill: @tr("Forget");
             pill-clicked => { SetState.act("wifi-saved-forget", i); }
             clicked => { SetState.act("wifi-saved-forget", i); }
         }
-        if SetState.wifi-saved-ok && SetState.wifi-saved.length == 0: Note { text: "No saved networks. A network is saved once the phone joins it with its password."; }
-        if !SetState.wifi-saved-ok: Note { text: "The Wi-Fi service here is too old to list its networks."; }
-        Note { text: "Stored in C:\\private\\e0004002\\wifi.dat"; }
+        if SetState.wifi-saved-ok && SetState.wifi-saved.length == 0: Note { text: @tr("No saved networks. A network is saved once the phone joins it with its password."); }
+        if !SetState.wifi-saved-ok: Note { text: @tr("The Wi-Fi service here is too old to list its networks."); }
+        Note { text: @tr("Stored in C:\\private\\e0004002\\wifi.dat"); }
     }
 }
 
@@ -174,14 +174,14 @@ export component WifiJoinSheet inherits Sheet {
         padding-right: 20 * Theme.dp;
         spacing: 14 * Theme.dp;
         Text {
-            text: "Signal " + SetState.wifi-current.signal + " · " + (SetState.wifi-current.secured ? "Secured (WPA2/WPA3)" : "Open") + " · " + SetState.wifi-current.band + " · channel " + SetState.wifi-current.channel;
+            text: @tr("Signal {} · {} · {} · channel {}", SetState.wifi-current.signal, SetState.wifi-current.secured ? @tr("Secured (WPA2/WPA3)") : @tr("Open"), SetState.wifi-current.band, SetState.wifi-current.channel);
             font-size: Theme.font-label;
             color: Theme.text-secondary;
             wrap: word-wrap;
         }
 
         if SetState.wifi-current.secured: TextField {
-            placeholder: "Password";
+            placeholder: @tr("Password");
             password: true;
             autofocus: true;
             text <=> SetState.password;
@@ -201,7 +201,7 @@ export component WifiJoinSheet inherits Sheet {
         HorizontalLayout {
             spacing: 12 * Theme.dp;
             Button {
-                text: "Cancel";
+                text: @tr("Cancel");
                 primary: false;
                 clicked => {
                     root.close();
@@ -209,7 +209,7 @@ export component WifiJoinSheet inherits Sheet {
             }
 
             Button {
-                text: SetState.wifi-join == 2 ? "Connected" : SetState.wifi-join == 1 ? "Connecting…" : "Connect";
+                text: SetState.wifi-join == 2 ? @tr("Connected") : SetState.wifi-join == 1 ? @tr("Connecting…") : @tr("Connect");
                 enabled: SetState.wifi-join == 0;
                 clicked => {
                     root.tried = true;
@@ -255,7 +255,7 @@ export component WifiDetailsSheet inherits Sheet {
             padding-top: 8 * Theme.dp;
             spacing: 12 * Theme.dp;
             Button {
-                text: "Forget";
+                text: @tr("Forget");
                 primary: false;
                 clicked => {
                     SetState.act("wifi-forget", "");
@@ -264,14 +264,14 @@ export component WifiDetailsSheet inherits Sheet {
             }
 
             if SetState.wifi-link.sign-in: Button {
-                text: "Sign in";
+                text: @tr("Sign in");
                 clicked => {
                     SetState.act("wifi-sign-in", "");
                     root.close();
                 }
             }
             Button {
-                text: SetState.wifi-link.connected ? "Disconnect" : "Cancel";
+                text: SetState.wifi-link.connected ? @tr("Disconnect") : @tr("Cancel");
                 primary: !SetState.wifi-link.sign-in;
                 clicked => {
                     if SetState.wifi-link.connected {

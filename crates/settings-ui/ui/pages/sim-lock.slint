@@ -9,9 +9,9 @@ export component SimLockPage inherits NeoList {
     VerticalLayout {
         alignment: start;
         ListRow {
-            title: "Use SIM PIN";
+            title: @tr("Use SIM PIN");
             checked: SetState.found == "sim.pin";
-            subtitle: SetState.sim-can-toggle ? "Ask for the PIN when the phone starts" : SetState.sim-lock-text;
+            subtitle: SetState.sim-can-toggle ? @tr("Ask for the PIN when the phone starts") : SetState.sim-lock-text;
             has-switch: SetState.sim-can-toggle;
             switch-on <=> SetState.sim-pin-on;
             // the switch shows the card's state until the card confirms the change: the sheet asks for the PIN
@@ -23,20 +23,20 @@ export component SimLockPage inherits NeoList {
         }
 
         ListRow {
-            title: "Change SIM PIN";
+            title: @tr("Change SIM PIN");
             checked: SetState.found == "sim.change";
-            subtitle: SetState.sim-can-change ? "4 to 8 digits" : SetState.sim-can-toggle ? "Turn on Use SIM PIN first" : SetState.sim-lock-text;
+            subtitle: SetState.sim-can-change ? @tr("4 to 8 digits") : SetState.sim-can-toggle ? @tr("Turn on Use SIM PIN first") : SetState.sim-lock-text;
             chevron: SetState.sim-can-change;
             clicked => { SetState.act("sim-change", ""); }
         }
 
         ListRow {
-            title: "PIN attempts left";
+            title: @tr("PIN attempts left");
             checked: SetState.found == "sim.attempts";
-            value: SetState.sim-attempts == "" ? "Unknown" : SetState.sim-attempts;
+            value: SetState.sim-attempts == "" ? @tr("Unknown") : SetState.sim-attempts;
         }
 
-        if SetState.sim-busy: Note { text: "Waiting for the SIM's answer…"; }
+        if SetState.sim-busy: Note { text: @tr("Waiting for the SIM's answer…"); }
         if !SetState.sim-busy && SetState.sim-outcome != "": Note { text: SetState.sim-outcome; }
         Note { text: SetState.sim-note; }
     }
@@ -114,13 +114,13 @@ export component SimPinSheet inherits Sheet {
     in property <length> kb;
     title-start: true;
     title-large: true;
-    title: root.change ? "Change SIM PIN" : SetState.sim-want-on ? "Turn on SIM PIN" : "Turn off SIM PIN";
+    title: root.change ? @tr("Change SIM PIN") : SetState.sim-want-on ? @tr("Turn on SIM PIN") : @tr("Turn off SIM PIN");
     VerticalLayout {
         padding-left: 20 * Theme.dp;
         padding-right: 20 * Theme.dp;
         spacing: 14 * Theme.dp;
         Text {
-            text: (SetState.sim-attempts == "" ? "The SIM doesn't say how many attempts are left." : SetState.sim-attempts == "1" ? "1 attempt left." : SetState.sim-attempts + " attempts left.") + " A wrong PIN uses one; with none left the SIM needs your carrier's PUK, which Settings can't enter.";
+            text: @tr("{} A wrong PIN uses one; with none left the SIM needs your carrier's PUK, which Settings can't enter.", SetState.sim-attempts == "" ? @tr("The SIM doesn't say how many attempts are left.") : SetState.sim-attempts == "1" ? @tr("1 attempt left.") : @tr("{} attempts left.", SetState.sim-attempts));
             font-size: Theme.font-label;
             color: Theme.text-secondary;
             wrap: word-wrap;
@@ -129,22 +129,22 @@ export component SimPinSheet inherits Sheet {
         PinField {
             field: "old";
             count: SetState.sim-old-n;
-            placeholder: root.change ? "Current PIN" : "SIM PIN";
+            placeholder: root.change ? @tr("Current PIN") : @tr("SIM PIN");
             autofocus: true;
-            accessible-label: root.change ? "Current SIM PIN" : "SIM PIN";
+            accessible-label: root.change ? @tr("Current SIM PIN") : @tr("SIM PIN");
         }
 
         if root.change: PinField {
             field: "new";
             count: SetState.sim-new-n;
-            placeholder: "New PIN (4 to 8 digits)";
-            accessible-label: "New SIM PIN";
+            placeholder: @tr("New PIN (4 to 8 digits)");
+            accessible-label: @tr("New SIM PIN");
         }
         if root.change: PinField {
             field: "again";
             count: SetState.sim-again-n;
-            placeholder: "New PIN again";
-            accessible-label: "New SIM PIN again";
+            placeholder: @tr("New PIN again");
+            accessible-label: @tr("New SIM PIN again");
         }
         if SetState.sim-warning != "" || SetState.sim-outcome != "": Text {
             text: SetState.sim-warning != "" ? SetState.sim-warning : SetState.sim-outcome;
@@ -155,7 +155,7 @@ export component SimPinSheet inherits Sheet {
         HorizontalLayout {
             spacing: 12 * Theme.dp;
             Button {
-                text: "Cancel";
+                text: @tr("Cancel");
                 primary: false;
                 clicked => {
                     SetState.act("sim-cancel", "");
@@ -164,7 +164,7 @@ export component SimPinSheet inherits Sheet {
             }
 
             Button {
-                text: SetState.sim-busy ? "Checking…" : root.change ? "Change" : SetState.sim-want-on ? "Turn on" : "Turn off";
+                text: SetState.sim-busy ? @tr("Checking…") : root.change ? @tr("Change") : SetState.sim-want-on ? @tr("Turn on") : @tr("Turn off");
                 enabled: !SetState.sim-busy;
                 clicked => { SetState.act("sim-submit", ""); }
             }

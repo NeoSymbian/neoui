@@ -53,10 +53,10 @@ export component SettingsApp inherits Window {
         has-back: SetState.page != 0;
         // the root searches every page's rows (set2-search); ⋮ switches the root between the list and the grid
         search: SetState.page == 0;
-        search-placeholder: "Search settings";
+        search-placeholder: @tr("Search settings");
         searching <=> SetState.searching;
         query <=> SetState.query;
-        menu: SetState.page == 0 ? [SetState.root-grid ? "View as list" : "View as grid"] : [];
+        menu: SetState.page == 0 ? [SetState.root-grid ? @tr("View as list") : @tr("View as grid")] : [];
         tap-to-top: false;
         alt: true;
         back => {
@@ -133,8 +133,8 @@ export component SettingsApp inherits Window {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Lock screen style";
-        choices: ["None", "Swipe"];
+        title: @tr("Lock screen style");
+        choices: [@tr("None"), @tr("Swipe")];
         current: SetState.lock-on ? 1 : 0;
         chosen(i) => {
             SetState.sheet = "";
@@ -145,8 +145,8 @@ export component SettingsApp inherits Window {
     if SetState.sheet == "lock-pin": ChoiceSheet {
         open: true;
         title-start: true;
-        title: "Screen lock PIN";
-        choices: ["Change PIN", "Remove PIN"];
+        title: @tr("Screen lock PIN");
+        choices: [@tr("Change PIN"), @tr("Remove PIN")];
         current: -1;
         chosen(i) => {
             SetState.sheet = "";
@@ -158,7 +158,7 @@ export component SettingsApp inherits Window {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Show on lock screen";
+        title: @tr("Show on lock screen");
         choices: SetState.notify-lock-names;
         current: SetState.notify-lock;
         chosen(i) => {
@@ -171,7 +171,7 @@ export component SettingsApp inherits Window {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Message tone";
+        title: @tr("Message tone");
         choices: SetState.message-tones;
         current: SetState.profile-current.message-tone;
         chosen(i) => {
@@ -212,7 +212,7 @@ export component SettingsApp inherits Window {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Screen timeout";
+        title: @tr("Screen timeout");
         choices: SetState.timeouts;
         current: SetState.timeout-index;
         chosen(i) => { SetState.act("timeout-pick", i); }
@@ -223,20 +223,31 @@ export component SettingsApp inherits Window {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Power menu";
+        title: @tr("Power menu");
         choices: SetState.power-styles;
-        descriptions: ["Big buttons; hold to power off or restart", "Profiles, Power off, Restart"];
+        descriptions: [@tr("Big buttons; hold to power off or restart"), @tr("Profiles, Power off, Restart")];
         current: SetState.power-style;
         chosen(i) => { SetState.sheet = ""; SetState.act("power.style", i); }
+        dismissed => { SetState.sheet = ""; }
+    }
+    // (O2) the display language: the shell and every app follow ui.language
+    if SetState.sheet == "language": ChoiceSheet {
+        open: true;
+        radio-left: true;
+        title-start: true;
+        title: @tr("Display language");
+        choices: SetState.languages;
+        current: SetState.language;
+        chosen(i) => { SetState.sheet = ""; SetState.act("ui.language", i == 1 ? "hy" : i == 2 ? "ru" : "en"); }
         dismissed => { SetState.sheet = ""; }
     }
     if SetState.sheet == "date-format": ChoiceSheet {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Date format";
+        title: @tr("Date format");
         choices: SetState.date-formats;
-        descriptions: ["Weekday, day and month", "Day.month.year", "Year-month-day (ISO 8601)", "Month/day/year"];
+        descriptions: [@tr("Weekday, day and month"), @tr("Day.month.year"), @tr("Year-month-day (ISO 8601)"), @tr("Month/day/year")];
         current: SetState.date-format;
         chosen(i) => { SetState.act("time.date_format", i); }
         dismissed => { SetState.sheet = ""; }
@@ -246,7 +257,7 @@ export component SettingsApp inherits Window {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Pop-up time";
+        title: @tr("Pop-up time");
         choices: SetState.banner-times;
         current: SetState.banner-index;
         chosen(i) => { SetState.sheet = ""; SetState.act("notify-bannert", i); }
@@ -257,9 +268,9 @@ export component SettingsApp inherits Window {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Tap on the status bar";
+        title: @tr("Tap on the status bar");
         choices: SetState.tap-choices;
-        descriptions: ["Pull again for all controls", "Tiles, brightness and media at once"];
+        descriptions: [@tr("Pull again for all controls"), @tr("Tiles, brightness and media at once")];
         current: SetState.shell-tap;
         chosen(i) => { SetState.sheet = ""; SetState.act("notify-tap", i); }
         dismissed => { SetState.sheet = ""; }
@@ -279,7 +290,7 @@ export component SettingsApp inherits Window {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Vibration strength";
+        title: @tr("Vibration strength");
         choices: SetState.pad-strengths;
         current: SetState.pad-strength;
         chosen(i) => { SetState.act("legacy.pad.strength", i); }
@@ -289,7 +300,7 @@ export component SettingsApp inherits Window {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Default pad for new apps";
+        title: @tr("Default pad for new apps");
         choices: SetState.pad-defaults;
         current: SetState.pad-default;
         chosen(i) => { SetState.act("legacy.pad.default", i); }
@@ -299,7 +310,7 @@ export component SettingsApp inherits Window {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Gamepad directions";
+        title: @tr("Gamepad directions");
         choices: SetState.pad-dirs-names;
         current: SetState.pad-dirs;
         chosen(i) => { SetState.act("legacy.pad.dirs", i); }
@@ -309,7 +320,7 @@ export component SettingsApp inherits Window {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Gamepad A button";
+        title: @tr("Gamepad A button");
         choices: SetState.pad-a-names;
         current: SetState.pad-a;
         chosen(i) => { SetState.act("legacy.pad.a", i); }
@@ -319,7 +330,7 @@ export component SettingsApp inherits Window {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Gamepad B button";
+        title: @tr("Gamepad B button");
         choices: SetState.pad-b-names;
         current: SetState.pad-b;
         chosen(i) => { SetState.act("legacy.pad.b", i); }
@@ -330,7 +341,7 @@ export component SettingsApp inherits Window {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Open apps columns";
+        title: @tr("Open apps columns");
         choices: SetState.switcher-col-names;
         current: SetState.switcher-cols - 2;
         chosen(i) => {
@@ -343,7 +354,7 @@ export component SettingsApp inherits Window {
         open: true;
         radio-left: true;
         title-start: true;
-        title: "Home style";
+        title: @tr("Home style");
         choices: SetState.home-styles;
         descriptions: SetState.home-style-hints;
         current: SetState.home-style;

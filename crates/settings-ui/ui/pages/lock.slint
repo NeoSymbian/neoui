@@ -10,7 +10,7 @@ import { SetState } from "../state.slint";
 export component LockPage inherits NeoList {
     VerticalLayout {
         alignment: start;
-        SectionHeader { text: "Lock screen"; }
+        SectionHeader { text: @tr("Lock screen"); }
         HorizontalLayout {
             padding-left: Theme.margin;
             padding-right: Theme.margin;
@@ -40,7 +40,7 @@ export component LockPage inherits NeoList {
                     width: 120 * Theme.dp;
                     horizontal-alignment: right;
                     wrap: word-wrap;
-                    text: SetState.lock-style == "None" ? "No lock screen" : SetState.nav-mode == 0 ? "Swipe up to unlock" : "Swipe in from any edge";
+                    text: !SetState.lock-on && !SetState.lock-pin-set ? @tr("No lock screen") : SetState.nav-mode == 0 ? @tr("Swipe up to unlock") : @tr("Swipe in from any edge");
                     color: Theme.text-secondary;
                     font-size: 13 * Theme.dp;
                 }
@@ -48,9 +48,9 @@ export component LockPage inherits NeoList {
         }
 
         ListRow {
-            title: "Lock screen style";
+            title: @tr("Lock screen style");
             checked: SetState.found == "lock.style";
-            subtitle: SetState.lock-pin-set ? "The PIN keeps the lock on" : SetState.lock-on ? (SetState.nav-mode == 0 ? "Swipe up" : "Swipe · any edge") : "The phone opens at once";
+            subtitle: SetState.lock-pin-set ? @tr("The PIN keeps the lock on") : SetState.lock-on ? (SetState.nav-mode == 0 ? @tr("Swipe up") : @tr("Swipe · any edge")) : @tr("The phone opens at once");
             value: SetState.lock-style;
             chevron: !SetState.lock-pin-set;
             clicked => {
@@ -62,29 +62,29 @@ export component LockPage inherits NeoList {
 
         // D15: the touch controller sleeps with the panel off (kernel a64_touch.cpp)
         ListRow {
-            title: "Double-tap to wake";
+            title: @tr("Double-tap to wake");
             checked: SetState.found == "lock.double_tap";
-            subtitle: "Not yet (kernel)";
+            subtitle: @tr("Not yet (kernel)");
         }
 
         ListRow {
-            title: "Notifications on lock screen";
+            title: @tr("Notifications on lock screen");
             checked: SetState.found == "lock.notify";
-            subtitle: SetState.notify-lock == 1 ? "Who sent them, not what" : "Missed calls, messages";
+            subtitle: SetState.notify-lock == 1 ? @tr("Who sent them, not what") : @tr("Missed calls, messages");
             has-switch: true;
             switch-on: SetState.notify-lock != 2;
             switch-toggled(v) => { SetState.act("notify.lock", v ? "0" : "2"); }
             divider: false;
         }
 
-        SectionHeader { text: "Security"; }
+        SectionHeader { text: @tr("Security"); }
         ListRow {
-            title: "Screen lock PIN";
+            title: @tr("Screen lock PIN");
             checked: SetState.found == "lock.pin";
-            subtitle: "Asked on wake";
+            subtitle: @tr("Asked on wake");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/lock.svg");
-            value: SetState.lock-pin-set ? "On" : "Off";
+            value: SetState.lock-pin-set ? @tr("On") : @tr("Off");
             chevron: true;
             clicked => {
                 if SetState.lock-pin-set {
@@ -96,9 +96,9 @@ export component LockPage inherits NeoList {
         }
 
         ListRow {
-            title: "SIM PIN lock";
+            title: @tr("SIM PIN lock");
             checked: SetState.found == "lock.sim";
-            subtitle: "Mobile network › SIM";
+            subtitle: @tr("Mobile network › SIM");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/privacy.svg");
             chevron: true;
