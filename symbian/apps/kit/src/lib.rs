@@ -304,13 +304,6 @@ fn run() -> Result<(), i32> {
                 neoapp::kit_back!(ui);
             }
             AppEvent::Page { page } => ui.global::<GalleryState>().set_page(i32::from(page)),
-            // the shade's answers to the sample cards (TP2a)
-            AppEvent::Notified { id, action } => {
-                dprintln!("kit: card {} opened ({})", id, action);
-                ui.global::<GalleryState>().set_page(NOTIFY_PAGE);
-                let status = format!("Card {id} opened (action {action}).");
-                ui.global::<NotifyDemo>().set_status(status.into());
-            }
             // (TP5) the banner's Answer: the ringing card goes, the call goes on in the island
             AppEvent::Notified {
                 id: RING_CARD,
@@ -324,6 +317,13 @@ fn run() -> Result<(), i32> {
                 if action == neoapp::card::CALL_ANSWER {
                     dprintln!("kit: call activity ({:?})", app.activity(&activities()[1]));
                 }
+            }
+            // the shade's answers to the sample cards (TP2a)
+            AppEvent::Notified { id, action } => {
+                dprintln!("kit: card {} opened ({})", id, action);
+                ui.global::<GalleryState>().set_page(NOTIFY_PAGE);
+                let status = format!("Card {id} opened (action {action}).");
+                ui.global::<NotifyDemo>().set_status(status.into());
             }
             // (TP6) the island's taps and keys
             AppEvent::ActivityTap { id, i } => {
