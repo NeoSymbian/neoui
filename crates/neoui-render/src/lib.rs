@@ -250,7 +250,9 @@ fn shade_note(key: &str, n: &Notification, clock: (u64, i32, bool)) -> ShadeNote
     };
     ShadeNote {
         app_key: key.into(),
-        app: neoui_proto::apps::find(key).map_or(key, |a| a.name).into(),
+        app: neoui_proto::apps::find(key)
+            .map_or(key, |a| neoui_proto::i18n::t(a.name))
+            .into(),
         group: n.group.as_str().into(),
         title: n.title.as_str().into(),
         earlier: earlier.into(),
@@ -1217,7 +1219,7 @@ impl Renderer {
             .iter()
             .map(|(id, name)| PowerProfile {
                 id: i32::from(*id),
-                name: (*name).into(),
+                name: neoui_proto::i18n::t(name).into(),
             })
             .collect();
         self.ui
@@ -1254,6 +1256,7 @@ impl Renderer {
         if lang != self.lang {
             self.lang = lang;
             home::relabel(&self.ui);
+            tiles::project(&self.ui, &self.tiles.borrow());
             self.repaint_all = true;
         }
     }

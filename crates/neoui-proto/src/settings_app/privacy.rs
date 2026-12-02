@@ -74,7 +74,7 @@ pub fn reader_text(lang: Lang, sid: u32) -> String {
         .iter()
         .find(|a| crate::apps::sid(a.key) == Some(sid))
     {
-        Some(a) => tr(lang, "{app} read the clipboard").replace("{app}", a.name),
+        Some(a) => tr(lang, "{app} read the clipboard").replace("{app}", tr(lang, a.name)),
         None => anyone(),
     }
 }

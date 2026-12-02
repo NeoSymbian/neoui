@@ -150,7 +150,7 @@ msgid "· {}, from {}"
 msgstr "· {}, {}-ից"
 
 msgid "Ring {} · Silent {}"
-msgstr "Զանգ {} · Անձայն՝ {}"
+msgstr "Զանգ՝ {} · Անձայն՝ {}"
 
 msgid "on"
 msgstr "միաց."
@@ -288,7 +288,7 @@ msgid "Reset"
 msgstr "Զրոյացնել"
 
 msgid "Drag to reorder. Hold a tile to make it wide or small. The first 4 also show in the shade's first stop."
-msgstr "Քաշեք՝ հերթականությունը փոխելու համար։ Պահեք սալիկը՝ այն լայն կամ փոքր դարձնելու համար։ Առաջին 4-ը երևում են նաև վահանակի առաջին կանգառում։"
+msgstr "Քաշեք՝ հերթականությունը փոխելու համար։ Պահեք սալիկը՝ այն լայն կամ փոքր դարձնելու համար։ Առաջին 4-ն երևում են նաև վահանակի առաջին կանգառում։"
 
 msgid "DRAG HERE TO REMOVE · AVAILABLE"
 msgstr "ՔԱՇԵՔ ԱՅՍՏԵՂ՝ ՀԵՌԱՑՆԵԼՈՒ · ՀԱՍԱՆԵԼԻ"
@@ -402,7 +402,7 @@ msgid "{} PIN attempts remaining"
 msgstr "Մնացել է PIN-ի {} փորձ"
 
 msgid "Unlock the SIM with your carrier's PUK procedure."
-msgstr "Ապակողպեք SIM-ը օպերատորի PUK կոդով։"
+msgstr "Ապակողպեք SIM-ն օպերատորի PUK կոդով։"
 
 msgid "Enter the SIM PIN"
 msgstr "Մուտքագրեք SIM-ի PIN-ը"
@@ -456,13 +456,13 @@ msgid "Terminal"
 msgstr "Տերմինալ"
 
 msgid "Dev tools"
-msgstr "Մշակողի գործիքներ"
+msgstr "Dev tools"
 
 msgid "UI kit"
 msgstr "UI հավաքածու"
 
 msgid "Classic apps"
-msgstr "Դասական հավելվածներ"
+msgstr "Դասականներ"
 
 msgid "Messages"
 msgstr "Նամակներ"
@@ -616,7 +616,7 @@ msgid "Phone calls · Not yet (D14)"
 msgstr "Հեռախոսազանգեր · Դեռ ոչ (D14)"
 
 msgid "Input"
-msgstr "Ներմուծում"
+msgstr "Ներածում"
 
 msgid "Not offered"
 msgstr "Չի առաջարկվում"
@@ -658,7 +658,7 @@ msgid "Mobile"
 msgstr "Բջջային"
 
 msgid "Mobile data"
-msgstr "Բջջային ինտերնետ"
+msgstr "Բջջային տվյալներ"
 
 msgid "Airplane mode"
 msgstr "Ավիառեժիմ"
@@ -922,7 +922,7 @@ msgid "Rename or delete {}"
 msgstr "Վերանվանել կամ ջնջել {}"
 
 msgid "Pause {}"
-msgstr "Դադար {}"
+msgstr "Դադարեցնել {}"
 
 msgid "Play {}"
 msgstr "Նվագարկել {}"
@@ -1081,7 +1081,7 @@ msgid "Banners"
 msgstr "Թռուցիկներ"
 
 msgid "Urgent ones slide down for {} s"
-msgstr "Շտապները երևում են {} վ"
+msgstr "Շտապներն երևում են {} վ"
 
 msgid "Sound"
 msgstr "Ձայն"
@@ -1096,7 +1096,7 @@ msgid "Channels · declared by the app"
 msgstr "Ալիքներ · հայտարարված հավելվածի կողմից"
 
 msgid "The app declares no channels"
-msgstr "Հավելվածը ալիքներ չի հայտարարում"
+msgstr "Հավելվածն ալիքներ չի հայտարարում"
 
 msgid "Do not disturb holds banners and sounds from apps. Incoming calls and SMS tones come from the modem and still ring."
 msgstr "«Չանհանգստացնել»-ը պահում է հավելվածների թռուցիկներն ու ձայները։ Մուտքային զանգերի և SMS-ների ձայները գալիս են մոդեմից և հնչում են։"
@@ -1216,7 +1216,7 @@ msgid "Nothing is sent"
 msgstr "Ոչինչ չի ուղարկվում"
 
 msgid "Apps in the ROM get every capability; apps on C: only those they declare. No automatic diagnostics upload: Dev tools shows the log and saves it only when you ask."
-msgstr "ROM-ի հավելվածները ստանում են բոլոր հնարավորությունները, C:-ի հավելվածները՝ միայն իրենց հայտարարածները։ Ախտորոշումն ավտոմատ չի վերբեռնվում՝ «Մշակողի գործիքներ» ցույց է տալիս մատյանը և պահում այն միայն ձեր խնդրանքով։"
+msgstr "ROM-ի հավելվածները ստանում են բոլոր հնարավորությունները, C:-ի հավելվածները՝ միայն իրենց հայտարարածները։ Ախտորոշումն ավտոմատ չի վերբեռնվում՝ «Dev tools»-ը ցույց է տալիս մատյանը և պահում այն միայն ձեր խնդրանքով։"
 
 msgid "Connections"
 msgstr "Կապեր"
@@ -1373,10 +1373,10 @@ msgid "Open in Files"
 msgstr "Բացել Ֆայլերում"
 
 msgid "Eject for USB"
-msgstr "Անջատել USB-ի համար"
+msgstr "Հանել՝ USB-ի համար"
 
 msgid "Eject unmounts E: here so a PC can use it. C: stays mounted, so the system and apps keep running. Not yet (FS6)."
-msgstr "Անջատումն այստեղ ապամոնտաժում է E:-ն, որպեսզի համակարգիչը կարողանա օգտագործել այն։ C:-ն մնում է մոնտաժված, ուստի համակարգը և հավելվածները շարունակում են աշխատել։ Դեռ ոչ (FS6)։"
+msgstr "«Հանել»-ն այստեղ ապամոնտաժում է E:-ն, որպեսզի համակարգիչը կարողանա օգտագործել այն։ C:-ն մնում է մոնտաժված, ուստի համակարգը և հավելվածները շարունակում են աշխատել։ Դեռ ոչ (FS6)։"
 
 msgid "Drives"
 msgstr "Սկավառակներ"
@@ -1420,19 +1420,19 @@ msgid "S60 app"
 msgstr "S60 հավելված"
 
 msgid "{} of {} classic apps: the rest didn't fit in the Classic apps list either."
-msgstr "{} դասական հավելված {}-ից՝ մնացածը չտեղավորվեց նաև «Դասական հավելվածներ» ցանկում։"
+msgstr "{} դասական ծրագիր {}-ից՝ մնացածը չտեղավորվեց նաև «Դասականներ» ցանկում։"
 
 msgid "Classic apps are listed once Classic apps has been opened since the phone started."
-msgstr "Դասական հավելվածները ցուցակվում են, երբ հեռախոսը միացնելուց հետո «Դասական հավելվածներ»-ը բացվել է։"
+msgstr "Դասական ծրագրերը ցուցակվում են, երբ հեռախոսը միացնելուց հետո «Դասականներ»-ը բացվել է։"
 
 msgid "Open Classic apps"
-msgstr "Բացել Դասական հավելվածները"
+msgstr "Բացել «Դասականներ»"
 
 msgid "This UI server can't list classic apps."
-msgstr "Այս UI սերվերը չի կարող ցուցակել դասական հավելվածները։"
+msgstr "Այս UI սերվերը չի կարող ցուցակել դասական ծրագրերը։"
 
 msgid "Key pads for classic apps"
-msgstr "Ստեղնահարթակներ դասական հավելվածների համար"
+msgstr "Ստեղնահարթակներ դասական ծրագրերի համար"
 
 msgid "Pads, buttons and vibration for S60 apps"
 msgstr "Հարթակներ, կոճակներ և թրթռոց S60 հավելվածների համար"
@@ -1498,7 +1498,7 @@ msgid "Not yet (D19) · needs the recovery step"
 msgstr "Դեռ ոչ (D19) · պետք է վերականգնման քայլը"
 
 msgid "An S60 app, run by the Classic apps bridge."
-msgstr "S60 հավելված, որն աշխատում է «Դասական հավելվածներ» կամրջով։"
+msgstr "S60 հավելված, որն աշխատում է «Դասականներ» կամրջով։"
 
 msgid "In the phone's ROM."
 msgstr "Հեռախոսի ROM-ում։"
@@ -1551,7 +1551,7 @@ msgid "Open games in the console"
 msgstr "Բացել խաղերը կոնսոլում"
 
 msgid "Landscape: d-pad left, buttons right"
-msgstr "Հորիզոնական՝ d-pad-ը ձախ, կոճակները աջ"
+msgstr "Հորիզոնական՝ d-pad-ը ձախ, կոճակներն աջ"
 
 msgid "Reset remembered pads"
 msgstr "Զրոյացնել հիշված հարթակները"
@@ -1572,19 +1572,19 @@ msgid "Kernel log"
 msgstr "Միջուկի մատյան"
 
 msgid "Live, in Dev tools › Console"
-msgstr "Ուղիղ, «Մշակողի գործիքներ» › Կոնսոլ"
+msgstr "Ուղիղ, «Dev tools» › Կոնսոլ"
 
 msgid "Save logs"
 msgstr "Պահել մատյանները"
 
 msgid "To E:\\logs (C:\\logs without E:), in Dev tools"
-msgstr "E:\\logs (առանց E:-ի՝ C:\\logs), «Մշակողի գործիքներ»-ում"
+msgstr "E:\\logs (առանց E:-ի՝ C:\\logs), «Dev tools»-ում"
 
 msgid "Console overlay"
 msgstr "Կոնսոլի շերտ"
 
 msgid "The kernel console over the screen"
-msgstr "Միջուկի կոնսոլը էկրանի վրա"
+msgstr "Միջուկի կոնսոլն էկրանի վրա"
 
 msgid "Show touches"
 msgstr "Ցույց տալ հպումները"
@@ -1596,7 +1596,7 @@ msgid "Tools"
 msgstr "Գործիքներ"
 
 msgid "Open Dev tools"
-msgstr "Բացել «Մշակողի գործիքներ»"
+msgstr "Բացել «Dev tools»"
 
 msgid "Devices, the kernel log, processes, saving logs"
 msgstr "Սարքեր, միջուկի մատյան, պրոցեսներ, մատյանների պահում"
@@ -1733,7 +1733,7 @@ msgid "View as list"
 msgstr "Դիտել ցանկով"
 
 msgid "View as grid"
-msgstr "Դիտել ցանցով"
+msgstr "Դիտել վանդակներով"
 
 msgid "None"
 msgstr "Ոչ մի"

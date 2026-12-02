@@ -136,7 +136,7 @@ pub fn refresh(app: &App, ui: &SettingsApp) {
         .iter()
         .map(|a| NotifyAppRow {
             key: a.owner.as_str().into(),
-            name: a.caption.as_str().into(),
+            name: i18n::t(a.caption.as_str()).into(),
             summary: policy::app_summary(i18n::current(), a, &channels).into(),
             allowed: a.requested_flags & flag::ALLOW != 0,
         })

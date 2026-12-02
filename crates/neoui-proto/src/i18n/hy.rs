@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Armenian (`hy`) for the strings built in Rust, keyed by the English text and sorted by it (byte order; a test
-//! checks). Plurals: `one|other` keyed by the English plural form ([`super::plural`]).
+//! checks). Plurals are keyed by the English plural form ([`super::plural`]); Armenian takes the singular after a
+//! number, so each has one form for both. `ctx\u{4}text` keys are [`super::trc`]'s.
 
 pub(super) const TABLE: &[(&str, &str)] = &[
     (" and ", " և "),
@@ -45,6 +46,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Added {name}.", "Ավելացվեց՝ {name}։"),
     ("Adding the sound…", "Ձայնն ավելացվում է…"),
     ("Agenda", "Օրակարգ"),
+    ("Airplane", "Ավիառեժիմ"),
     ("Airplane mode", "Ավիառեժիմ"),
     (
         "Alarms, timers, stopwatch, world clocks, its settings",
@@ -65,6 +67,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("At least {size}", "Առնվազն {size}"),
     ("Audio", "Աուդիո"),
     ("Auto", "Ավտո"),
+    ("Auto-rotate", "Ինքնապտտում"),
     ("Automatic", "Ավտոմատ"),
     ("Automatic time", "Ավտոմատ ժամ"),
     ("Automatic time zone", "Ավտոմատ ժամային գոտի"),
@@ -81,6 +84,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Bluetooth device", "Bluetooth սարք"),
     ("Both speakers", "Երկու բարձրախոսները"),
     ("Bottom speaker", "Ներքևի բարձրախոս"),
+    ("Browser", "Դիտարկիչ"),
     ("Built-in chime", "Ներկառուցված զնգոց"),
     ("Built-in ringtone", "Ներկառուցված մեղեդի"),
     (
@@ -91,18 +95,20 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("C: and E: by kind", "C: և E:՝ ըստ տեսակի"),
     ("C: can't be read", "C:՝ չի կարդացվում"),
     ("C: {size} free", "C:՝ {size} ազատ"),
+    ("Calendar", "Օրացույց"),
     ("Call failed ({code})", "Զանգը ձախողվեց ({code})"),
     (
         "Calls and SMS tones come from the modem",
         "Զանգերի և SMS-ների ձայները գալիս են մոդեմից",
     ),
     ("Cancel", "Չեղարկել"),
+    ("Cast", "Հեռարձակում"),
     ("Change SIM PIN", "Փոխել SIM PIN-ը"),
     ("Charging", "Լիցքավորվում է"),
     ("Charging · {p}%", "Լիցքավորվում է · {p}%"),
     ("Check for updates", "Ստուգել թարմացումները"),
     ("Choose a PIN", "Ընտրեք PIN"),
-    ("Classic apps", "Դասական հավելվածներ"),
+    ("Classic apps", "Դասականներ"),
     ("Clear clipboard", "Մաքրել սեղմատախտակը"),
     (
         "Clear data isn't offered any more; nothing changed",
@@ -114,6 +120,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     ("Clipboard cleared", "Սեղմատախտակը մաքրվեց"),
     ("Clock", "Ժամացույց"),
+    ("Clock & Calendar", "Ժամացույց և օրացույց"),
     (
         "Clock is clearing its data",
         "Ժամացույցը մաքրում է իր տվյալները",
@@ -127,6 +134,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Connecting…", "Միանում է…"),
     ("Connectivity", "Կապ"),
     ("Console overlay", "Կոնսոլի շերտ"),
+    ("Contacts", "Կոնտակտներ"),
     ("Content hidden", "Բովանդակությունը թաքցված է"),
     ("Core ROM · read-only", "Հիմնական ROM · միայն կարդալու"),
     (
@@ -256,6 +264,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Deleted; its file stays ({code})",
         "Ջնջվեց, ֆայլը մնում է ({code})",
     ),
+    ("Dev tools", "Dev tools"),
     ("Developer options", "Մշակողի համար"),
     ("Digits only", "Միայն թվանշաններ"),
     ("Display", "Էկրան"),
@@ -308,6 +317,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     ("Favourites", "Ընտրյալներ"),
     ("Files", "Ֆայլեր"),
+    ("Flashlight", "Լապտեր"),
     ("Font size", "Տառաչափ"),
     ("Forget", "Մոռանալ"),
     (
@@ -351,6 +361,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Գլխավոր էկրանն ունի առավելագույնը 5 էջ",
     ),
     ("Home style", "Գլխավոր էկրանի ոճ"),
+    ("Hotspot", "Թեժ կետ"),
     ("Images", "Պատկերներ"),
     ("Images & video", "Պատկերներ և տեսանյութեր"),
     (
@@ -365,7 +376,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Kernel log", "Միջուկի մատյան"),
     (
         "Key pads for classic apps",
-        "Ստեղնահարթակներ դասական հավելվածների համար",
+        "Ստեղնահարթակներ դասական ծրագրերի համար",
     ),
     ("Key vibration", "Ստեղների թրթռոց"),
     ("Keypad tones", "Ստեղների ձայներ"),
@@ -385,11 +396,12 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     (
         "Left edge: Back. Right edge: Open apps; flick: last app. Up: Home; keep going: Apps menu.",
-        "Ձախ եզր՝ Հետ։ Աջ եզր՝ Բաց հավելվածներ, արագ սահեցում՝ վերջին հավելվածը։ Վեր՝ Գլխավոր, շարունակել՝ Հավելվածների ընտրացանկ։",
+        "Ձախ եզր՝ Հետ։ Աջ եզր՝ Բաց հավելվածներ, արագ սահեցում՝ վերջին հավելվածը։ Վեր՝ Գլխավոր, շարունակել՝ «Ծրագրեր»։",
     ),
     ("Left-handed gamepad", "Ձախլիկի gamepad"),
     ("Licences", "Լիցենզիաներ"),
     ("Light", "Բաց"),
+    ("Location", "Տեղորոշում"),
     ("Lock screen & security", "Կողպէկրան և PIN"),
     ("Lock screen style", "Կողպէկրանի ոճ"),
     ("Low", "Ցածր"),
@@ -399,13 +411,15 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Media and documents", "Մեդիա և փաստաթղթեր"),
     ("Media volume", "Մեդիայի ձայն"),
     ("Medium", "Միջին"),
+    ("Meeting", "Հանդիպում"),
     ("Message tone", "Հաղորդագրության ազդանշան"),
     (
         "Message tone of the profile",
         "Պրոֆիլի հաղորդագրության ազդանշանը",
     ),
+    ("Messages", "Նամակներ"),
     ("Microphone", "Խոսափող"),
-    ("Mobile data", "Բջջային ինտերնետ"),
+    ("Mobile data", "Բջջային տվյալներ"),
     ("Mobile network", "Բջջային ցանց"),
     ("Modem connection lost", "Մոդեմի հետ կապը կորավ"),
     ("Modem unavailable", "Մոդեմն անհասանելի է"),
@@ -414,10 +428,12 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Monday, {date}", "Երկուշաբթի, {date}"),
     ("Music", "Երաժշտություն"),
     ("N9 gestures", "N9 ժեստեր"),
+    ("NFC", "NFC"),
     ("Navigator", "Նավիգատոր"),
     ("Network mode", "Ցանցի ռեժիմ"),
     ("Never", "Երբեք"),
     ("Night", "Գիշեր"),
+    ("Night light", "Գիշերային լույս"),
     ("No SIM", "SIM չկա"),
     (
         "No audio service (MODEMD)",
@@ -475,6 +491,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Number keys", "Թվային ստեղներ"),
     ("OK", "Լավ"),
     ("Off", "Անջատված"),
+    ("Offline", "Անցանց"),
     ("On", "Միացված"),
     (
         "On · calls and SMS still ring",
@@ -494,7 +511,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Կարելի է զանգել միայն շտապ համարներին",
     ),
     ("Open", "Բացել"),
-    ("Open Dev tools", "Բացել «Մշակողի գործիքներ»"),
+    ("Open Dev tools", "Բացել «Dev tools»"),
     ("Open Files", "Բացել Ֆայլերը"),
     ("Open apps columns", "Բաց հավելվածների սյունակներ"),
     ("Open games in the console", "Բացել խաղերը կոնսոլում"),
@@ -504,6 +521,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Այլ (համակարգի և հավելվածների տվյալներ)",
     ),
     ("Other files", "Այլ ֆայլեր"),
+    ("Outdoor", "Բացօթյա"),
     ("PIN", "PIN"),
     ("PIN attempts left", "Մնացած PIN փորձեր"),
     ("Pages", "Էջեր"),
@@ -618,6 +636,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Saved", "Պահված է"),
     ("Saved networks", "Պահված ցանցեր"),
     ("Screen lock PIN", "Էկրանի կողպման PIN"),
+    ("Screen record", "Էկրանի տեսագրում"),
     ("Screen timeout", "Էկրանի անջատում"),
     ("Screen-on time", "Էկրանի աշխատաժամ"),
     (
@@ -693,6 +712,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("System", "Համակարգ"),
     ("Tap on the status bar", "Հպում կարգավիճակի գոտուն"),
     ("Temporary files", "Ժամանակավոր ֆայլեր"),
+    ("Terminal", "Տերմինալ"),
     (
         "That can't go on home",
         "Դա հնարավոր չէ դնել գլխավոր էկրանին",
@@ -829,11 +849,12 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Առավելագույնը տասներկու ձայն՝ նախ ջնջեք մեկը։",
     ),
     ("Two beeps", "Երկու ազդանշան"),
+    ("UI kit", "UI հավաքածու"),
     ("USB debugging", "USB վրիպազերծում"),
     ("Unknown", "Անհայտ"),
     (
         "Unlock the SIM with your carrier's PUK procedure. Settings can't enter a PUK.",
-        "Ապակողպեք SIM-ը օպերատորի PUK կոդով։ Կարգավորումները չեն կարող PUK մուտքագրել։",
+        "Ապակողպեք SIM-ն օպերատորի PUK կոդով։ Կարգավորումները չեն կարող PUK մուտքագրել։",
     ),
     (
         "Until {time} · calls and SMS still ring",
@@ -857,7 +878,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Wednesday, {date}", "Չորեքշաբթի, {date}"),
     ("Western Armenian", "Արևմտահայերեն"),
     ("Wi-Fi", "Wi-Fi"),
-    ("Wi-Fi is not available", "Wi-Fi-ն հասանելի չէ"),
+    ("Wi-Fi is not available", "Wi-Fi-ը հասանելի չէ"),
     (
         "Widget pages you swipe between",
         "Վիջեթների էջեր, որոնց միջև սահեցնում եք",
@@ -866,7 +887,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Wrong PIN · wait {s} s", "Սխալ PIN · սպասեք {s} վ"),
     (
         "Wrong PIN · {n} tries before a wait",
-        "Սխալ PIN · {n} փորձ մինչև սպասելը|Սխալ PIN · {n} փորձ մինչև սպասելը",
+        "Սխալ PIN · {n} փորձ մինչև սպասելը",
     ),
     ("Wrong PIN.", "Սխալ PIN։"),
     (
@@ -901,6 +922,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("partial", "մասնակի"),
     ("size unavailable", "չափն անհասանելի է"),
     ("sound", "ձայն"),
+    ("tile\u{4}Mobile data", "Բջջային"),
+    ("vibration\u{4}Light", "Թույլ"),
+    ("vibration\u{4}Medium", "Միջին"),
+    ("vibration\u{4}Strong", "Ուժեղ"),
     ("{app} read the clipboard", "{app}-ը կարդաց սեղմատախտակը"),
     (
         "{charset} · {left} left · {parts} SMS · sent by {name}",
@@ -932,27 +957,24 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("{d} September", "{d} սեպտեմբերի"),
     ("{hours} h", "{hours} ժ"),
     ("{name} data cleared", "{name}՝ մաքրվեց"),
-    ("{n} attempts left.", "Մնաց {n} փորձ։|Մնաց {n} փորձ։"),
+    ("{n} attempts left.", "Մնաց {n} փորձ։"),
     (
         "{n} folders couldn't be read",
-        "{n} թղթապանակ չհաջողվեց կարդալ|{n} թղթապանակ չհաջողվեց կարդալ",
+        "{n} թղթապանակ չհաջողվեց կարդալ",
     ),
     (
         "{n} folders couldn't be read, {k} weren't entered (too many or too deep)",
         "{n} թղթապանակ չհաջողվեց կարդալ, {k}-ը չբացվեց (շատ են կամ շատ խորն են)",
     ),
-    ("{n} minutes", "{n} րոպե|{n} րոպե"),
-    ("{n} notifications", "{n} ծանուցում|{n} ծանուցում"),
+    ("{n} minutes", "{n} րոպե"),
+    ("{n} notifications", "{n} ծանուցում"),
     ("{n} of {total}", "{n}/{total}"),
-    (
-        "{n} of {total} apps allowed",
-        "{n}/{total} թույլատրված|{n}/{total} թույլատրված",
-    ),
+    ("{n} of {total} apps allowed", "{n}/{total} թույլատրված"),
     ("{n} s", "{n} վ"),
-    ("{n} seconds", "{n} վայրկյան|{n} վայրկյան"),
+    ("{n} seconds", "{n} վայրկյան"),
     (
         "{n} tiles, {first} in the first stop",
-        "{n} սալիկ, {first}-ը՝ առաջին կանգառում|{n} սալիկ, {first}-ը՝ առաջին կանգառում",
+        "{n} սալիկ, {first}-ը՝ առաջին կանգառում",
     ),
     ("{size} data on {drives}", "{size} տվյալ՝ {drives}"),
     ("{size} logs on {drives}", "{size} մատյան՝ {drives}"),

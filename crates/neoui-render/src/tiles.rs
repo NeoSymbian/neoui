@@ -11,7 +11,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::RefCell;
 
-use neoui_proto::i18n::t;
+use neoui_proto::i18n::{current, t, trc};
 use neoui_proto::tile_table::{self, Slots};
 use neoui_proto::tiles::{self, Id};
 use neoui_proto::wifi::Network;
@@ -58,10 +58,11 @@ fn cell(st: &State, id: u16, wide: bool, (col, row): (u8, u8)) -> Option<TileCel
         ..TileCell::default()
     };
     match Id::split(id)? {
-        Id::Builtin(b) => c.label = tile_table::builtin_label(b).into(),
+        // a tile's own word where the Settings one doesn't fit (hy: Mobile data)
+        Id::Builtin(b) => c.label = trc(current(), "tile", tile_table::builtin_label(b)).into(),
         Id::App { .. } => {
             let (key, o) = st.slots.owner_of(id)?;
-            let name = neoui_proto::apps::find(key).map_or(key, |a| a.name);
+            let name = neoui_proto::apps::find(key).map_or(key, |a| t(a.name));
             c.label = o.label.as_str().into();
             c.sub = o.subtitle.as_str().into();
             c.owner = name.to_uppercase().as_str().into();
@@ -86,8 +87,9 @@ fn rows(c: &[TileCell]) -> i32 {
     c.iter().map(|c| c.row + 1).max().unwrap_or(0)
 }
 
-/// Shows the order (the draft while editing) in `TilesModel`.
-fn project(ui: &Shell, st: &State) {
+/// Shows the order (the draft while editing) in `TilesModel`; again when the UI language changes (the built-ins'
+/// labels).
+pub(crate) fn project(ui: &Shell, st: &State) {
     let g = ui.global::<TilesModel>();
     let saved = tile_table::drawn(&st.order, &st.slots);
     let shown = match &st.draft {

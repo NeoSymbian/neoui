@@ -88,6 +88,17 @@ pub fn tr(lang: Lang, en: &str) -> &str {
         .map_or(en, |i| table[i].1)
 }
 
+/// `en` in `lang` where one English word needs two translations (gettext's `msgctxt`): the key is `ctx`, `\u{4}`,
+/// `en` (Light is a theme and a vibration strength); without such an entry, [`tr`] of `en`.
+#[must_use]
+pub fn trc<'a>(lang: Lang, ctx: &str, en: &'a str) -> &'a str {
+    let key = alloc::format!("{ctx}\u{4}{en}");
+    let table = lang.table();
+    table
+        .binary_search_by(|(k, _)| (*k).cmp(key.as_str()))
+        .map_or_else(|_| tr(lang, en), |i| table[i].1)
+}
+
 /// Which of `lang`'s plural forms `n` takes (CLDR, integers): English and Armenian one/other (Armenian's one is 0 and
 /// 1), Russian one/few/many.
 #[must_use]
@@ -105,7 +116,7 @@ pub fn plural_index(lang: Lang, n: u64) -> usize {
 
 /// The form of `en` (English `[one, other]`, e.g. `["{n} notification", "{n} notifications"]`) that `n` takes in
 /// `lang`; the caller fills in `{n}`. A translation is keyed by the English `other` form and holds the language's
-/// forms joined by `|` (Armenian one|other, Russian one|few|many).
+/// forms joined by `|` (Russian one|few|many); Armenian has one form for both (the singular after a number).
 #[must_use]
 pub fn plural(lang: Lang, n: u64, en: [&'static str; 2]) -> &'static str {
     let i = plural_index(lang, n);
@@ -152,7 +163,8 @@ mod tests {
         // a plural entry has each language's number of forms
         for ((k, h), (_, r)) in hy::TABLE.iter().zip(ru::TABLE) {
             if h.contains('|') || r.contains('|') {
-                assert_eq!(h.split('|').count(), 2, "{k}: hy one|other");
+                // Armenian's one and other are the same form, so one form may stand for both
+                assert!(h.split('|').count() <= 2, "{k}: hy one|other");
                 assert_eq!(r.split('|').count(), 3, "{k}: ru one|few|many");
             }
         }
@@ -179,7 +191,6 @@ mod tests {
         en.extend(choices::NAV_MODES.iter().flat_map(|(n, h)| [*n, *h]));
         en.extend(choices::MEDIA_ROUTES);
         en.extend(choices::MICS);
-        en.extend(choices::PAD_STRENGTHS);
         en.extend(choices::PAD_DEFAULTS);
         en.extend(choices::PAD_DIRS);
         en.extend(
@@ -252,6 +263,20 @@ mod tests {
         en.extend(face::DATE_MONTHS);
         en.extend(crate::clock::next::SHORT_DATES);
         en.push(crate::settings_app::row_model::NO_UPDATE_SERVICE);
+        // (L2 review) the shade's built-in tiles and the apps' names, shown by the shell and Settings
+        en.extend((0..=255).map(crate::tile_table::builtin_label));
+        en.extend(crate::apps::APPS.iter().map(|a| a.name));
+        // the vibration strengths have their own context (Light is also a theme)
+        for s in choices::PAD_STRENGTHS {
+            for l in [Lang::Hy, Lang::Ru] {
+                assert_ne!(trc(l, "vibration", s), s, "vibration {s} in {l:?}");
+            }
+        }
+        assert_ne!(trc(Lang::Hy, "vibration", "Light"), tr(Lang::Hy, "Light"));
+        assert_eq!(trc(Lang::En, "vibration", "Light"), "Light");
+        assert_eq!(trc(Lang::Hy, "tile", "Mobile data"), "Բջջային");
+        assert_eq!(trc(Lang::Hy, "tile", "Silent"), "Անձայն");
+        assert_eq!(trc(Lang::Hy, "nowhere", "Light"), tr(Lang::Hy, "Light"));
         let en = en.into_iter().filter(|s| {
             !s.is_empty()
                 && !s
@@ -262,6 +287,14 @@ mod tests {
             .filter(|e| hy::TABLE.binary_search_by(|(k, _)| (*k).cmp(e)).is_err())
             .collect();
         assert!(missing.is_empty(), "no entry: {missing:#?}");
+        // the built-in sound profiles' names, shown by the shell's power menu and Settings
+        for p in crate::sound_profile::builtins() {
+            let name = p.name.as_str();
+            assert!(
+                hy::TABLE.binary_search_by(|(k, _)| (*k).cmp(name)).is_ok(),
+                "{name}"
+            );
+        }
     }
 
     /// (L1c review) Every literal the Rust side hands to the catalogue (`t("…")`, `tr(lang, "…")`, a plural's English

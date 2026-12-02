@@ -241,7 +241,7 @@ pub fn app_current(s: &SetState<'_>, key: &str) -> bool {
     };
     s.set_app_current(AppRow {
         key: a.key.into(),
-        name: a.name.into(),
+        name: neoui_proto::i18n::t(a.name).into(),
         old: false,
         settings: a.settings.is_some(),
     });

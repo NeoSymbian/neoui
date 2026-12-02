@@ -4,11 +4,11 @@
 //! test binary: Slint's platform and its selected translation are per process.
 mod common;
 
-use common::strings;
+use common::{model, strings};
 use neoui_proto::i18n::{self, Lang, tr};
 use neoui_proto::settings_app::row_model::{Epochs, Sample, project_all};
-use settings_ui::SetState;
 use settings_ui::row_model as rm;
+use settings_ui::{ProfileRow, SetState};
 use slint::ComponentHandle;
 
 #[test]
@@ -31,6 +31,20 @@ fn the_root_in_armenian() {
     s.set_rat("LTE".into());
     s.set_radio_online(true);
     s.set_battery_text("72%".into());
+    // the longest values the root can show here: Western Armenian's keyboard, the Offline profile (as NEOSET names it)
+    s.set_keyboard_names(strings(&[
+        hy("English"),
+        hy("Armenian"),
+        hy("Russian"),
+        hy("Western Armenian"),
+    ]));
+    s.set_keyboard(3);
+    s.set_profiles(model(vec![ProfileRow {
+        id: 5,
+        name: hy("Offline").into(),
+        ..ProfileRow::default()
+    }]));
+    s.set_active_profile(5);
     s.set_notify_root(
         i18n::plural(
             Lang::Hy,

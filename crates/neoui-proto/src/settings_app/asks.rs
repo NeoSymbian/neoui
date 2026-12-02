@@ -102,9 +102,9 @@ mod tests {
             fits(reset(lang, ipc::RESET_NETWORK));
             fits(reset(lang, ipc::RESET_SETTINGS));
             for a in crate::apps::listed() {
-                fits(&stop(lang, a.name));
+                fits(&stop(lang, tr(lang, a.name)));
                 if !clear_what(a.key).is_empty() {
-                    fits(&clear(lang, a.name, a.key));
+                    fits(&clear(lang, tr(lang, a.name), a.key));
                 }
             }
         }
@@ -116,7 +116,7 @@ mod tests {
                 owners += 1;
                 assert!(!scope_what(scope).is_empty(), "{}", a.key);
                 for lang in [Lang::En, Lang::Hy, Lang::Ru] {
-                    fits(&clear_scope(lang, a.name, scope));
+                    fits(&clear_scope(lang, tr(lang, a.name), scope));
                 }
             }
         }

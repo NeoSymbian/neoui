@@ -141,7 +141,7 @@ fn run() -> Result<(), i32> {
     let rom: Vec<AppRow> = neoui_proto::apps::listed()
         .map(|a| AppRow {
             key: a.key.into(),
-            name: a.name.into(),
+            name: t(a.name).into(),
             old: false,
             settings: a.settings.is_some(),
         })
@@ -342,6 +342,16 @@ impl Ctx {
         let title = self.page.get().title();
         if s.get_title() == tr(old, title) {
             s.set_title(tr(new, title).into());
+        }
+        // the ROM apps' names (an old app's is its own)
+        let apps = s.get_apps();
+        for i in 0..apps.row_count() {
+            if let Some(mut r) = apps.row_data(i)
+                && let Some(a) = neoui_proto::apps::find(r.key.as_str()).filter(|_| !r.old)
+            {
+                r.name = t(a.name).into();
+                apps.set_row_data(i, r);
+            }
         }
     }
 
@@ -871,16 +881,16 @@ impl Ctx {
             }
             "app-stop" => {
                 if let Some(a) = neoui_proto::apps::find(value) {
-                    self.ask(asks::stop(current(), a.name), "Stop", Asked::Stop(a.key));
+                    self.ask(asks::stop(current(), t(a.name)), "Stop", Asked::Stop(a.key));
                 }
             }
             "app-clear" => {
                 if let Some(a) = neoui_proto::apps::find(value)
-                    && !apps_detail::ask_clear(self, a.key, a.name)
+                    && !apps_detail::ask_clear(self, a.key, t(a.name))
                     && !asks::clear_what(a.key).is_empty()
                 {
                     self.ask(
-                        asks::clear(current(), a.name, a.key),
+                        asks::clear(current(), t(a.name), a.key),
                         "Delete",
                         Asked::Clear(a.key),
                     );

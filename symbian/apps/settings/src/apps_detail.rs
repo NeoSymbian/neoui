@@ -136,7 +136,7 @@ fn show(ctx: &Ctx, ui: &SettingsApp) {
         .filter(|a| !found_any || find(a.key).is_some_and(|d| d.identity_source >= 2))
         .map(|a| AppRow {
             key: a.key.into(),
-            name: a.name.into(),
+            name: t(a.name).into(),
             old: false,
             settings: a.settings.is_some(),
         })
@@ -215,7 +215,7 @@ pub fn clear(ctx: &Ctx, key: &'static str, scope: u32) {
         app: AppRef::Native(key),
         scope,
     };
-    let name = apps::find(key).map_or(key, |a| a.name);
+    let name = apps::find(key).map_or(key, |a| t(a.name));
     match ctx.app.settings_job(proto::ACTION_CLEAR, &req.encode()) {
         Ok(ticket) => {
             dprintln!("settings: clear {} of {} ticket {}", scope, key, ticket);

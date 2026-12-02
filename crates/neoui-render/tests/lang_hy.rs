@@ -3,6 +3,7 @@
 #[allow(dead_code)]
 mod common;
 
+use neoui_proto::clock::datetime::date_text;
 use neoui_proto::clock::face::{Face, LocalTime};
 use neoui_proto::i18n::Lang;
 use neoui_proto::settings::Value;
@@ -29,6 +30,9 @@ fn the_shell_in_armenian() {
         minute: 41,
     };
     r.set_now(&Face::new_in(r.lang(), &mon, true, ""));
+    // the shade's date, as the UI server's clock makes it (the default format); the tiles were made in English
+    // before the switch, so the shade and control snapshots show their relabelling
+    r.set_date_text(&date_text(r.lang(), &mon, 0));
     r.set_network(4, "Ucom", "LTE");
     r.set_wifi_link(&LinkView {
         shown: true,
