@@ -339,7 +339,7 @@ msgid "Widgets"
 msgstr "Վիջեթներ"
 
 msgid "Apps"
-msgstr "Ծրագրեր"
+msgstr "Հավելվածներ"
 
 msgid "Add {} {}"
 msgstr "Ավելացնել {} {}"
@@ -1812,3 +1812,24 @@ msgstr "Ցույց տալ բոլորը"
 
 msgid "Hide content"
 msgstr "Թաքցնել բովանդակությունը"
+
+# L2-ru review: one English word, two meanings
+msgctxt "Dock"
+msgid "Apps"
+msgstr "Ծրագրեր"
+
+msgctxt "Settings section"
+msgid "General"
+msgstr "Ընդհանուր"
+
+msgctxt "Vibration strength"
+msgid "Light"
+msgstr "Թույլ"
+
+msgctxt "Vibration strength"
+msgid "Medium"
+msgstr "Միջին"
+
+msgctxt "Vibration strength"
+msgid "Strong"
+msgstr "Ուժեղ"

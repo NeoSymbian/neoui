@@ -7,6 +7,8 @@
 //!   `str::replace` after [`tr`].
 //! - An entry whose value is its key is not translated yet (L1 adds every key that way, L2 fills them): [`tr`] gives the
 //!   English either way.
+//! - `tile:<English>` is a built-in tile's own shorter form, where the label wouldn't fit the tile (the renderer's
+//!   `tiles::builtin_label`); its untranslated value is the English label.
 //! - Pure code takes the language as an argument (testable); a process (SYSSTART, an app) also keeps the one it
 //!   selected in [`current`], set where it selects Slint's translation, for code far from it ([`t`]).
 
@@ -86,17 +88,6 @@ pub fn tr(lang: Lang, en: &str) -> &str {
     table
         .binary_search_by(|(k, _)| k.cmp(&en))
         .map_or(en, |i| table[i].1)
-}
-
-/// `en` in `lang` where one English word needs two translations (gettext's `msgctxt`): the key is `ctx`, `\u{4}`,
-/// `en` (Light is a theme and a vibration strength); without such an entry, [`tr`] of `en`.
-#[must_use]
-pub fn trc<'a>(lang: Lang, ctx: &str, en: &'a str) -> &'a str {
-    let key = alloc::format!("{ctx}\u{4}{en}");
-    let table = lang.table();
-    table
-        .binary_search_by(|(k, _)| (*k).cmp(key.as_str()))
-        .map_or_else(|_| tr(lang, en), |i| table[i].1)
 }
 
 /// Which of `lang`'s plural forms `n` takes (CLDR, integers): English and Armenian one/other (Armenian's one is 0 and
@@ -184,6 +175,7 @@ mod tests {
     fn every_listed_text_has_an_entry() {
         use crate::clock::{alarm, face};
         use crate::settings_app::{asks, choices, page, rows, sim_lock, storage, wire};
+        let profiles = crate::sound_profile::builtins().leak(); // the list below is of `&'static str`s
         let mut en: alloc::vec::Vec<&str> = alloc::vec::Vec::new();
         en.extend(page::ALL.iter().map(|p| p.title()));
         en.extend(rows::ROWS.iter().map(|r| r.title).filter(|t| !t.is_empty()));
@@ -263,20 +255,11 @@ mod tests {
         en.extend(face::DATE_MONTHS);
         en.extend(crate::clock::next::SHORT_DATES);
         en.push(crate::settings_app::row_model::NO_UPDATE_SERVICE);
-        // (L2 review) the shade's built-in tiles and the apps' names, shown by the shell and Settings
-        en.extend((0..=255).map(crate::tile_table::builtin_label));
+        // (L2-ru review) the names the shell and NEOSET show: built-in tiles, apps, the built-in sound profiles
+        en.extend((0..=64).map(crate::tile_table::builtin_label));
         en.extend(crate::apps::APPS.iter().map(|a| a.name));
-        // the vibration strengths have their own context (Light is also a theme)
-        for s in choices::PAD_STRENGTHS {
-            for l in [Lang::Hy, Lang::Ru] {
-                assert_ne!(trc(l, "vibration", s), s, "vibration {s} in {l:?}");
-            }
-        }
-        assert_ne!(trc(Lang::Hy, "vibration", "Light"), tr(Lang::Hy, "Light"));
-        assert_eq!(trc(Lang::En, "vibration", "Light"), "Light");
-        assert_eq!(trc(Lang::Hy, "tile", "Mobile data"), "Բջջային");
-        assert_eq!(trc(Lang::Hy, "tile", "Silent"), "Անձայն");
-        assert_eq!(trc(Lang::Hy, "nowhere", "Light"), tr(Lang::Hy, "Light"));
+        en.push(crate::notification_policy::caption("phone"));
+        en.extend(profiles.iter().map(|p| p.name.as_str()));
         let en = en.into_iter().filter(|s| {
             !s.is_empty()
                 && !s
@@ -287,14 +270,6 @@ mod tests {
             .filter(|e| hy::TABLE.binary_search_by(|(k, _)| (*k).cmp(e)).is_err())
             .collect();
         assert!(missing.is_empty(), "no entry: {missing:#?}");
-        // the built-in sound profiles' names, shown by the shell's power menu and Settings
-        for p in crate::sound_profile::builtins() {
-            let name = p.name.as_str();
-            assert!(
-                hy::TABLE.binary_search_by(|(k, _)| (*k).cmp(name)).is_ok(),
-                "{name}"
-            );
-        }
     }
 
     /// (L1c review) Every literal the Rust side hands to the catalogue (`t("…")`, `tr(lang, "…")`, a plural's English

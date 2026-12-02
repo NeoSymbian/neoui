@@ -1080,7 +1080,13 @@ impl Provider for Channels {
             title: c.map_or_else(String::new, |c| c.name.clone()),
             path: app.map_or_else(
                 || String::from(Page::Notifications.title()),
-                |a| format!("{} · {}", tr(f.lang, Page::Notifications.title()), a.name),
+                |a| {
+                    format!(
+                        "{} · {}",
+                        tr(f.lang, Page::Notifications.title()),
+                        tr(f.lang, &a.name)
+                    )
+                },
             ),
             aliases: &[],
         }

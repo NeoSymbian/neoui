@@ -44,7 +44,9 @@ fn item(key: &str, a: &Activity, now: u64) -> IslandItem {
         kind: i32::from(a.kind),
         title: a.title.as_str().into(),
         text: a.text.as_str().into(),
-        app: apps::find(key).map_or(key, |x| x.name).into(),
+        app: apps::find(key)
+            .map_or(key, |x| neoui_proto::i18n::t(x.name))
+            .into(),
         app_key: key.into(),
         trail: trail_text(&a.trail, now).into(),
         ring: model::ring(&a.trail),

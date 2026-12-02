@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Armenian (`hy`) for the strings built in Rust, keyed by the English text and sorted by it (byte order; a test
 //! checks). Plurals are keyed by the English plural form ([`super::plural`]); Armenian takes the singular after a
-//! number, so each has one form for both. `ctx\u{4}text` keys are [`super::trc`]'s.
+//! number, so each has one form for both. `tile:` keys are a tile's shorter form.
 
 pub(super) const TABLE: &[(&str, &str)] = &[
     (" and ", " և "),
@@ -61,7 +61,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("App notifications", "Հավելվածների ծանուցումներ"),
     ("App permissions", "Հավելվածների թույլտվություններ"),
     ("Applying…", "Կիրառվում է…"),
-    ("Apps", "Ծրագրեր"),
+    ("Apps", "Հավելվածներ"),
     ("Armenian", "Հայերեն"),
     ("Arrows", "Սլաքներ"),
     ("At least {size}", "Առնվազն {size}"),
@@ -101,6 +101,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Calls and SMS tones come from the modem",
         "Զանգերի և SMS-ների ձայները գալիս են մոդեմից",
     ),
+    ("Camera", "Տեսախցիկ"),
     ("Cancel", "Չեղարկել"),
     ("Cast", "Հեռարձակում"),
     ("Change SIM PIN", "Փոխել SIM PIN-ը"),
@@ -396,7 +397,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     (
         "Left edge: Back. Right edge: Open apps; flick: last app. Up: Home; keep going: Apps menu.",
-        "Ձախ եզր՝ Հետ։ Աջ եզր՝ Բաց հավելվածներ, արագ սահեցում՝ վերջին հավելվածը։ Վեր՝ Գլխավոր, շարունակել՝ «Ծրագրեր»։",
+        "Ձախ եզր՝ Հետ։ Աջ եզր՝ Բաց հավելվածներ, արագ սահեցում՝ վերջին հավելվածը։ Վեր՝ Գլխավոր, շարունակել՝ «Հավելվածներ»։",
     ),
     ("Left-handed gamepad", "Ձախլիկի gamepad"),
     ("Licences", "Լիցենզիաներ"),
@@ -528,7 +529,9 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Paired devices", "Զուգակցված սարքեր"),
     ("Panel & notifications", "Վահանակ և ծանուցումներ"),
     ("Phone", "Հեռախոս"),
+    ("Phone & Contacts", "Հեռախոս և կոնտակտներ"),
     ("Phone, classic apps", "Հեռախոս, S60"),
+    ("Photos", "Լուսանկարներ"),
     ("Pick a WAV from C: or E:.", "Ընտրեք WAV՝ C:-ից կամ E:-ից։"),
     (
         "Pick a picture on C: or E:.",
@@ -922,10 +925,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("partial", "մասնակի"),
     ("size unavailable", "չափն անհասանելի է"),
     ("sound", "ձայն"),
-    ("tile\u{4}Mobile data", "Բջջային"),
-    ("vibration\u{4}Light", "Թույլ"),
-    ("vibration\u{4}Medium", "Միջին"),
-    ("vibration\u{4}Strong", "Ուժեղ"),
+    ("tile:Mobile data", "Բջջային"),
     ("{app} read the clipboard", "{app}-ը կարդաց սեղմատախտակը"),
     (
         "{charset} · {left} left · {parts} SMS · sent by {name}",

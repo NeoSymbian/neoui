@@ -111,7 +111,8 @@ export global SetState {
     in property <[string]> mics;
     in property <[string]> keyboard-names;
     in property <[string]> keyboard-hints;
-    in property <[string]> pad-strengths;
+    // `legacy.pad.strength` 0..=2; vibration's words, not the theme's or the font size's (their own context)
+    in property <[string]> pad-strengths: [@tr("Vibration strength" => "Light"), @tr("Vibration strength" => "Medium"), @tr("Vibration strength" => "Strong")];
     in property <[string]> pad-defaults;
     in property <[string]> pad-dirs-names;
     in property <[string]> pad-a-names;

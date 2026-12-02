@@ -327,9 +327,9 @@ impl Ctx {
         }
     }
 
-    /// (O2) `ui.language` changed: the `@tr` strings follow by themselves, the page's title is set again (unless it
-    /// is a name: a profile's, an app's), the fixed choices are made again; the rest follows from the next load, tick
-    /// or page.
+    /// (O2) `ui.language` changed: the `@tr` strings follow by themselves, the page's title is set again, the fixed
+    /// choices, the apps' and profiles' names (a built-in's default name is translated) are made again; the rest
+    /// follows from the next load, tick or page.
     fn relang(&self) {
         let (old, new) = (self.lang.get(), self.app.language());
         let Some(ui) = self.ui() else { return };
@@ -338,20 +338,20 @@ impl Ctx {
         }
         self.lang.set(new);
         store::fill_fixed(&ui);
+        store::profiles(&self.app, &ui);
+        apps_detail::refresh(self, &ui);
         let s = ui.global::<SetState>();
-        let title = self.page.get().title();
-        if s.get_title() == tr(old, title) {
-            s.set_title(tr(new, title).into());
+        let mut app = s.get_app_current();
+        if let Some(a) = neoui_proto::apps::find(&app.key).filter(|_| !app.old) {
+            app.name = t(a.name).into();
+            s.set_app_current(app);
         }
-        // the ROM apps' names (an old app's is its own)
-        let apps = s.get_apps();
-        for i in 0..apps.row_count() {
-            if let Some(mut r) = apps.row_data(i)
-                && let Some(a) = neoui_proto::apps::find(r.key.as_str()).filter(|_| !r.old)
-            {
-                r.name = t(a.name).into();
-                apps.set_row_data(i, r);
-            }
+        let title = self.page.get().title();
+        match self.page.get() {
+            Page::Profile => s.set_title(s.get_profile_current().name),
+            Page::AppDetail => s.set_title(s.get_app_current().name),
+            _ if s.get_title() == tr(old, title) => s.set_title(tr(new, title).into()),
+            _ => {}
         }
     }
 

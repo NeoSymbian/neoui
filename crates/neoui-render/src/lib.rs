@@ -1219,7 +1219,7 @@ impl Renderer {
             .iter()
             .map(|(id, name)| PowerProfile {
                 id: i32::from(*id),
-                name: neoui_proto::i18n::t(name).into(),
+                name: (*name).into(),
             })
             .collect();
         self.ui

@@ -10,7 +10,7 @@ use neoapp::App;
 use neoui_proto::clock::datetime::date_text;
 use neoui_proto::clock::face::LocalTime;
 use neoui_proto::clock::world::CATALOGUE;
-use neoui_proto::i18n::{current, t, trc};
+use neoui_proto::i18n::{current, t};
 use neoui_proto::settings::registry::{self, DefaultValue, keys};
 use neoui_proto::settings::{Key, Setting, Value};
 use neoui_proto::settings_app::choices::{self, KEYBOARDS, TIMEOUTS};
@@ -40,9 +40,6 @@ pub fn fill_fixed(ui: &SettingsApp) {
     s.set_mics(strings(choices::MICS.map(t)));
     s.set_keyboard_names(strings(KEYBOARDS.iter().map(|(_, n, _)| t(n))));
     s.set_keyboard_hints(strings(KEYBOARDS.iter().map(|(_, _, h)| t(h))));
-    s.set_pad_strengths(strings(
-        choices::PAD_STRENGTHS.map(|x| trc(current(), "vibration", x)),
-    ));
     s.set_pad_defaults(strings(choices::PAD_DEFAULTS.map(t)));
     s.set_pad_dirs_names(strings(choices::PAD_DIRS.map(t)));
     s.set_pad_a_names(strings(choices::PAD_A.map(t)));
@@ -166,7 +163,7 @@ pub fn profiles(app: &App, ui: &SettingsApp) {
         .iter()
         .map(|x| ProfileRow {
             id: i32::from(x.id),
-            name: t(x.name.as_str()).into(),
+            name: t(&x.name).into(),
             summary: p.summary(x).into(),
             tone_name: p.ring_name(x.ringtone).into(),
             ring: x.ring,
@@ -179,11 +176,7 @@ pub fn profiles(app: &App, ui: &SettingsApp) {
         })
         .collect();
     s.set_active_profile(i32::from(p.active));
-    s.set_active_profile_name(
-        p.get(p.active)
-            .map_or(t("General"), |x| t(x.name.as_str()))
-            .into(),
-    );
+    s.set_active_profile_name(p.get(p.active).map_or(t("General"), |x| t(&x.name)).into());
     s.set_active_profile_summary(
         p.get(p.active)
             .map(|x| p.summary(x))
