@@ -286,7 +286,9 @@ export component DatePicker inherits Sheet {
     Rectangle {
         height: 7 * 40 * Theme.dp;
         property <length> cell-w: (self.width - 24 * Theme.dp) / 7;
-        for n[i] in ["M", "T", "W", "T", "F", "S", "S"]: Text {
+        // each initial's context is its day: T and S repeat in English, not in hy or ru
+        for n[i] in [@tr("Monday" => "M"), @tr("Tuesday" => "T"), @tr("Wednesday" => "W"), @tr("Thursday" => "T"),
+            @tr("Friday" => "F"), @tr("Saturday" => "S"), @tr("Sunday" => "S")]: Text {
             x: 12 * Theme.dp + i * parent.cell-w;
             y: 0;
             width: parent.cell-w;

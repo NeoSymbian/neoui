@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# Armenian for the shell (SYSSTART), Settings (NEOSET) and the kit (O2). One msgid per English string, no msgctxt:
-# the build copies this file to every crate that compiles Slint (neoui_kit::translations_dir).
+# Armenian for the shell (SYSSTART), Settings (NEOSET) and the kit (O2). One msgid per English string; msgctxt only where
+# one English string needs two translations (the weekday initials).
+# The build copies this file to every crate that compiles Slint (neoui_kit::translations_dir).
 msgid ""
 msgstr ""
 "Language: hy\n"
@@ -524,4 +525,33 @@ msgid "November"
 msgstr ""
 
 msgid "December"
+msgstr ""
+
+# L1a review: the date picker's weekday initials (msgctxt = the day: T and S repeat in English)
+msgctxt "Monday"
+msgid "M"
+msgstr ""
+
+msgctxt "Tuesday"
+msgid "T"
+msgstr ""
+
+msgctxt "Wednesday"
+msgid "W"
+msgstr ""
+
+msgctxt "Thursday"
+msgid "T"
+msgstr ""
+
+msgctxt "Friday"
+msgid "F"
+msgstr ""
+
+msgctxt "Saturday"
+msgid "S"
+msgstr ""
+
+msgctxt "Sunday"
+msgid "S"
 msgstr ""
