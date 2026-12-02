@@ -31,6 +31,14 @@ pub fn may_start(kind: u8, in_front: bool) -> bool {
         )
 }
 
+/// Whether a tap on app `key`'s activity (`i` 0) or on one of its keys (`i` 1..) brings the app forward on the
+/// activity's page. A key never does; a service (1.19, DTSRV's timer) has no screen, so it hears every tap where it is
+/// (`ActivityTap`) and opens what it wants itself, as with its cards.
+#[must_use]
+pub fn tap_opens(key: &str, i: u8) -> bool {
+    i == 0 && !crate::apps::is_service(key)
+}
+
 /// The apps' activities, in the order they came.
 #[derive(Clone, Debug)]
 pub struct Island<K> {
@@ -275,6 +283,14 @@ mod tests {
         assert!(i.end_app("phone"));
         assert!(!i.end_app("phone"));
         assert_eq!(i.keys().collect::<Vec<_>>(), vec!["files", "kit"]);
+    }
+
+    #[test]
+    fn a_service_hears_its_taps_where_it_is() {
+        assert!(tap_opens("clock", 0));
+        assert!(!tap_opens("clock", 1), "a key goes to the app where it is");
+        assert!(!tap_opens("dtsrv", 0), "a service is never brought forward");
+        assert!(!tap_opens("dtsrv", 2));
     }
 
     #[test]

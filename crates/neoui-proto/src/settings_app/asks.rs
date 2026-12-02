@@ -41,6 +41,15 @@ pub fn scope_what(scope: u32) -> &'static str {
     use super::wire::scope;
     match scope {
         scope::LOGS => "The kernel logs it saved (other files in Logs stay)",
+        scope::CALL_LOG => "The call history (contacts stay)",
+        x if x == scope::CACHE | scope::FILES_INDEX => {
+            "Recent files, favourites and the search index (your files stay)"
+        }
+        x if x == scope::CLOCK | scope::PREFERENCES => {
+            "Alarms, timers, stopwatch, world clocks, its settings"
+        }
+        x if x == scope::CALENDAR | scope::PREFERENCES => "Events, to-dos and its settings",
+        scope::BROWSER => "History, cookies, site data and cache (bookmarks and downloads stay)",
         _ => "",
     }
 }
@@ -92,12 +101,16 @@ mod tests {
             }
         }
         assert_eq!(clear_what("files"), "");
+        let mut owners = 0;
         for a in crate::apps::listed() {
             let scope = crate::apps::owner_scope(a.key).unwrap_or(0);
             if scope != 0 {
+                owners += 1;
                 assert!(!scope_what(scope).is_empty(), "{}", a.key);
                 fits(&clear_scope(a.name, scope));
             }
         }
+        // devtools, phone, files, clock, calendar, browser
+        assert_eq!(owners, 6);
     }
 }

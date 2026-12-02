@@ -327,7 +327,9 @@ impl Phone {
         // started elsewhere brings the Phone app up on its call page (host::PAGES)
         if rings {
             self.ring_pull = true;
-        } else if starts && !app_in_front {
+        } else if starts && !app_in_front && !incoming_setup(&s) {
+            // (an incoming call's first status is SETUP, before INCOMING: it is still going to ring, so it's the
+            // banner's or the full-screen call's to show, not a started call's)
             ui.show("phone", "call");
         }
         self.volume = None;
@@ -548,6 +550,15 @@ impl Phone {
         };
         session.send_receive(function, &args).unwrap_or_else(|e| e)
     }
+}
+
+/// An incoming call MODEMD reports in SETUP: the status before it rings (TP5).
+fn incoming_setup(status: &Status) -> bool {
+    status
+        .calls
+        .as_slice()
+        .iter()
+        .any(|c| c.incoming && c.state == call::SETUP)
 }
 
 fn live(status: &Status) -> bool {

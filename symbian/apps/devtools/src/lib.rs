@@ -169,7 +169,9 @@ fn run() -> Result<(), i32> {
             let e = match e {
                 Err(DONE) => {
                     dprintln!("devtools: owner work done, never shown: quit");
-                    return Ok(());
+                    // the ticker ended next_event with its NEXT_EVENT still outstanding: returning would drop it,
+                    // and SendFuture's drop waits for an event a hidden app never gets (the same hang as browser#19)
+                    e32::process::exit(0);
                 }
                 e => e?,
             };

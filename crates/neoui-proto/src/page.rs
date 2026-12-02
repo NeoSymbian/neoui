@@ -214,6 +214,14 @@ impl Notification {
     }
 }
 
+/// App `key`'s process ended (it quit or crashed): its ongoing cards go, since nothing would end them now (a job's
+/// progress, a call); its other cards stay in the shade. Whether any went.
+pub fn end_ongoing<K: PartialEq>(cards: &mut Vec<(K, Notification)>, key: &K) -> bool {
+    let n = cards.len();
+    cards.retain(|(k, c)| k != key || !c.ongoing());
+    n != cards.len()
+}
+
 /// A [`Page`] or [`Query`] that is malformed or over a limit (`KErrArgument`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PageError;
@@ -508,6 +516,25 @@ mod tests {
 
     fn s(t: &str) -> String {
         t.to_string()
+    }
+
+    #[test]
+    fn an_ended_app_loses_only_its_ongoing_cards() {
+        let card = |id, flags| Notification {
+            id,
+            title: s("t"),
+            flags,
+            ..Notification::default()
+        };
+        let mut cards = vec![
+            ("files", card(1, NOTIFY_ONGOING)),
+            ("files", card(2, 0)),
+            ("phone", card(1, NOTIFY_ONGOING | NOTIFY_STICKY)),
+        ];
+        assert!(end_ongoing(&mut cards, &"files"));
+        let left: Vec<(&str, u32)> = cards.iter().map(|(k, n)| (*k, n.id)).collect();
+        assert_eq!(left, [("files", 2), ("phone", 1)]);
+        assert!(!end_ongoing(&mut cards, &"files"));
     }
 
     /// A 1.7 page with a primary action, Cancel, two options and dots, as Contacts sent it.

@@ -46,6 +46,13 @@ impl Host {
         }
     }
 
+    /// App `key` exited or was turned off for the island: its activities go.
+    pub(super) fn end_activities(&mut self, key: &'static str) {
+        if self.live.list.end_app(key) {
+            dprintln!("neoui: activities of {} end", key);
+        }
+    }
+
     /// `ACTIVITY` from app `key`.
     pub(super) fn activity_message(&mut self, key: &'static str, m: &Message) -> i32 {
         let a = match contract::activity(key, m.client_sid(), |max| read_bytes(m, 0, max)) {
@@ -89,9 +96,7 @@ impl Host {
             })
             .collect();
         for k in gone {
-            if self.live.list.end_app(k) {
-                dprintln!("neoui: activities of {} end", k);
-            }
+            self.end_activities(k);
         }
         for (key, id, i) in ui.take_island() {
             self.island_tap(&key, id, i, ms);
@@ -186,7 +191,7 @@ impl Host {
     }
 
     /// A tap on activity `id` of app `key` (`i` 0), or one of its keys: the activity itself brings its app forward on
-    /// its page; a key goes to the app where it is. The media session's opens its player.
+    /// its page; a key, and any tap on a service's, goes to the app where it is. The media session's opens its player.
     fn island_tap(&mut self, key: &str, id: u8, i: u8, now_ms: u64) {
         let Some(key) = self.live.drawn.iter().map(|(k, _)| *k).find(|k| *k == key) else {
             return;
@@ -198,7 +203,7 @@ impl Host {
             .iter()
             .find(|(k, a)| *k == key && a.id == id)
             .map_or(0, |(_, a)| a.page);
-        if i == 0 {
+        if model::tap_opens(key, i) {
             self.limit_running(key, now_ms);
             self.start(key);
             if id != MEDIA_ID {
