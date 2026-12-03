@@ -90,6 +90,8 @@ export component Shell inherits Window {
     in-out property <string> view: "";
     in-out property <string> origin: "home";
     in-out property <bool> shade-open;
+    // shade opens by a status-bar pull, drained by the shell for its pulse (Renderer::take_shade_pulls)
+    in-out property <int> shade-pulls;
     // in: the UI server draws the screen-change fade itself from snapshots (smooth-ui S2); Slint switches at once
     in property <bool> server-transitions;
     changed server-transitions => {
@@ -519,6 +521,7 @@ export component Shell inherits Window {
             // (TP8) in Gestures and N9 the top edge unlocks like the others; the shade stays shut while locked
             if Lock.shown { if SystemSettings.nav-mode != 0 { Lock.swiped(); } return; }
             if Lock.dialog { return; }
+            if !root.shade-open { root.shade-pulls += 1; }
             root.shade-open = true;
         }
         // (TP7) a pull past the tiles goes on to the control centre
@@ -592,7 +595,10 @@ export component Shell inherits Window {
             && !root.power-open;
         x: (root.width - self.width) / 2;
         y: root.full ? 4 * Theme.dp : (Theme.status-h - self.height) / 2;
-        pulled => { root.shade-open = true; }
+        pulled => {
+            if !root.shade-open { root.shade-pulls += 1; } // a pull like the status bar's: its pulse
+            root.shade-open = true;
+        }
     }
     island-open := IslandExpanded {
         visible: Island.expanded >= 0 && !root.power-open && !Lock.shown && !Lock.dialog;

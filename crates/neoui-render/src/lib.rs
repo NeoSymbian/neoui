@@ -861,6 +861,14 @@ impl Renderer {
         self.presses.replace(0)
     }
 
+    /// How many times a status-bar (or island) pull opened the shade since the last call (for its pulse; the home
+    /// pull is the shell's own, [`Self::open_shade`]).
+    pub fn take_shade_pulls(&mut self) -> i32 {
+        let n = self.ui.get_shade_pulls();
+        self.ui.set_shade_pulls(0);
+        n
+    }
+
     /// (D6) Whether one of the shell's own kit controls (a shade tile, a button, a row) acted since the last call: one
     /// pulse with vibrate on touch. The system keyboard isn't one (`keyboard.vibrate` is its own).
     pub fn take_accepted(&mut self) -> bool {

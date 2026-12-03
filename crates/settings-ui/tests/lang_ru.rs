@@ -7,6 +7,7 @@ mod common;
 use common::{model, strings};
 use neoui_proto::i18n::{Lang, plural, tr};
 use neoui_proto::settings_app::row_model::{Epochs, Sample, project_all};
+use neoui_proto::settings_app::storage::size_text;
 use settings_ui::row_model as rm;
 use settings_ui::{SetState, WifiLink};
 use slint::ComponentHandle;
@@ -40,7 +41,11 @@ fn the_root_in_russian() {
         &["Buttons", "Gestures", "N9 gestures"].map(|n| tr(ru, n)),
     ));
     s.set_battery_text("72%".into());
-    s.set_storage_free(tr(ru, "C: {size} free").replace("{size}", "3,1 ГБ").into());
+    s.set_storage_free(
+        tr(ru, "C: {size} free")
+            .replace("{size}", &size_text(ru, 3_328_599_655))
+            .into(),
+    );
     s.set_notify_root(
         plural(
             ru,

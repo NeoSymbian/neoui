@@ -642,6 +642,7 @@ fn main() -> i32 {
                                     if phase == TouchPhase::Move && dy >= pull && on_home {
                                         ui.cancel_touch();
                                         ui.open_shade();
+                                        peek::pulse(&host);
                                         home_pull = false;
                                         home_press = None;
                                         swallow = true; // the rest of this touch goes nowhere
@@ -1168,6 +1169,9 @@ fn main() -> i32 {
             if pulse.is_none() {
                 pulse_logged = false;
             }
+            if ui.take_shade_pulls() > 0 {
+                peek::pulse(&host); // the status-bar pull opened the shade
+            }
             // D6: a control that accepted a touch (the app in front's, CONTROL_FEEDBACK, or the shell's own)
             if let Some((kind, key)) = host.feedback.take() {
                 sound::feedback(&host.settings, phone.in_call(), kind, key);
@@ -1291,6 +1295,7 @@ fn main() -> i32 {
                     if s.committed() {
                         // the frame holds the new page (and its dots) already
                         display.blit(&frame, w, 0, 0, w, h);
+                        peek::pulse(&host);
                     } else {
                         // the screen shows the old page again; Slint goes back to it unseen
                         ui.set_home_page(*from);

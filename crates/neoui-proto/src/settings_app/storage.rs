@@ -328,10 +328,10 @@ pub fn drive_names(letter: char) -> (&'static str, &'static str) {
 /// `512 B`, `1.5 KB`, `12 MB`, `41.8 GB`: binary units with Files' labels and rounding (files-core `size_text`;
 /// keep the two the same, so a drive reads alike in both apps).
 #[must_use]
-pub fn size_text(bytes: u64) -> String {
+pub fn size_text(lang: Lang, bytes: u64) -> String {
     const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
     if bytes < 1024 {
-        return format!("{bytes} B");
+        return format!("{bytes} {}", tr(lang, "B"));
     }
     let mut v = bytes as f64 / 1024.0;
     let mut u = 0;
@@ -343,19 +343,19 @@ pub fn size_text(bytes: u64) -> String {
     if v < decimals_below {
         let tenths = (v * 10.0 + 0.5) as u64;
         if u >= 2 && tenths.is_multiple_of(10) {
-            return format!("{} {}", tenths / 10, UNITS[u]);
+            return format!("{} {}", tenths / 10, tr(lang, UNITS[u]));
         }
         if (tenths as f64) < decimals_below * 10.0 {
-            return format!("{}.{} {}", tenths / 10, tenths % 10, UNITS[u]);
+            return format!("{}.{} {}", tenths / 10, tenths % 10, tr(lang, UNITS[u]));
         }
     }
-    format!("{} {}", (v + 0.5) as u64, UNITS[u])
+    format!("{} {}", (v + 0.5) as u64, tr(lang, UNITS[u]))
 }
 
 /// "12.4 of 41.8 GB" (the board's form: one unit when both share it), else "512 MB of 8 GB".
 #[must_use]
 pub fn used_text(lang: Lang, used: u64, total: u64) -> String {
-    let (u, t) = (size_text(used), size_text(total));
+    let (u, t) = (size_text(lang, used), size_text(lang, total));
     let u = match (u.rsplit_once(' '), t.rsplit_once(' ')) {
         (Some((n, a)), Some((_, b))) if a == b => n,
         _ => &u,
@@ -383,14 +383,30 @@ mod tests {
     }
 
     #[test]
+    fn sizes_take_the_languages_units() {
+        assert_eq!(size_text(Lang::Ru, 512), "512 Б");
+        assert_eq!(size_text(Lang::Ru, 44_884_574_208), "41.8 ГБ");
+        assert_eq!(size_text(Lang::Hy, 1536), "1.5 ԿԲ");
+        assert_eq!(size_text(Lang::Hy, 12 * 1024 * 1024), "12 ՄԲ");
+        assert_eq!(
+            used_text(Lang::Ru, 13_314_398_618, 44_884_574_208),
+            "12.4 из 41.8 ГБ"
+        );
+        assert_eq!(
+            super::super::app_detail::size_text(Lang::Hy, 2 * 1024 * 1024 * 1024),
+            "2 ԳԲ"
+        );
+    }
+
+    #[test]
     fn sizes_read_like_files() {
         // files-core size_text's own cases: the two apps must agree
-        assert_eq!(size_text(512), "512 B");
-        assert_eq!(size_text(1536), "1.5 KB");
-        assert_eq!(size_text(12 * 1024 * 1024), "12 MB");
-        assert_eq!(size_text(8 * 1024 * 1024 * 1024), "8 GB");
-        assert_eq!(size_text(44_884_574_208), "41.8 GB");
-        assert_eq!(size_text(150 * 1024 * 1024 * 1024), "150 GB");
+        assert_eq!(size_text(Lang::En, 512), "512 B");
+        assert_eq!(size_text(Lang::En, 1536), "1.5 KB");
+        assert_eq!(size_text(Lang::En, 12 * 1024 * 1024), "12 MB");
+        assert_eq!(size_text(Lang::En, 8 * 1024 * 1024 * 1024), "8 GB");
+        assert_eq!(size_text(Lang::En, 44_884_574_208), "41.8 GB");
+        assert_eq!(size_text(Lang::En, 150 * 1024 * 1024 * 1024), "150 GB");
         assert_eq!(
             used_text(Lang::En, 13_314_398_618, 44_884_574_208),
             "12.4 of 41.8 GB"
