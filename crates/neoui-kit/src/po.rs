@@ -102,7 +102,8 @@ pub(crate) fn drop_header(po: &str) -> &str {
             return po; // `msgid ""` continued on the next lines: a long msgid, not the header
         }
         first = false;
-        if t.is_empty() {
+        // the header ends where its msgstr does: a blank line, or the next entry with none between
+        if !(t.starts_with("msgstr") || t.starts_with('"')) {
             break;
         }
         at += l.len();
@@ -227,5 +228,7 @@ mod tests {
         let none = "msgid \"A\"\nmsgstr \"Ա\"\n";
         assert_eq!(drop_header(none), none);
         assert_eq!(drop_header("msgid \"\"\nmsgstr \"\"\n"), "");
+        let tight = "msgid \"\"\nmsgstr \"\"\n\"Language: hy\\n\"\nmsgid \"A\"\nmsgstr \"Ա\"\n";
+        assert_eq!(drop_header(tight), "msgid \"A\"\nmsgstr \"Ա\"\n");
     }
 }

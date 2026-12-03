@@ -79,10 +79,11 @@ pub fn translations_dir_with(roots: &[PathBuf]) -> PathBuf {
                     text.push('\n');
                 }
                 let app = read(&po);
-                text.push_str(if kit.is_file() {
-                    po::drop_header(&app)
-                } else {
+                // one header per file: the first file's (neoui.po's, or the app's when neoui lacks the language)
+                text.push_str(if text.is_empty() {
                     &app
+                } else {
+                    po::drop_header(&app)
                 });
             }
         }
