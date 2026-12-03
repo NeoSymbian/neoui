@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+msgid ""
+msgstr ""
+"Language: hy\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Alarm set"
+msgstr "Զարթուցիչը դրված է"
+
+msgctxt "Snooze"
+msgid "Later"
+msgstr "Ավելի ուշ"

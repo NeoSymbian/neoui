@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: Apache-2.0
+// A fixture for neoui_kit::po::check: one app string, one with a context, one kit string (neoui.po's).
+export component App inherits Window {
+    Text { text: @tr("Alarm set"); }
+    Text { text: @tr("Snooze" => "Later"); }
+    Text { text: @tr("Cancel"); }
+}
