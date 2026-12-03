@@ -387,6 +387,7 @@ impl Host {
                 l.lock.swiped(pin_set);
                 if !l.lock.locked() {
                     dprintln!("neoui: unlocked (swipe)");
+                    crate::peek::pulse(self);
                 }
             }
             LockEvent::Cancel => {

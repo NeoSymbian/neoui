@@ -94,9 +94,19 @@ fn the_control_centre_its_editor_and_the_wifi_sheet() {
     assert!(r.apply_setting("shell.tiles", &Value::Bytes(stored.clone())));
     let _ = r.take_setting_edits();
 
+    // a pull on the status bar opens the shade: one pulse for the shell, drained once
+    drag(&mut r, (px(180.0), px(12.0)), (px(180.0), px(72.0)));
+    common::frame(&mut r, &mut buf, w, "pulled");
+    assert!(r.shade_open(), "a status-bar pull opens the shade");
+    assert_eq!(r.take_shade_pulls(), 1);
+    assert_eq!(r.take_shade_pulls(), 0);
+    r.close_shade();
+    common::frame(&mut r, &mut buf, w, "closed");
+
     // the first stop: Wi-Fi, Mobile data, Silent, Do not disturb
     common::tap(&mut r, px(180.0), px(12.0));
     common::frame(&mut r, &mut buf, w, "first stop");
+    assert_eq!(r.take_shade_pulls(), 0, "a tap is no pull");
     common::write_png("tp-shade.png", &buf, w, h);
     assert!(r.overlay_open() && !r.control_open());
     // Do not disturb (the 4th) switches notify.dnd

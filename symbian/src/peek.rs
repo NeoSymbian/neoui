@@ -265,6 +265,10 @@ pub fn pinch(
     let was = pinch.active();
     if let Some(cols) = pinch.feed(id, phase, x, y) {
         dprintln!("neoui: pinch {} columns", cols);
+        // a pulse only when the grid changes (pinching 3 at 3 columns does nothing)
+        if host.settings.get(keys::NAV_SWITCHER_COLS).ok() != Some(cols) {
+            pulse(host);
+        }
         let _ = settings::set(
             &mut host.settings,
             Caller::Shell,
