@@ -861,8 +861,8 @@ impl Renderer {
         self.presses.replace(0)
     }
 
-    /// How many times a status-bar pull opened the shade since the last call (for its pulse; the home pull is the
-    /// shell's own, [`Self::open_shade`]).
+    /// How many times a status-bar (or island) pull opened the shade since the last call (for its pulse; the home
+    /// pull is the shell's own, [`Self::open_shade`]).
     pub fn take_shade_pulls(&mut self) -> i32 {
         let n = self.ui.get_shade_pulls();
         self.ui.set_shade_pulls(0);

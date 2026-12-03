@@ -595,7 +595,10 @@ export component Shell inherits Window {
             && !root.power-open;
         x: (root.width - self.width) / 2;
         y: root.full ? 4 * Theme.dp : (Theme.status-h - self.height) / 2;
-        pulled => { root.shade-open = true; }
+        pulled => {
+            if !root.shade-open { root.shade-pulls += 1; } // a pull like the status bar's: its pulse
+            root.shade-open = true;
+        }
     }
     island-open := IslandExpanded {
         visible: Island.expanded >= 0 && !root.power-open && !Lock.shown && !Lock.dialog;

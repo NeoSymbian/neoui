@@ -1169,10 +1169,10 @@ fn main() -> i32 {
             if pulse.is_none() {
                 pulse_logged = false;
             }
-            // D6: a control that accepted a touch (the app in front's, CONTROL_FEEDBACK, or the shell's own)
             if ui.take_shade_pulls() > 0 {
                 peek::pulse(&host); // the status-bar pull opened the shade
             }
+            // D6: a control that accepted a touch (the app in front's, CONTROL_FEEDBACK, or the shell's own)
             if let Some((kind, key)) = host.feedback.take() {
                 sound::feedback(&host.settings, phone.in_call(), kind, key);
             } else if ui.take_accepted() {
