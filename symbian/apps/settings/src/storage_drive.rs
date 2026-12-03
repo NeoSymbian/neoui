@@ -41,11 +41,17 @@ pub fn show(ctx: &Ctx, ui: &SettingsApp) {
     let Some(v) = ctx.storage.drive(letter) else {
         return;
     };
-    s.set_drive_used(st::size_text(v.used).into());
+    s.set_drive_used(st::size_text(neoui_proto::i18n::current(), v.used).into());
     s.set_drive_of(
         t("of {size} · {free} free")
-            .replace("{size}", &st::size_text(v.size))
-            .replace("{free}", &st::size_text(v.free))
+            .replace(
+                "{size}",
+                &st::size_text(neoui_proto::i18n::current(), v.size),
+            )
+            .replace(
+                "{free}",
+                &st::size_text(neoui_proto::i18n::current(), v.free),
+            )
             .into(),
     );
     // the kinds once counted (the running count while counting); none before: nothing is shown as zero
@@ -60,7 +66,7 @@ pub fn show(ctx: &Ctx, ui: &SettingsApp) {
             };
             rows.push(PartRow {
                 name: t(name).into(),
-                size: st::size_text(bytes).into(),
+                size: st::size_text(neoui_proto::i18n::current(), bytes).into(),
                 start,
                 share,
             });
@@ -76,7 +82,7 @@ pub fn show(ctx: &Ctx, ui: &SettingsApp) {
         }
         .into(),
     );
-    s.set_drive_size(st::size_text(v.size).into());
+    s.set_drive_size(st::size_text(neoui_proto::i18n::current(), v.size).into());
     s.set_drive_status(
         match (v.counting, v.counted, &v.at) {
             (true, _, _) => String::from(t("Counting…")),

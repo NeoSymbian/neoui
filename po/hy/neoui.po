@@ -261,7 +261,7 @@ msgid "Set time"
 msgstr "Սահմանել ժամը"
 
 msgid "Not connected"
-msgstr "Միացված չէ"
+msgstr "Ցանց չկա"
 
 msgid "No service"
 msgstr "Ծառայություն չկա"
@@ -826,7 +826,7 @@ msgid "Saving"
 msgstr "Խնայում"
 
 msgid "Battery saver"
-msgstr "Էներգախնայում"
+msgstr "Մարտկոցի խնայում"
 
 msgid "Dims the screen"
 msgstr "Մգացնում է էկրանը"
@@ -1051,7 +1051,7 @@ msgid "Per app and per channel"
 msgstr "Ըստ հավելվածի և ալիքի"
 
 msgid "Do not disturb"
-msgstr "Չանհանգստացնել"
+msgstr "Չխանգարել"
 
 msgid "Not yet (protocol 1.21)"
 msgstr "Դեռ ոչ (պրոտոկոլ 1.21)"
@@ -1162,22 +1162,22 @@ msgid "Current language"
 msgstr "Ընթացիկ լեզու"
 
 msgid "Same height for all languages"
-msgstr "Նույն բարձրությունը բոլոր լեզուների համար"
+msgstr "Նույն բարձրություն"
 
 msgid "Shorter ones get a row of digits"
-msgstr "Ավելի ցածրերը ստանում են թվերի շարք"
+msgstr "Ցածրերին՝ թվերի շարք"
 
 msgid "Keypress vibration"
 msgstr "Թրթռոց սեղմելիս"
 
 msgid "A short pulse on each key"
-msgstr "Կարճ ազդակ յուրաքանչյուր ստեղնի վրա"
+msgstr "Ազդակ ամեն ստեղնի վրա"
 
 msgid "Word suggestions"
 msgstr "Բառերի առաջարկներ"
 
 msgid "Common words above the keys"
-msgstr "Հաճախակի բառեր ստեղների վերևում"
+msgstr "Բառեր ստեղների վերևում"
 
 msgid "Language"
 msgstr "Լեզու"

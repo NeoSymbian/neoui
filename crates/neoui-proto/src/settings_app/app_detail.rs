@@ -13,14 +13,14 @@ use alloc::vec::Vec;
 /// `512 B`, `16 KB`, `2.4 MB`, `48.2 MB`, `2 MB`, `1.5 GB`: binary units, whole KB, one decimal from MB up unless it
 /// is a whole number (the boards' sizes; Storage's `storage::size_text` rounds MB to whole ones).
 #[must_use]
-pub fn size_text(bytes: u64) -> String {
+pub fn size_text(lang: Lang, bytes: u64) -> String {
     const UNITS: [&str; 4] = ["MB", "GB", "TB", "PB"];
     if bytes < 1024 {
-        return format!("{bytes} B");
+        return format!("{bytes} {}", tr(lang, "B"));
     }
     let kb = (bytes + 512) / 1024;
     if kb < 1024 {
-        return format!("{kb} KB");
+        return format!("{kb} {}", tr(lang, "KB"));
     }
     let mut v = bytes as f64 / (1024.0 * 1024.0);
     let mut u = 0;
@@ -30,9 +30,9 @@ pub fn size_text(bytes: u64) -> String {
     }
     let tenths = (v * 10.0 + 0.5) as u64;
     if tenths.is_multiple_of(10) {
-        format!("{} {}", tenths / 10, UNITS[u])
+        format!("{} {}", tenths / 10, tr(lang, UNITS[u]))
     } else {
-        format!("{}.{} {}", tenths / 10, tenths % 10, UNITS[u])
+        format!("{}.{} {}", tenths / 10, tenths % 10, tr(lang, UNITS[u]))
     }
 }
 
@@ -98,7 +98,7 @@ pub fn list_subtitle(lang: Lang, key: &str, d: Option<&AppDetail>) -> String {
                     (true, true) => "at least {size} logs on {drives}",
                 };
                 tr(lang, template)
-                    .replace("{size}", &size_text(sum))
+                    .replace("{size}", &size_text(lang, sum))
                     .replace("{drives}", &on.join(tr(lang, " and ")))
             }
         }
@@ -135,7 +135,7 @@ pub fn storage_used(lang: Lang, d: &AppDetail) -> (String, String) {
         return if partial {
             plain("No data found")
         } else {
-            (String::from(tr(lang, "No data")), size_text(0))
+            (String::from(tr(lang, "No data")), size_text(lang, 0))
         };
     }
     let mut parts: Vec<String> = Vec::new();
@@ -155,7 +155,7 @@ pub fn storage_used(lang: Lang, d: &AppDetail) -> (String, String) {
             }
             parts.push(
                 tr(lang, names[usize::from(u.drive != 2)])
-                    .replace("{size}", &size_text(n))
+                    .replace("{size}", &size_text(lang, n))
                     .replace("{drive}", &format!("{}:", letter(u.drive))),
             );
         }
@@ -168,9 +168,9 @@ pub fn storage_used(lang: Lang, d: &AppDetail) -> (String, String) {
         .map(|c| c.to_uppercase().chain(chars).collect())
         .unwrap_or_default();
     let value = if partial {
-        tr(lang, "At least {size}").replace("{size}", &size_text(sum))
+        tr(lang, "At least {size}").replace("{size}", &size_text(lang, sum))
     } else {
-        size_text(sum)
+        size_text(lang, sum)
     };
     (sub, value)
 }

@@ -214,7 +214,7 @@ impl Storage {
                 continue;
             }
             let (shown, fill) = if letter == 'Z' {
-                (st::size_text(size), -1.0)
+                (st::size_text(i18n::current(), size), -1.0)
             } else {
                 (
                     st::used_text(i18n::current(), used, size),
@@ -252,7 +252,8 @@ impl Storage {
         // C: explicitly (the board's "C: 3.1 GB free"): the drive the phone runs out of
         s.set_storage_free(
             if list[2] != 0 && vols[0].size > 0 {
-                i18n::t("C: {size} free").replace("{size}", &st::size_text(vols[0].free))
+                i18n::t("C: {size} free")
+                    .replace("{size}", &st::size_text(i18n::current(), vols[0].free))
             } else {
                 String::new()
             }
@@ -491,7 +492,7 @@ impl Storage {
             let share = bytes as f32 / total;
             parts.push(PartRow {
                 name: i18n::t(name).into(),
-                size: st::size_text(bytes).into(),
+                size: st::size_text(i18n::current(), bytes).into(),
                 start,
                 share,
             });
@@ -501,7 +502,7 @@ impl Storage {
             .iter()
             .map(|&k| PartRow {
                 name: i18n::t(k.name()).into(),
-                size: st::size_text(t.files[k as usize]).into(),
+                size: st::size_text(i18n::current(), t.files[k as usize]).into(),
                 start: 0.0,
                 share: 0.0,
             })
@@ -526,7 +527,7 @@ impl Storage {
                 let share = bytes as f32 / c.size as f32;
                 c_parts.push(PartRow {
                     name: i18n::t(name).into(),
-                    size: st::size_text(bytes).into(),
+                    size: st::size_text(i18n::current(), bytes).into(),
                     start,
                     share,
                 });

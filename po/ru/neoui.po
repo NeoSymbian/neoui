@@ -261,7 +261,7 @@ msgid "Set time"
 msgstr "Установить время"
 
 msgid "Not connected"
-msgstr "Не подключено"
+msgstr "Нет сети"
 
 msgid "No service"
 msgstr "Нет сети"
@@ -826,7 +826,7 @@ msgid "Saving"
 msgstr "Экономия"
 
 msgid "Battery saver"
-msgstr "Энергосбережение"
+msgstr "Экономия заряда"
 
 msgid "Dims the screen"
 msgstr "Затемняет экран"
@@ -1162,22 +1162,22 @@ msgid "Current language"
 msgstr "Текущий язык"
 
 msgid "Same height for all languages"
-msgstr "Одна высота для всех языков"
+msgstr "Единая высота"
 
 msgid "Shorter ones get a row of digits"
-msgstr "В более коротких появится ряд цифр"
+msgstr "Низким добавится ряд цифр"
 
 msgid "Keypress vibration"
 msgstr "Вибрация при нажатии"
 
 msgid "A short pulse on each key"
-msgstr "Короткий импульс на каждую клавишу"
+msgstr "Отклик на каждую клавишу"
 
 msgid "Word suggestions"
 msgstr "Подсказки слов"
 
 msgid "Common words above the keys"
-msgstr "Частые слова над клавишами"
+msgstr "Слова над клавишами"
 
 msgid "Language"
 msgstr "Язык"
