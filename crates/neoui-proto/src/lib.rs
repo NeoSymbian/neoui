@@ -13,6 +13,7 @@ pub mod contract;
 pub mod devtools;
 pub mod effects;
 pub mod gesture;
+pub mod history;
 pub mod home;
 pub mod hwkeys;
 pub mod i18n;

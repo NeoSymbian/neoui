@@ -68,6 +68,9 @@ pub mod island;
 
 #[path = "lock.rs"]
 pub mod lock;
+// (TP10) the notification history
+#[path = "history.rs"]
+pub mod history;
 
 /// Apps whose shell screen is a launcher grid until they request FRONT(1).
 // shortcut: a fixed table like APPS; apps declare launcher support when apps are installable.
@@ -339,6 +342,8 @@ pub struct Host {
     /// (TP5, TP4) held call keys and replies, the sticky banner ([`calls`]); (TP6) the island ([`island`])
     pub calls: calls::Calls,
     live: island::Live,
+    /// (TP10) the cards dismissed in the last 24 hours ([`history`])
+    pub history: history::Saved,
 }
 
 impl Host {
@@ -398,6 +403,7 @@ impl Host {
             lock: lock::LockScreen::boot(),
             calls: calls::Calls::default(),
             live: island::Live::default(),
+            history: history::Saved::boot(),
         }
     }
 
@@ -549,6 +555,7 @@ impl Host {
         self.notes_changed = true;
         dprintln!("neoui: notification {} of {} dismissed", n.id, key);
         if !Self::shell_card(key, &n) {
+            self.remember(key, &n, neoui_proto::history::why::SWIPED);
             self.post_gone(key, n.id, proto::GONE_SWIPED);
         }
     }
@@ -561,6 +568,12 @@ impl Host {
         self.notifications = keep;
         self.notes_changed = true;
         dprintln!("neoui: {} notifications cleared", gone.len());
+        // (TP10) oldest first, so the history keeps the shade's order
+        for (key, n) in gone.iter().rev() {
+            if !Self::shell_card(key, n) {
+                self.remember(key, n, neoui_proto::history::why::CLEARED);
+            }
+        }
         for (key, n) in gone {
             if !Self::shell_card(key, &n) {
                 self.post_gone(key, n.id, proto::GONE_CLEARED);
@@ -591,6 +604,11 @@ impl Host {
             key,
             action
         );
+        self.open_card(key, n, action, now_ms);
+    }
+
+    /// App `key`'s card `n` (in the shade or, TP10, in the history) tapped (`action` 0) or one of its actions (`i + 1`).
+    fn open_card(&mut self, key: &'static str, n: Notification, action: u16, now_ms: u64) {
         // (TP5) a ringing call's Answer or Reject: the app hears it where it is
         if action == neoui_proto::page::CALL_ANSWER || action == neoui_proto::page::CALL_REJECT {
             return self.call_key(key, n.id, action, now_ms);
@@ -1043,6 +1061,7 @@ impl Host {
             Some(app) => {
                 dprintln!("neoui: settings clears the data of app {}", key);
                 app.send(AppEvent::ClearData);
+                self.forget_history(key);
                 0
             }
             None => err::KERR_NOT_READY, // it didn't start
@@ -1869,6 +1888,11 @@ impl Service for Host {
                     proto::ACTION_EDIT_HOME => {
                         let key = app.key;
                         self.edit_home_action(key, &m)
+                    }
+                    // (TP10) the History sheet
+                    proto::ACTION_OPEN_HISTORY => {
+                        let key = app.key;
+                        self.open_history_action(key, &m)
                     }
                     _ => kerr::ARGUMENT,
                 };

@@ -67,13 +67,16 @@
 //! card can be sticky (`page::NOTIFY_STICKY`) and a Call card reports the shell's Answer and Reject
 //! (`page::CALL_ANSWER`, `page::CALL_REJECT`). Settings installs a wallpaper ([`ACTION_INSTALL_WALLPAPER`]) and
 //! opens the lock PIN dialog ([`ACTION_LOCK_DIALOG`]). The four new events go only to 1.22 clients.
+//! Since 1.23 (top-panel TP10) the shell keeps a 24-hour history of the cards the user dismissed
+//! ([`crate::history`], across restarts) and shows it in the shade's History sheet; Settings opens it
+//! ([`ACTION_OPEN_HISTORY`]). [`SHELL_HISTORY`] says so; no new opcodes.
 
 use crate::{InputEvent, TouchPhase};
 
 /// The server's name (no leading `!`: that needs ProtServ).
 pub const SERVER: &str = "NeoUi";
 /// Protocol version (major, minor); a connect with another major is refused.
-pub const VERSION: (u8, u8) = (1, 22);
+pub const VERSION: (u8, u8) = (1, 23);
 
 /// `[Des8 out: GEOMETRY_LEN bytes = width, height, dp × 256 (u32 LE)]` → 0. `dp` is the shell's design unit in
 /// pixels (`min(screen w, h) / 360`), so apps size things like the shell does.
@@ -305,7 +308,8 @@ pub const ACTION_CHECK_UPDATE: i32 = 11;
 /// 1.22 (TP7), Settings only: an empty request ([`crate::tiles::edit_tiles_request`]) → 0 once the control centre's
 /// editor is up; its Done commits `shell.tiles`.
 pub const ACTION_EDIT_TILES: i32 = 12;
-/// Reserved (1.21): open the notification history.
+/// 1.23 (TP10), Settings only: an empty request → 0 once the shade's History sheet is up (the cards dismissed in the
+/// last 24 hours, [`crate::history`]). Another caller `KErrPermissionDenied`, a nonempty request `KErrArgument`.
 pub const ACTION_OPEN_HISTORY: i32 = 13;
 /// 1.22 (TP9), Settings only: [`crate::settings_app::wire::lock_dialog_request`] (`[1, mode]`: 0 enrol, 1 change,
 /// 2 remove) → 0 once SYSSTART's own PIN dialog is up; the digits, the verifier and the back-off stay there, and only
@@ -349,22 +353,26 @@ pub const SHELL_VERSION: i32 = 47;
 /// [`ShellVersion::features`] bit: the shell draws Answer and Reject on a Call-style card and reports them as
 /// `page::CALL_ANSWER`/`CALL_REJECT`. Without it the publisher puts Answer and Reject among its own actions.
 pub const SHELL_CALL_KEYS: u16 = 1;
+/// [`ShellVersion::features`] bit (1.23, TP10): the shell keeps the notification history and shows it (the shade's
+/// History, [`ACTION_OPEN_HISTORY`]).
+pub const SHELL_HISTORY: u16 = 2;
 
 /// What [`SHELL_VERSION`] answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShellVersion {
     pub major: u8,
     pub minor: u8,
-    /// [`SHELL_CALL_KEYS`]…; 15 bits, so the completion stays positive.
+    /// [`SHELL_CALL_KEYS`], [`SHELL_HISTORY`]…; 15 bits, so the completion stays positive.
     pub features: u16,
 }
 
 impl ShellVersion {
-    /// This shell: [`VERSION`]; it draws a Call card's Answer and Reject ([`SHELL_CALL_KEYS`], TP5).
+    /// This shell: [`VERSION`]; it draws a Call card's Answer and Reject ([`SHELL_CALL_KEYS`], TP5) and keeps the
+    /// notification history ([`SHELL_HISTORY`], TP10).
     pub const THIS: ShellVersion = ShellVersion {
         major: VERSION.0,
         minor: VERSION.1,
-        features: SHELL_CALL_KEYS,
+        features: SHELL_CALL_KEYS | SHELL_HISTORY,
     };
 
     /// The completion: `features << 16 | major << 8 | minor`, the feature bits cut to 15.
@@ -801,17 +809,22 @@ mod tests {
     #[test]
     fn the_shell_version_word() {
         let this = ShellVersion::THIS;
-        assert_eq!(this.encode(), 0x1_0116, "1.22 with SHELL_CALL_KEYS");
+        assert_eq!(
+            this.encode(),
+            0x3_0117,
+            "1.23 with SHELL_CALL_KEYS and SHELL_HISTORY"
+        );
         assert!(
             this.has(SHELL_CALL_KEYS),
             "this build draws the call keys (TP5)"
         );
+        assert!(this.has(SHELL_HISTORY), "and keeps the history (TP10)");
         assert_eq!(ShellVersion::decode(this.encode()), Some(this));
         let keys = ShellVersion {
             features: SHELL_CALL_KEYS,
             ..this
         };
-        assert_eq!(keys.encode(), 0x1_0116);
+        assert_eq!(keys.encode(), 0x1_0117);
         assert!(
             ShellVersion::decode(keys.encode())
                 .unwrap()

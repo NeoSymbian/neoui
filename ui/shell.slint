@@ -37,6 +37,8 @@ export { Apps } from "screens/menu.slint";
 export { HomeModel } from "screens/home-edit.slint";
 export { TilesModel, TileCell, WifiRow } from "components/tiles.slint";
 import { TilesModel } from "components/tiles.slint";
+export { HistoryModel, HistoryRow } from "components/history.slint";
+import { HistoryModel } from "components/history.slint";
 export { HomePin } from "screens/home-pin.slint";
 import { Keyboard } from "components/keyboard/keyboard.slint";
 import { Alphabets } from "components/keyboard/glyphs.slint";
@@ -285,8 +287,10 @@ export component Shell inherits Window {
 
     public function back() {
         if (root.shade-open) {
-            // (TP7) the Wi-Fi sheet or the tile editor first
-            if !TilesModel.back() {
+            // (TP10) the History sheet, (TP7) the Wi-Fi sheet or the tile editor first
+            if HistoryModel.open {
+                HistoryModel.open = false;
+            } else if !TilesModel.back() {
                 root.shade-open = false;
             }
         } else if (root.screen == "home" && HomeModel.sheet != "") {
