@@ -9,9 +9,9 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 use neoui_proto::lock::CardRow;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 
-use crate::{Lock, LockCard, Renderer, Shell};
+use crate::{HomeModel, Lock, LockCard, Renderer, Shell};
 
 /// What the lock screen, the pad or the dialog asked for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,6 +25,8 @@ pub enum LockEvent {
     Submit,
     /// The pad's or the dialog's Cancel / ✕.
     Cancel,
+    /// (TP8b) A dock app picked in the lock screen's quick-launch bar: its key.
+    Quick(String),
     /// The emergency dialer's Call with what was typed (the server dials only an emergency number).
     EmergencyCall(String),
 }
@@ -47,6 +49,17 @@ pub(crate) fn wire(ui: &Shell) -> Events {
     g.on_cancel(move || out.borrow_mut().push(LockEvent::Cancel));
     let out = sink.clone();
     g.on_swiped(move || out.borrow_mut().push(LockEvent::Swiped));
+    let (out, weak) = (sink.clone(), ui.as_weak());
+    g.on_quick(move |slot| {
+        // the bar shows home's dock (HomeModel.dock): the slot's app, if any
+        let key = weak.upgrade().and_then(|ui| {
+            let dock = ui.global::<HomeModel>().get_dock();
+            usize::try_from(slot).ok().and_then(|i| dock.row_data(i))
+        });
+        if let Some(key) = key.filter(|k| !k.is_empty()) {
+            out.borrow_mut().push(LockEvent::Quick(key.as_str().into()));
+        }
+    });
     let out = sink.clone();
     g.on_emergency_call(move |n| {
         out.borrow_mut()

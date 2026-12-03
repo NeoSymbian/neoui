@@ -299,6 +299,11 @@ impl Host {
                 self.lock_pad_event(ev, ui, phone);
             }
         }
+        // (TP8b) the dock app a quick launch picked, once unlocked (at once, or after the PIN)
+        if let Some(app) = self.lock.lock.take_quick() {
+            dprintln!("neoui: lock quick opens {}", app);
+            ui.open_app(&app);
+        }
         let rings = self.lock.waker.map_or(0, |w| {
             self.notifications
                 .iter()
@@ -387,6 +392,13 @@ impl Host {
                 l.lock.swiped(pin_set);
                 if !l.lock.locked() {
                     dprintln!("neoui: unlocked (swipe)");
+                }
+            }
+            LockEvent::Quick(app) => {
+                let pin_set = l.pin_set();
+                l.lock.quick(&app, pin_set);
+                if !l.lock.locked() {
+                    dprintln!("neoui: unlocked (quick {})", app);
                 }
             }
             LockEvent::Cancel => {
@@ -502,7 +514,7 @@ impl Host {
                     _ => {}
                 }
             }
-            LockEvent::Swiped | LockEvent::EmergencyCall(_) => {}
+            LockEvent::Swiped | LockEvent::Quick(_) | LockEvent::EmergencyCall(_) => {}
         }
     }
 }

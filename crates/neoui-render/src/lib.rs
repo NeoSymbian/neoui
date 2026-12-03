@@ -607,6 +607,14 @@ impl Renderer {
         self.ui.set_shade_open(false);
     }
 
+    /// Opens `app` as home's dock does (Phone on its dial pad): Back returns home.
+    pub fn open_app(&mut self, app: &str) {
+        self.ui.invoke_open(app.into());
+        if app == "phone" {
+            self.ui.set_view("dial".into());
+        }
+    }
+
     /// Opens the shade (a swipe down on home, `shell.swipehome`).
     pub fn open_shade(&mut self) {
         self.ui.set_shade_open(true);

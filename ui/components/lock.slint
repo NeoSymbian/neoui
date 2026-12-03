@@ -8,6 +8,8 @@ import { Media } from "../media.slint";
 import { SystemSettings } from "../system-settings.slint";
 import { Glyph } from "frame.slint";
 import { Art, Control } from "media.slint";
+import { Apps } from "../screens/menu.slint";
+import { HomeModel } from "../screens/home-edit.slint";
 
 // one row of the lock screen's cards: "Messages · 2" over "Ava Lindqvist · content hidden", and when
 export struct LockCard { key: string, head: string, line: string, time: string }
@@ -39,6 +41,8 @@ export global Lock {
     callback cancel();
     // swipe up (any edge in Gestures and N9), or a tap on a card: unlock (the pad comes up with a PIN)
     callback swiped();
+    // (TP8b) a dock slot's app picked in the quick-launch bar: unlock (the pad first with a PIN), then open it
+    callback quick(int);
     // the emergency dialer's Call: the server dials only an emergency number
     callback emergency-call(string);
 }
@@ -267,13 +271,39 @@ export component LockScreen inherits Rectangle {
     in property <string> feedback;
     property <bool> edges: SystemSettings.nav-mode != 0;
     property <length> edge: 24 * Theme.dp;
+    // (TP8b, nt-lock-quick) a rise of 24 dp from the bottom 48 dp shows the dock's apps over the hint while it stays
+    // under the 60 dp that unlocks; a lift over an app (its column, from the bar's top down to the hint) opens it,
+    // a lift elsewhere in that band leaves the bar up for a tap, a lift lower down (or a tap off it) hides it
+    property <length> bar-h: 76 * Theme.dp;
+    property <length> bar-y: root.height - 74 * Theme.dp - root.bar-h;
+    property <length> slot-w: (root.width - 24 * Theme.dp) / 4;
+    property <length> rise: swipe.pressed-position.y - swipe.current-position.y;
+    property <bool> quick-band: swipe.pressed-position.y > root.height - 48 * Theme.dp && root.rise >= 24 * Theme.dp
+        && root.rise < 60 * Theme.dp && abs(swipe.current-position.x - swipe.pressed-position.x) < root.rise;
+    property <int> quick-at: swipe.current-position.y >= root.bar-y && swipe.current-position.y < root.height - 44 * Theme.dp
+        && swipe.current-position.x >= 12 * Theme.dp && swipe.current-position.x < root.width - 12 * Theme.dp
+        ? floor((swipe.current-position.x - 12 * Theme.dp) / root.slot-w) : -1;
+    property <bool> quick-pinned;
     visible: Lock.shown;
     background: @linear-gradient(180deg, #0e1a2e 0%, #070b12 60%, #05070a 100%);
+    changed visible => {
+        root.quick-pinned = false;
+    }
     swipe := SwipeGestureHandler {
         handle-swipe-up: true;
         handle-swipe-left: root.edges;
         handle-swipe-right: root.edges;
         swiped => {
+            if root.quick-band {
+                if root.quick-at >= 0 && HomeModel.dock[root.quick-at] != "" {
+                    root.quick-pinned = false;
+                    Lock.quick(root.quick-at);
+                } else {
+                    root.quick-pinned = true;
+                }
+                return;
+            }
+            root.quick-pinned = false;
             // up from anywhere; sideways only in from a side edge (Gestures, N9)
             if self.current-position.y < self.pressed-position.y - 60 * Theme.dp
                 || (self.pressed-position.x < root.edge && self.current-position.x > self.pressed-position.x + 60 * Theme.dp)
@@ -281,7 +311,9 @@ export component LockScreen inherits Rectangle {
                 Lock.swiped();
             }
         }
-        TouchArea { }
+        TouchArea {
+            clicked => { root.quick-pinned = false; }
+        }
         col := VerticalLayout {
             y: 18 * Theme.dp;
             height: root.height - 18 * Theme.dp - 96 * Theme.dp;
@@ -422,7 +454,10 @@ export component LockScreen inherits Rectangle {
             for c in Lock.cards: Card {
                 card: c;
                 TouchArea {
-                    clicked => { Lock.swiped(); }
+                    clicked => {
+                        root.quick-pinned = false;
+                        Lock.swiped();
+                    }
                 }
             }
             if Lock.more > 0: HorizontalLayout {
@@ -447,6 +482,58 @@ export component LockScreen inherits Rectangle {
             text: @tr("Swipe up to unlock");
             color: Theme.text-secondary;
             font-size: 14 * Theme.dp;
+        }
+        // (TP8b) the quick-launch bar: home's dock slots, an empty one left blank
+        if (swipe.swiping && root.quick-band) || root.quick-pinned: Rectangle {
+            x: 12 * Theme.dp;
+            y: root.bar-y;
+            width: root.width - 24 * Theme.dp;
+            height: root.bar-h;
+            border-radius: 20 * Theme.dp;
+            background: #14171bd0;
+            border-width: 1px;
+            border-color: #ffffff14;
+            TouchArea { }
+            for key[slot] in HomeModel.dock: Rectangle {
+                x: slot * root.slot-w;
+                width: root.slot-w;
+                border-radius: 16 * Theme.dp;
+                background: (swipe.swiping && root.quick-at == slot) || ta.pressed ? #ffffff1c : transparent;
+                for app in Apps.all: Rectangle {
+                    if app.key == key: VerticalLayout {
+                        alignment: center;
+                        spacing: 4 * Theme.dp;
+                        accessible-role: button;
+                        accessible-label: app.name;
+                        accessible-action-default => {
+                            root.quick-pinned = false;
+                            Lock.quick(slot);
+                        }
+                        HorizontalLayout {
+                            alignment: center;
+                            Image {
+                                width: 44 * Theme.dp;
+                                height: self.width;
+                                source: app.icon;
+                            }
+                        }
+                        Text {
+                            text: app.name;
+                            color: Theme.text-secondary;
+                            font-size: Theme.font-status * 0.92;
+                            horizontal-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                }
+                ta := TouchArea {
+                    enabled: key != "";
+                    clicked => {
+                        root.quick-pinned = false;
+                        Lock.quick(slot);
+                    }
+                }
+            }
         }
     }
     LockPad {
