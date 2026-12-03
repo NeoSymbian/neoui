@@ -11,6 +11,10 @@
 //!   `tiles::builtin_label`); its untranslated value is the English label.
 //! - Pure code takes the language as an argument (testable); a process (SYSSTART, an app) also keeps the one it
 //!   selected in [`current`], set where it selects Slint's translation, for code far from it ([`t`]).
+//! - An app outside neoui keeps its own tables the same way (sorted, keyed by the English) and looks a text up with
+//!   [`tr_in`], the table picked by [`current`] (which `neoapp`'s `App::language` sets):
+//!   `tr_in(match current() { Lang::Hy => HY, Lang::Ru => RU, Lang::En => &[] }, "Alarm set")`. Its Slint strings go
+//!   in its own po files (`neoui_kit::compile_po`).
 
 mod hy;
 mod ru;
@@ -84,7 +88,13 @@ pub fn t(en: &str) -> &str {
 /// back from the UI, a name that may be a default's): only a key is ever translated.
 #[must_use]
 pub fn tr(lang: Lang, en: &str) -> &str {
-    let table = lang.table();
+    tr_in(lang.table(), en)
+}
+
+/// `en` in `table` (an app's own, sorted by key like `i18n/hy.rs`); `en` itself when it has no entry. The app picks
+/// the table with [`current`].
+#[must_use]
+pub fn tr_in<'a>(table: &'a [(&'a str, &'a str)], en: &'a str) -> &'a str {
     table
         .binary_search_by(|(k, _)| k.cmp(&en))
         .map_or(en, |i| table[i].1)
@@ -167,6 +177,15 @@ mod tests {
         assert_eq!(tr(Lang::Hy, "Monday"), "Երկուշաբթի");
         assert_eq!(tr(Lang::Ru, "Sunday"), "Воскресенье");
         assert_eq!(tr(Lang::Ru, "No such string"), "No such string");
+    }
+
+    #[test]
+    fn tr_in_looks_up_an_apps_table() {
+        const HY: &[(&str, &str)] = &[("Alarm set", "Զարթուցիչը դրված է"), ("Snooze", "Հետաձգել")];
+        assert_eq!(tr_in(HY, "Snooze"), "Հետաձգել");
+        assert_eq!(tr_in(HY, "Alarm set"), "Զարթուցիչը դրված է");
+        assert_eq!(tr_in(HY, "Monday"), "Monday");
+        assert_eq!(tr_in(&[], "Snooze"), "Snooze");
     }
 
     /// (L1c) Every English text the Rust side puts in the UI language through a table (the catalogue's titles, the
