@@ -153,7 +153,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     (
         "Couldn't change Do not disturb",
-        "Չհաջողվեց փոխել «Չանհանգստացնել»-ը",
+        "Չհաջողվեց փոխել «Չխանգարել»-ը",
     ),
     (
         "Couldn't change the notifications",
@@ -272,10 +272,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Display", "Էկրան"),
     ("Display language", "Ինտերֆեյսի լեզու"),
     ("Do not disturb", "Չխանգարել"),
-    (
-        "Do not disturb · until {time}",
-        "Չանհանգստացնել · մինչև {time}",
-    ),
+    ("Do not disturb · until {time}", "Չխանգարել · մինչև {time}"),
     ("Documents", "Փաստաթղթեր"),
     ("Done", "Պատրաստ"),
     ("Double-tap to wake", "Կրկնակի հպում՝ արթնացնելու համար"),

@@ -1099,7 +1099,7 @@ msgid "The app declares no channels"
 msgstr "Հավելվածն ալիքներ չի հայտարարում"
 
 msgid "Do not disturb holds banners and sounds from apps. Incoming calls and SMS tones come from the modem and still ring."
-msgstr "«Չանհանգստացնել»-ը պահում է հավելվածների թռուցիկներն ու ձայները։ Մուտքային զանգերի և SMS-ների ձայները գալիս են մոդեմից և հնչում են։"
+msgstr "«Չխանգարել»-ը պահում է հավելվածների թռուցիկներն ու ձայները։ Մուտքային զանգերի և SMS-ների ձայները գալիս են մոդեմից և հնչում են։"
 
 msgid "Network time"
 msgstr "Ցանցի ժամ"
