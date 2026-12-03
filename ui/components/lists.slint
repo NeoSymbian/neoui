@@ -266,6 +266,9 @@ export component ListRow inherits Rectangle {
                 text: subtitle;
                 color: unread ? Theme.text-secondary : Theme.text-dim;
                 font-size: Theme.font-label;
+                // two lines for long hy/ru subtitles, then elide
+                wrap: word-wrap;
+                max-height: 2.4 * Theme.font-label;
                 overflow: elide;
             }
         }

@@ -279,6 +279,9 @@ export component Tile inherits Rectangle {
             color: Theme.text;
             font-size: 11.5 * Theme.dp;
             horizontal-alignment: center;
+            // a long hy/ru label takes two lines, like the wide tile's
+            wrap: word-wrap;
+            max-height: 2.4 * 11.5 * Theme.dp;
             overflow: elide;
         }
     }
