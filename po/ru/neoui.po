@@ -251,6 +251,19 @@ msgstr "Настроить уведомления"
 msgid "Manage"
 msgstr "Настроить"
 
+# TP10, the notification history
+msgid "History"
+msgstr "История"
+
+msgid "Today"
+msgstr "Сегодня"
+
+msgid "Earlier"
+msgstr "Ранее"
+
+msgid "No notifications in the last 24 hours"
+msgstr "Нет уведомлений за последние 24 часа"
+
 msgid "Set"
 msgstr "Готово"
 

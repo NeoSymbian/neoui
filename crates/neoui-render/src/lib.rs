@@ -6,6 +6,7 @@
 
 extern crate alloc;
 
+mod history;
 mod home;
 mod island;
 pub mod keyboard;
@@ -390,6 +391,8 @@ pub struct Renderer {
     /// (TP6) the island's rows and taps; (TP4) the inline reply's apps and sent replies
     island: island::State,
     reply: reply::State,
+    /// (TP10) the History sheet's rows and taps
+    history: history::Wire,
     /// (O2) `ui.language`: Slint's bundled translation selected, and the Rust-built strings' language
     lang: Lang,
     /// the next frame draws the whole screen (a language change)
@@ -554,6 +557,7 @@ impl Renderer {
         let lock = lock::wire(&ui);
         let island = island::wire(&ui);
         let reply = reply::wire(&ui, banner.clone(), shade_rows.clone());
+        let history = history::wire(&ui);
         Ok(Self {
             window,
             ui,
@@ -591,6 +595,7 @@ impl Renderer {
             lock,
             island,
             reply,
+            history,
             lang: Lang::En,
             repaint_all: false,
         })

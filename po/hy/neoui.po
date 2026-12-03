@@ -251,6 +251,19 @@ msgstr "Կառավարել ծանուցումները"
 msgid "Manage"
 msgstr "Կառավարել"
 
+# TP10, the notification history
+msgid "History"
+msgstr "Պատմություն"
+
+msgid "Today"
+msgstr "Այսօր"
+
+msgid "Earlier"
+msgstr "Ավելի վաղ"
+
+msgid "No notifications in the last 24 hours"
+msgstr "Վերջին 24 ժամում ծանուցումներ չկան"
+
 msgid "Set"
 msgstr "Սահմանել"
 

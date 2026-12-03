@@ -14,6 +14,7 @@ import { Media } from "../media.slint";
 import { MediaPlayer } from "media.slint";
 import { Island } from "../island.slint";
 import { LiveCard } from "island.slint";
+import { HistoryModel, HistorySheet } from "history.slint";
 
 // An app's entry (ipc NOTIFY): its title and text, "Clock · Time's up" style (the app's name first).
 // Since 1.9: up to two actions ("Reply", "Call") under the text, an avatar (initials on a tint), a time, and two lines
@@ -316,6 +317,29 @@ component HeaderButton inherits Rectangle {
     }
 }
 
+// (TP10) History, in the footer: the sheet of the cards dismissed in the last 24 hours
+component HistoryButton inherits Rectangle {
+    height: 40 * Theme.dp;
+    width: history-text.preferred-width + 36 * Theme.dp;
+    border-radius: self.height / 2;
+    background: history-touch.pressed ? Theme.pressed : Theme.field;
+    accessible-role: button;
+    accessible-label: history-text.text;
+    accessible-action-default => { HistoryModel.open = true; }
+    history-text := Text {
+        text: @tr("History");
+        color: Theme.text;
+        font-size: 14 * Theme.dp;
+        font-weight: 600;
+    }
+    history-touch := TouchArea {
+        clicked => {
+            Kit.accept();
+            HistoryModel.open = true;
+        }
+    }
+}
+
 export component Shade inherits Rectangle {
     in property <bool> open;
     callback dismissed;
@@ -348,6 +372,7 @@ export component Shade inherits Rectangle {
             self.all = false;
             list.content-y = 0;
             TilesModel.closed();
+            HistoryModel.open = false;
         }
     }
     // (TP7) a held tile: an app's goes to its app, the shell's own opens its Settings page; a tile's ›
@@ -611,6 +636,14 @@ export component Shade inherits Rectangle {
                         clicked => { root.open-view("settings", "panel"); }
                     }
                 }
+                // (TP10) the cards dismissed in the last 24 hours
+                HistoryButton { }
+            }
+
+            // (TP10) no cards: the history, when it has any, under the first stop
+            if !root.all && TilesModel.stop == 1 && root.notes.length == 0 && HistoryModel.rows.length > 0: HorizontalLayout {
+                alignment: center;
+                HistoryButton { }
             }
 
             if !root.all && TilesModel.stop == 1: PullForAll { }
@@ -622,4 +655,5 @@ export component Shade inherits Rectangle {
     if TilesModel.wifi-sheet: WifiSheet {
         settings => { root.open-view("settings", "wifi"); }
     }
+    if HistoryModel.open: HistorySheet { }
 }
