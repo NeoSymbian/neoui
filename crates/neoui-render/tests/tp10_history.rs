@@ -67,7 +67,7 @@ fn kit_cards() -> Vec<Notification> {
 }
 
 /// TP10 on virt's 539x1079 screen, as the virt-taps step runs it: the kit's cards with card 4 swiped away (TP2a),
-/// See all, Clear all (which moved left for History), See all again over the ongoing card, History; a row opens its
+/// See all, Clear all, See all again over the ongoing card, History; a row opens its
 /// card, the sheet's Clear all empties it, Back closes it. With no cards the first stop offers History itself.
 /// Snapshots `tp10-*-virt.png`.
 #[test]
@@ -147,8 +147,8 @@ fn history_from_the_shade_on_virt() {
 }
 
 // virt pixels, measured from the snapshots
-const CLEAR_ALL: (i32, i32) = (127, 840);
-const HISTORY: (i32, i32) = (414, 356);
+const CLEAR_ALL: (i32, i32) = (187, 840);
+const HISTORY: (i32, i32) = (270, 430);
 const FIRST_ROW_Y: i32 = 230;
 const EMPTY_HISTORY: (i32, i32) = (270, 375);
 const SHEET_CLEAR_Y: i32 = 1030;
