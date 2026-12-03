@@ -671,7 +671,9 @@ jobs:
       # TP8, the lock screen (docs neoui-shell/top-panel.md "Lock screen (TP8)"): virt has no Power key, so F12 stands in
       # for it (taps.sh power_key). A press turns the screen off and the shell locks (lock.on is on by default; the
       # layer is put up while dark), a second wakes it into the lock screen, and a swipe up unlocks.
-      - name: Boot again; lock and unlock
+      # TP8b: locked again, a 30 dp rise from the bottom edge (1074 -> 1029) leaves the dock's apps over the hint; the
+      # first, Phone (its slot's middle: 12 + 42 dp, 112 dp up from the bottom: 81,911), unlocks and opens on its dial pad.
+      - name: Boot again; lock and unlock; quick launch
         working-directory: build
         run: |
           cp out/serial.log out/serial-storage.log
@@ -680,11 +682,17 @@ jobs:
           wait_s 2; power_key; expect "neoui: screen off"; expect "neoui: locked"; expect "neoui: lock shown"
           wait_s 1; power_key; expect "neoui: screen on"
           wait_s 1; swipe 270 900 270 500; expect "neoui: unlocked (swipe)"; expect "neoui: lock gone"
-          ui_run 90
+          wait_s 1; power_key; expect "neoui: screen off"; expect "neoui: lock shown"
+          wait_s 1; power_key; expect "neoui: screen on"
+          wait_s 1; swipe 270 1074 270 1029; wait_s 1
+          tap 81 911; expect "neoui: unlocked (quick phone)"; expect "neoui: lock quick opens phone"; expect "neoui: screen phone"
+          ui_run 120
           s=out/serial.log
           grep -a 'neoui: locked' $s
           grep -a 'neoui: lock shown' $s
           grep -a 'neoui: unlocked (swipe)' $s
+          grep -a 'neoui: unlocked (quick phone)' $s
+          grep -a 'neoui: screen phone' $s
           ! grep -aq 'K::Fault\|Kern::Fault\|\[EKERN\] panic\|rust panic' $s
 
       # O2, the UI language (docs neoui-shell/settings.md, LG0–LG2): Settings, search "display language", its first

@@ -1227,6 +1227,7 @@ fn main() -> i32 {
                     ui.set_banner(None);
                 }
                 ui.fold_island();
+                ui.close_lock_quick(); // (TP8b) nor the lock screen's quick-launch bar
                 touches.clear(); // a sleeping touchscreen sends no lifts; the rings go at the next frame
                 // nor to Slint: a press held as it went dark lets go without a click (a Power menu hold would confirm)
                 ui.cancel_touch();

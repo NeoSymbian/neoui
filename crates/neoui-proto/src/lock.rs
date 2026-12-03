@@ -349,6 +349,8 @@ pub struct Lock {
     rings: usize,
     /// The screen went off since the last frame.
     off: bool,
+    /// (TP8b) The dock app a quick launch asked for, opened once unlocked (after the PIN when there is one).
+    quick: Option<String>,
 }
 
 impl Lock {
@@ -375,6 +377,7 @@ impl Lock {
         self.pad = false;
         self.over = None;
         self.off = true;
+        self.quick = None;
     }
 
     #[must_use]
@@ -388,6 +391,7 @@ impl Lock {
             self.over = Some(app.into());
             self.rings = 0;
             self.pad = false;
+            self.quick = None;
         }
     }
 
@@ -428,6 +432,24 @@ impl Lock {
         }
     }
 
+    /// (TP8b) A dock app picked on the lock screen: unlocked at once without a PIN, else the pad comes up and the app
+    /// waits for the right PIN ([`Lock::take_quick`]).
+    pub fn quick(&mut self, app: &str, pin_set: bool) {
+        if !self.locked || self.over.is_some() {
+            return;
+        }
+        self.quick = Some(app.into());
+        self.swiped(pin_set);
+    }
+
+    /// (TP8b) The quick-launch app to open now: once unlocked, once.
+    pub fn take_quick(&mut self) -> Option<String> {
+        if self.locked {
+            return None;
+        }
+        self.quick.take()
+    }
+
     /// The right PIN (or no lock any more).
     pub fn unlock(&mut self) {
         self.locked = false;
@@ -440,9 +462,10 @@ impl Lock {
         self.pad && self.locked && self.over.is_none()
     }
 
-    /// The pad's Cancel: the lock screen again.
+    /// The pad's Cancel: the lock screen again (a quick-launch app waiting for the PIN is dropped).
     pub fn cancel_pad(&mut self) {
         self.pad = false;
+        self.quick = None;
     }
 }
 
@@ -733,6 +756,43 @@ mod tests {
         l.unlock();
         l.woke_for("clock");
         assert!(!l.frame("home", false, 0));
+    }
+
+    #[test]
+    fn quick_launch_opens_the_app_once_unlocked() {
+        // no PIN: unlocked at once, the app once
+        let mut l = Lock::boot(false);
+        l.screen_off(true, false);
+        l.quick("phone", false);
+        assert!(!l.locked());
+        assert_eq!(l.take_quick().as_deref(), Some("phone"));
+        assert_eq!(l.take_quick(), None);
+        // a PIN: the pad, the app waits for the right PIN
+        l.screen_off(true, true);
+        l.quick("messages", true);
+        assert!(l.pad() && l.take_quick().is_none());
+        l.unlock();
+        assert_eq!(l.take_quick().as_deref(), Some("messages"));
+        // dropped on Cancel and when the screen goes off
+        l.screen_off(true, true);
+        l.quick("camera", true);
+        l.cancel_pad();
+        l.unlock();
+        assert_eq!(l.take_quick(), None);
+        l.screen_off(true, true);
+        l.quick("camera", true);
+        l.screen_off(true, true);
+        l.unlock();
+        assert_eq!(l.take_quick(), None);
+        // unlocked or under a call: nothing
+        l.quick("camera", false);
+        assert_eq!(l.take_quick(), None);
+        l.screen_off(true, true);
+        l.woke_for("phone");
+        l.quick("camera", true);
+        assert!(!l.pad());
+        l.unlock();
+        assert_eq!(l.take_quick(), None);
     }
 
     #[test]
