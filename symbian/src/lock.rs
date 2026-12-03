@@ -400,6 +400,7 @@ impl Host {
                 l.lock.quick(&app, pin_set);
                 if !l.lock.locked() {
                     dprintln!("neoui: unlocked (quick {})", app);
+                    crate::peek::pulse(self); // like the swipe unlock's
                 }
             }
             LockEvent::Cancel => {
