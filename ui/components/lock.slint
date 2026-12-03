@@ -43,6 +43,8 @@ export global Lock {
     callback swiped();
     // (TP8b) a dock slot's app picked in the quick-launch bar: unlock (the pad first with a PIN), then open it
     callback quick(int);
+    // (TP8b) the quick-launch bar stays up after a short rise for a tap; the screen going off hides it
+    in-out property <bool> quick-pinned;
     // the emergency dialer's Call: the server dials only an emergency number
     callback emergency-call(string);
 }
@@ -283,11 +285,10 @@ export component LockScreen inherits Rectangle {
     property <int> quick-at: swipe.current-position.y >= root.bar-y && swipe.current-position.y < root.height - 44 * Theme.dp
         && swipe.current-position.x >= 12 * Theme.dp && swipe.current-position.x < root.width - 12 * Theme.dp
         ? floor((swipe.current-position.x - 12 * Theme.dp) / root.slot-w) : -1;
-    property <bool> quick-pinned;
     visible: Lock.shown;
     background: @linear-gradient(180deg, #0e1a2e 0%, #070b12 60%, #05070a 100%);
     changed visible => {
-        root.quick-pinned = false;
+        Lock.quick-pinned = false;
     }
     swipe := SwipeGestureHandler {
         handle-swipe-up: true;
@@ -296,14 +297,14 @@ export component LockScreen inherits Rectangle {
         swiped => {
             if root.quick-band {
                 if root.quick-at >= 0 && HomeModel.dock[root.quick-at] != "" {
-                    root.quick-pinned = false;
+                    Lock.quick-pinned = false;
                     Lock.quick(root.quick-at);
                 } else {
-                    root.quick-pinned = true;
+                    Lock.quick-pinned = true;
                 }
                 return;
             }
-            root.quick-pinned = false;
+            Lock.quick-pinned = false;
             // up from anywhere; sideways only in from a side edge (Gestures, N9)
             if self.current-position.y < self.pressed-position.y - 60 * Theme.dp
                 || (self.pressed-position.x < root.edge && self.current-position.x > self.pressed-position.x + 60 * Theme.dp)
@@ -312,7 +313,7 @@ export component LockScreen inherits Rectangle {
             }
         }
         TouchArea {
-            clicked => { root.quick-pinned = false; }
+            clicked => { Lock.quick-pinned = false; }
         }
         col := VerticalLayout {
             y: 18 * Theme.dp;
@@ -455,7 +456,7 @@ export component LockScreen inherits Rectangle {
                 card: c;
                 TouchArea {
                     clicked => {
-                        root.quick-pinned = false;
+                        Lock.quick-pinned = false;
                         Lock.swiped();
                     }
                 }
@@ -484,7 +485,7 @@ export component LockScreen inherits Rectangle {
             font-size: 14 * Theme.dp;
         }
         // (TP8b) the quick-launch bar: home's dock slots, an empty one left blank
-        if (swipe.swiping && root.quick-band) || root.quick-pinned: Rectangle {
+        if (swipe.swiping && root.quick-band) || Lock.quick-pinned: Rectangle {
             x: 12 * Theme.dp;
             y: root.bar-y;
             width: root.width - 24 * Theme.dp;
@@ -506,7 +507,7 @@ export component LockScreen inherits Rectangle {
                         accessible-role: button;
                         accessible-label: app.name;
                         accessible-action-default => {
-                            root.quick-pinned = false;
+                            Lock.quick-pinned = false;
                             Lock.quick(slot);
                         }
                         HorizontalLayout {
@@ -529,7 +530,7 @@ export component LockScreen inherits Rectangle {
                 ta := TouchArea {
                     enabled: key != "";
                     clicked => {
-                        root.quick-pinned = false;
+                        Lock.quick-pinned = false;
                         Lock.quick(slot);
                     }
                 }

@@ -167,6 +167,10 @@ fn lock_screen_pin_pad_and_pin_dialog() {
         [LockEvent::Quick("phone".into())],
         "the dock's first app"
     );
+    swipe(&mut r, at(180.0, 712.0), at(180.0, 682.0));
+    r.close_lock_quick();
+    common::tap(&mut r, qx, qy);
+    assert_eq!(r.take_lock_events(), [], "the screen went off: no bar");
     swipe(&mut r, at(180.0, 712.0), at(180.0, 662.0));
     assert_eq!(
         r.take_lock_events(),

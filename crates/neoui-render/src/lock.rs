@@ -86,6 +86,11 @@ impl Renderer {
         }
     }
 
+    /// (TP8b) Hides the lock screen's quick-launch bar left up for a tap (the screen went off).
+    pub fn close_lock_quick(&mut self) {
+        self.ui.global::<Lock>().set_quick_pinned(false);
+    }
+
     /// The PIN pad's emergency dialer (the Power menu's Emergency on a locked phone); [`Renderer::set_lock`] with the
     /// pad up keeps it.
     pub fn set_lock_emergency(&mut self) {
