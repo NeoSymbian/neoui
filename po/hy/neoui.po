@@ -1075,6 +1075,9 @@ msgstr "Ցուցադրման տևողություն"
 msgid "How long a banner stays"
 msgstr "Որքան է մնում թռուցիկը"
 
+msgid "Notification history"
+msgstr "Ծանուցումների պատմություն"
+
 msgid "Show on lock screen"
 msgstr "Ցույց տալ կողպէկրանին"
 

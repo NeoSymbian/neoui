@@ -347,6 +347,14 @@ pub fn act(ctx: &Ctx, ui: &SettingsApp, action: &str, value: &str) {
                 let _ = app.note(t("Couldn't open the tile editor"), "");
             }
         }
+        // (TP10) the shell's History sheet comes up over this app
+        "notify-history" => {
+            let r = app.settings_action(proto::ACTION_OPEN_HISTORY);
+            dprintln!("settings: open history ({:?})", r);
+            if r.is_err() {
+                let _ = app.note(t("Couldn't open the history"), "");
+            }
+        }
         "notify-tap" => {
             if let Ok(i @ 0..=1) = value.parse::<i32>() {
                 let r = app.set_setting(keys::SHELL_TAP, i);

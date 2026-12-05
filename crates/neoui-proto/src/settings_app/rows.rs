@@ -866,6 +866,14 @@ pub const ROWS: &[Row] = &[
         &["pin", "passcode", "security"],
     ),
     action("lock.sim", Lock, SimLock, "SIM PIN lock", &["sim pin"]),
+    // TP10: the shell's History sheet
+    action(
+        "notify.history",
+        Notifications,
+        Notifications,
+        "Notification history",
+        &["history", "dismissed", "cleared"],
+    ),
     row(
         "notify.dnd",
         Notifications,

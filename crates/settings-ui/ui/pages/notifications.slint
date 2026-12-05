@@ -3,8 +3,9 @@
 // banner's time), Notifications (set2-notifications: Do not disturb and every app with its line) and one app's
 // notifications (set2-notify-app with nt-settings' channels: Allow, Banners, Sound, Badge, the channels and their
 // importance). Every value is the shell's policy (INFO 7) or the store's notify.* keys. Tiles (the shell's editor,
-// ACTION_EDIT_TILES) and the tap on the status bar (shell.tap) came with TP7; the media player, the live island, the
-// history comes later; Notifications' "Show on lock screen" is notify.lock (TP8).
+// ACTION_EDIT_TILES) and the tap on the status bar (shell.tap) came with TP7, Notification history (the shell's
+// sheet, ACTION_OPEN_HISTORY) with TP10; the media player and the live island come later; Notifications' "Show
+// on lock screen" is notify.lock (TP8).
 import { Theme, NeoList, SectionHeader, ListRow } from "@neoui/kit.slint";
 import { Note } from "../parts.slint";
 import { SetState } from "../state.slint";
@@ -95,6 +96,15 @@ export component NotificationsPage inherits NeoList {
     VerticalLayout {
         alignment: start;
         SectionHeader { text: @tr("Settings section" => "General"); }
+        // (TP10) the shell's History sheet: the cards dismissed in the last 24 hours
+        ListRow {
+            value-bright: true;
+            title: @tr("Notification history");
+            checked: SetState.found == "notify.history";
+            chevron: true;
+            clicked => { SetState.act("notify-history", ""); }
+        }
+
         ListRow {
             value-bright: true;
             title: @tr("Do not disturb");
