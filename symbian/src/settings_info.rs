@@ -541,14 +541,21 @@ impl Host {
             return kerr::ARGUMENT;
         };
         match ClearRequest::decode(&b) {
-            Some(r) => self.job_request(
-                m.client_sid(),
-                r.nonce,
-                &b,
-                proto::ACTION_CLEAR,
-                r.app,
-                r.scope,
-            ),
+            Some(r) => {
+                let ticket = self.job_request(
+                    m.client_sid(),
+                    r.nonce,
+                    &b,
+                    proto::ACTION_CLEAR,
+                    r.app,
+                    r.scope,
+                );
+                // (TP10) the app's cards in the history go with its data
+                if let (true, AppRef::Native(key)) = (ticket > 0, r.app) {
+                    self.forget_history(key);
+                }
+                ticket
+            }
             None => kerr::ARGUMENT,
         }
     }

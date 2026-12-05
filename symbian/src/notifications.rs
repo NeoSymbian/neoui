@@ -340,18 +340,22 @@ impl Host {
         if !touched {
             return;
         }
-        let gone: Vec<(&'static str, u32)> = self
+        let gone: Vec<(&'static str, Notification)> = self
             .notifications
             .iter()
             .filter(|(k, n)| !Self::shell_card(k, n) && !self.effective(k, n.channel).accepts())
-            .map(|(k, n)| (*k, n.id))
+            .cloned()
             .collect();
         if !gone.is_empty() {
             self.notifications
-                .retain(|(k, n)| !gone.contains(&(*k, n.id)));
+                .retain(|(k, n)| !gone.iter().any(|(g, o)| g == k && o.id == n.id));
             dprintln!("neoui: {} cards turned off", gone.len());
-            for (k, id) in gone {
-                self.post_gone(k, id, proto::GONE_OFF);
+            // (TP10) kept in the history, oldest first so it keeps the shade's order
+            for (k, n) in gone.iter().rev() {
+                self.remember(k, n, neoui_proto::history::why::OFF);
+            }
+            for (k, n) in gone {
+                self.post_gone(k, n.id, proto::GONE_OFF);
             }
         }
         self.notes_changed = true;

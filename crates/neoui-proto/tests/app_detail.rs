@@ -56,7 +56,7 @@ fn sizes_have_one_decimal_from_mb_up() {
         (2 * MB, "2 MB"),
         (MB * 1535 / 1000 * 1024, "1.5 GB"),
     ] {
-        assert_eq!(size_text(b), want, "{b}");
+        assert_eq!(size_text(Lang::En, b), want, "{b}");
     }
 }
 

@@ -642,6 +642,7 @@ fn main() -> i32 {
                                     if phase == TouchPhase::Move && dy >= pull && on_home {
                                         ui.cancel_touch();
                                         ui.open_shade();
+                                        peek::pulse(&host);
                                         home_pull = false;
                                         home_press = None;
                                         swallow = true; // the rest of this touch goes nowhere
@@ -955,6 +956,39 @@ fn main() -> i32 {
                 ui.set_notes(&notes, u64::try_from(unix).unwrap_or(0) * 1000, offset, h24);
                 ui.set_status_apps(&host.glyph_keys());
                 ui.set_dnd(host.dnd());
+                host.history.changed = true; // the times move on with the cards' (and the language)
+            }
+            // (TP10) the History sheet: its rows, Settings' ACTION_OPEN_HISTORY, its taps and Clear all
+            if core::mem::take(&mut host.history.changed) {
+                let h24 = host.settings.get(keys::CLOCK_24H).unwrap_or(true);
+                ui.set_history(
+                    &host.history.list,
+                    u64::try_from(unix).unwrap_or(0) * 1000,
+                    offset,
+                    h24,
+                );
+            }
+            if core::mem::take(&mut host.history.open) {
+                ui.open_history();
+            }
+            for (key, id, gone_at) in ui.take_history_opened() {
+                ui.close_shade();
+                host.open_history_entry(&key, id, gone_at, ms);
+            }
+            if ui.take_history_cleared() {
+                host.clear_history();
+            }
+            let shown = ui.history_open();
+            if shown != host.history.shown {
+                host.history.shown = shown;
+                if shown {
+                    dprintln!(
+                        "neoui: history shown ({} entries)",
+                        host.history.list.entries.len()
+                    );
+                } else {
+                    dprintln!("neoui: history closed");
+                }
             }
             // (TP4) a new card's alert: the banner (never over a full-screen call or the keyboard's field), its chime
             // and buzz; the banner goes after notify.bannert seconds
@@ -1058,6 +1092,7 @@ fn main() -> i32 {
             if let Some(a) = power {
                 settings::log_save(host.settings.flush());
                 battery.save();
+                host.history.flush();
                 clockwork.power(a);
             }
             if battery.poll(&mut ui, battery::mono_ms()) {
@@ -1093,6 +1128,7 @@ fn main() -> i32 {
             }
             host.deliver_settings();
             host.policy_frame(ms);
+            host.history.frame(ms);
             host.tiles_frame(&mut ui, ms);
             settings::log_save(host.settings.tick(ms));
             if let Some(source) =
@@ -1168,6 +1204,9 @@ fn main() -> i32 {
             if pulse.is_none() {
                 pulse_logged = false;
             }
+            if ui.take_shade_pulls() > 0 {
+                peek::pulse(&host); // the status-bar pull opened the shade
+            }
             // D6: a control that accepted a touch (the app in front's, CONTROL_FEEDBACK, or the shell's own)
             if let Some((kind, key)) = host.feedback.take() {
                 sound::feedback(&host.settings, phone.in_call(), kind, key);
@@ -1188,6 +1227,7 @@ fn main() -> i32 {
                     ui.set_banner(None);
                 }
                 ui.fold_island();
+                ui.close_lock_quick(); // (TP8b) nor the lock screen's quick-launch bar
                 touches.clear(); // a sleeping touchscreen sends no lifts; the rings go at the next frame
                 // nor to Slint: a press held as it went dark lets go without a click (a Power menu hold would confirm)
                 ui.cancel_touch();
@@ -1291,6 +1331,7 @@ fn main() -> i32 {
                     if s.committed() {
                         // the frame holds the new page (and its dots) already
                         display.blit(&frame, w, 0, 0, w, h);
+                        peek::pulse(&host);
                     } else {
                         // the screen shows the old page again; Slint goes back to it unseen
                         ui.set_home_page(*from);

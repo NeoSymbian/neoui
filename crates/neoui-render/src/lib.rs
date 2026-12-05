@@ -6,6 +6,7 @@
 
 extern crate alloc;
 
+mod history;
 mod home;
 mod island;
 pub mod keyboard;
@@ -390,6 +391,8 @@ pub struct Renderer {
     /// (TP6) the island's rows and taps; (TP4) the inline reply's apps and sent replies
     island: island::State,
     reply: reply::State,
+    /// (TP10) the History sheet's rows and taps
+    history: history::Wire,
     /// (O2) `ui.language`: Slint's bundled translation selected, and the Rust-built strings' language
     lang: Lang,
     /// the next frame draws the whole screen (a language change)
@@ -554,6 +557,7 @@ impl Renderer {
         let lock = lock::wire(&ui);
         let island = island::wire(&ui);
         let reply = reply::wire(&ui, banner.clone(), shade_rows.clone());
+        let history = history::wire(&ui);
         Ok(Self {
             window,
             ui,
@@ -591,6 +595,7 @@ impl Renderer {
             lock,
             island,
             reply,
+            history,
             lang: Lang::En,
             repaint_all: false,
         })
@@ -605,6 +610,14 @@ impl Renderer {
         self.ui.set_screen(screen.into());
         self.ui.set_view(view.into());
         self.ui.set_shade_open(false);
+    }
+
+    /// Opens `app` as home's dock does (Phone on its dial pad): Back returns home.
+    pub fn open_app(&mut self, app: &str) {
+        self.ui.invoke_open(app.into());
+        if app == "phone" {
+            self.ui.set_view("dial".into());
+        }
     }
 
     /// Opens the shade (a swipe down on home, `shell.swipehome`).
@@ -859,6 +872,14 @@ impl Renderer {
     /// How many keys of the system keyboard were pressed since the last call (for its vibration).
     pub fn take_key_presses(&mut self) -> u32 {
         self.presses.replace(0)
+    }
+
+    /// How many times a status-bar (or island) pull opened the shade since the last call (for its pulse; the home
+    /// pull is the shell's own, [`Self::open_shade`]).
+    pub fn take_shade_pulls(&mut self) -> i32 {
+        let n = self.ui.get_shade_pulls();
+        self.ui.set_shade_pulls(0);
+        n
     }
 
     /// (D6) Whether one of the shell's own kit controls (a shade tile, a button, a row) acted since the last call: one

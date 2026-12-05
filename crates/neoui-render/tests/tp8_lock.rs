@@ -154,6 +154,34 @@ fn lock_screen_pin_pad_and_pin_dialog() {
         [LockEvent::Swiped],
         "in from the left edge"
     );
+    // (TP8b, nt-lock-quick) a short rise from the bottom edge (720 dp screen, 25 dp status bar): the dock's apps over
+    // the hint; a lift under them leaves the bar up for a tap, a lift over one opens it, past 60 dp unlocks
+    swipe(&mut r, at(180.0, 712.0), at(180.0, 682.0));
+    assert_eq!(r.take_lock_events(), [], "the bar, no unlock");
+    common::frame(&mut r, &mut buf, w, "quick launch");
+    common::write_png("nt-lock-quick.png", &buf, w, h);
+    let (qx, qy) = at(54.0, 25.0 + 695.0 - 74.0 - 38.0);
+    common::tap(&mut r, qx, qy);
+    assert_eq!(
+        r.take_lock_events(),
+        [LockEvent::Quick("phone".into())],
+        "the dock's first app"
+    );
+    swipe(&mut r, at(180.0, 712.0), at(180.0, 682.0));
+    r.close_lock_quick();
+    common::tap(&mut r, qx, qy);
+    assert_eq!(r.take_lock_events(), [], "the screen went off: no bar");
+    swipe(&mut r, at(180.0, 712.0), at(180.0, 662.0));
+    assert_eq!(
+        r.take_lock_events(),
+        [LockEvent::Quick("browser".into())],
+        "a lift over the third"
+    );
+    swipe(&mut r, at(180.0, 712.0), at(180.0, 640.0));
+    assert_eq!(r.take_lock_events(), [LockEvent::Swiped], "past 60 dp");
+    swipe(&mut r, at(180.0, 712.0), at(180.0, 700.0));
+    common::tap(&mut r, qx, qy);
+    assert_eq!(r.take_lock_events(), [], "no bar after a lift under 24 dp");
     // a card: unlock (the pad with a PIN)
     common::frame(&mut r, &mut buf, w, "lock");
     let (cx, cy) = at(180.0, 380.0);

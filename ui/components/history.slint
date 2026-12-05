@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: Apache-2.0
+// (TP10) The notification history: the cards dismissed in the last 24 hours (neoui_proto::history), in a sheet over
+// the shade. The UI server fills `HistoryModel` (neoui-render `history.rs`); a row's tap opens its app, Clear all
+// empties it, Back closes the sheet.
+import { Theme } from "../theme.slint";
+import { Kit } from "layers.slint";
+import { Glyph } from "frame.slint";
+import { ListRow, SectionHeader } from "lists.slint";
+
+export struct HistoryRow {
+    title: string,
+    subtitle: string,
+    time: string,
+    // the first row of its section (Today or Earlier) carries the section's header
+    head: bool,
+    today: bool,
+}
+
+export global HistoryModel {
+    in-out property <bool> open;
+    in property <[HistoryRow]> rows;
+    // a row tapped (its index), Clear all
+    callback opened(int);
+    callback cleared();
+}
+
+export component HistorySheet inherits Rectangle {
+    // opaque, like the Wi-Fi sheet over the shade
+    background: #0f1115;
+    TouchArea { }
+
+    VerticalLayout {
+        padding-top: 12 * Theme.dp;
+        padding-bottom: 12 * Theme.dp;
+        spacing: 10 * Theme.dp;
+        HorizontalLayout {
+            padding-left: 12 * Theme.dp;
+            padding-right: 12 * Theme.dp;
+            spacing: 8 * Theme.dp;
+            Rectangle {
+                width: 36 * Theme.dp;
+                height: self.width;
+                border-radius: self.width / 2;
+                background: back-ta.pressed ? Theme.pressed : transparent;
+                accessible-role: button;
+                accessible-label: @tr("Back");
+                Glyph {
+                    source: @image-url("../icons/sys/back.svg");
+                    size: 19 * Theme.dp;
+                }
+
+                back-ta := TouchArea {
+                    clicked => { HistoryModel.open = false; }
+                }
+            }
+
+            Text {
+                text: @tr("History");
+                color: Theme.text;
+                font-size: 20 * Theme.dp;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+        }
+
+        if HistoryModel.rows.length == 0: Text {
+            text: @tr("No notifications in the last 24 hours");
+            color: Theme.text-dim;
+            font-size: Theme.font-body;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            vertical-stretch: 1;
+        }
+
+        if HistoryModel.rows.length > 0: Flickable {
+            vertical-stretch: 1;
+            content-height: list.preferred-height;
+            list := VerticalLayout {
+                alignment: start;
+                for r[i] in HistoryModel.rows: VerticalLayout {
+                    if r.head: SectionHeader {
+                        text: r.today ? @tr("Today") : @tr("Earlier");
+                    }
+                    ListRow {
+                        title: r.title;
+                        subtitle: r.subtitle;
+                        value: r.time;
+                        clicked => { HistoryModel.opened(i); }
+                    }
+                }
+            }
+        }
+
+        if HistoryModel.rows.length > 0: HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                height: 40 * Theme.dp;
+                width: clear-text.preferred-width + 36 * Theme.dp;
+                border-radius: self.height / 2;
+                background: clear-touch.pressed ? Theme.pressed : Theme.field;
+                accessible-role: button;
+                accessible-label: clear-text.text;
+                accessible-action-default => { HistoryModel.cleared(); }
+                clear-text := Text {
+                    text: @tr("Clear all");
+                    color: Theme.text;
+                    font-size: 14 * Theme.dp;
+                    font-weight: 600;
+                }
+                clear-touch := TouchArea {
+                    clicked => {
+                        Kit.accept();
+                        HistoryModel.cleared();
+                    }
+                }
+            }
+        }
+    }
+}

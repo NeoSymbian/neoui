@@ -671,7 +671,9 @@ jobs:
       # TP8, the lock screen (docs neoui-shell/top-panel.md "Lock screen (TP8)"): virt has no Power key, so F12 stands in
       # for it (taps.sh power_key). A press turns the screen off and the shell locks (lock.on is on by default; the
       # layer is put up while dark), a second wakes it into the lock screen, and a swipe up unlocks.
-      - name: Boot again; lock and unlock
+      # TP8b: locked again, a 30 dp rise from the bottom edge (1074 -> 1029) leaves the dock's apps over the hint; the
+      # first, Phone (its slot's middle: 12 + 42 dp, 112 dp up from the bottom: 81,911), unlocks and opens on its dial pad.
+      - name: Boot again; lock and unlock; quick launch
         working-directory: build
         run: |
           cp out/serial.log out/serial-storage.log
@@ -680,11 +682,17 @@ jobs:
           wait_s 2; power_key; expect "neoui: screen off"; expect "neoui: locked"; expect "neoui: lock shown"
           wait_s 1; power_key; expect "neoui: screen on"
           wait_s 1; swipe 270 900 270 500; expect "neoui: unlocked (swipe)"; expect "neoui: lock gone"
-          ui_run 90
+          wait_s 1; power_key; expect "neoui: screen off"; expect "neoui: lock shown"
+          wait_s 1; power_key; expect "neoui: screen on"
+          wait_s 1; swipe 270 1074 270 1029; wait_s 1
+          tap 81 911; expect "neoui: unlocked (quick phone)"; expect "neoui: lock quick opens phone"; expect "neoui: screen phone"
+          ui_run 120
           s=out/serial.log
           grep -a 'neoui: locked' $s
           grep -a 'neoui: lock shown' $s
           grep -a 'neoui: unlocked (swipe)' $s
+          grep -a 'neoui: unlocked (quick phone)' $s
+          grep -a 'neoui: screen phone' $s
           ! grep -aq 'K::Fault\|Kern::Fault\|\[EKERN\] panic\|rust panic' $s
 
       # O2, the UI language (docs neoui-shell/settings.md, LG0–LG2): Settings, search "display language", its first
@@ -714,6 +722,35 @@ jobs:
           grep -a 'neoui: language en (Settings)' $s
           ! grep -aq 'K::Fault\|Kern::Fault\|\[EKERN\] panic\|rust panic' $s
 
+      # TP10, the notification history (docs neoui-shell/top-panel.md): the UI kit (Apps row 4, 449,985) -> ⋮ ->
+      # Notifications -> Post sample cards (as TP2a); the shade from the status bar, See all (476,340), a swipe on the
+      # reminder (card 4), Clear all (187,840) takes 4 more and leaves the ongoing card; See all again, the footer's
+      # History (270,430, its own row) opens the sheet with the 5; its first row (270,230: card 5, the newest cleared)
+      # opens the kit on that card. Coordinates: crates/neoui-render/tests/tp10_history.rs. (Surviving a restart is
+      # the Pixel's check: virt's C: lasts one boot.)
+      - name: Boot again; the notification history (TP10)
+        working-directory: build
+        run: |
+          cp out/serial.log out/serial-language.log
+          export SCREEN=539x1079 NAV=gestures
+          . ../neoui/symbian/taps.sh
+          tap 485 973; tap 449 985; expect "neoui: app kit started"; wait_s 2
+          tap 497 72; wait_s 2; tap 298 874; wait_s 2
+          tap 270 160; expect "kit: sample cards posted (Ok"; wait_s 1
+          tap 270 12; wait_s 2; tap 476 340; wait_s 2
+          swipe 60 650 520 650; expect "kit: card 4 gone (0)"; wait_s 2
+          tap 187 840; expect "neoui: 4 notifications cleared"; wait_s 1
+          tap 476 340; wait_s 2
+          tap 270 430; expect "neoui: history shown (5 entries)"; wait_s 1
+          tap 270 230; expect "neoui: history opens kit card 5"; expect "kit: card 5 opened (0)"
+          ui_run 180
+          s=out/serial.log
+          grep -a 'neoui: history read (0 entries)' $s
+          grep -a 'neoui: history shown (5 entries)' $s
+          grep -a 'kit: card 5 opened (0)' $s
+          ! grep -aq 'neoui: history save failed' $s
+          ! grep -aq 'K::Fault\|Kern::Fault\|\[EKERN\] panic\|rust panic' $s
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -728,3 +765,4 @@ jobs:
             build/out/serial-gestures.log
             build/out/serial-storage.log
             build/out/serial-lock.log
+            build/out/serial-language.log
