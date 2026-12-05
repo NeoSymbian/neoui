@@ -728,7 +728,7 @@ jobs:
       # History (270,430, its own row) opens the sheet with the 5; its first row (270,230: card 5, the newest cleared)
       # opens the kit on that card. Coordinates: crates/neoui-render/tests/tp10_history.rs. (Surviving a restart is
       # the Pixel's check: virt's C: lasts one boot.)
-      # W6: then Settings (Apps 485,973 -> 270,805), search (🔍 426,73) "history", its first result (270,214) opens
+      # W6: then home (the kit is in front), Settings (Apps 485,973 -> 270,805), search (🔍 426,73) "history", its first result (270,214) opens
       # Notifications at its top; Notification history, its first row (82-138 dp under the status bar: 270,202),
       # asks the shell (ACTION_OPEN_HISTORY), which shows the same sheet over Settings.
       - name: Boot again; the notification history (TP10)
@@ -746,7 +746,8 @@ jobs:
           tap 476 340; wait_s 2
           tap 270 430; expect "neoui: history shown (5 entries)"; wait_s 1
           tap 270 230; expect "neoui: history opens kit card 5"; expect "kit: card 5 opened (0)"
-          wait_s 2; tap 485 973; tap 270 805; expect "neoui: app settings surface"; wait_s 2
+          wait_s 2; swipe 270 1075 270 900; expect "neoui: screen home"; wait_s 1
+          tap 485 973; tap 270 805; expect "neoui: app settings surface"; wait_s 2
           tap 426 73; wait_s 1; kb_type history
           tap 270 214; expect "settings: found notify.history"; expect "settings: page notifications"; wait_s 2
           tap 270 202; expect "settings: open history (Ok"; expect "neoui: settings opens the history"
