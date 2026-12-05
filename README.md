@@ -1,70 +1,154 @@
 # neoui
 
-neoui is the Rust touch UI server for NeoSymbian. It will run on the 32-bit ARM
-Symbian user side (`no_std` + `alloc`, ARMv8-A AArch32) and draws into a raw framebuffer: on a Pixel 3a XL
-(1080x2160), earlier under QEMU Syborg (768x640).
+neoui is NeoSymbian's touch UI: the shell (`SYSSTART.EXE`: home, lock screen, top panel, navigation, keyboard),
+the Settings app and the **kit** that every app builds its screens from. It is Rust and [Slint](https://slint.dev)
+on the 2010 Symbian user side (`no_std` + `alloc`, ARMv8-A AArch32), drawn by Slint's software renderer into a raw
+framebuffer: the Pixel 3a XL's 1080×2160 screen, or QEMU `virt` in CI.
 
-This first step proves the rendering path: a phone launcher written in Slint,
-rendered by Slint's **software renderer** into a caller-owned `&mut [u32]`
-XRGB8888 buffer. That is the same path the Symbian framebuffer will use; on the
-Mac the buffer is just shown in a window.
+Every picture below is a snapshot test: the real renderer draws it on the host and the test checks it
+(`snapshots/`, refreshed with `cargo test`).
 
-| Pixel 3a XL, 1080x2160 | QEMU Syborg, 768x640 |
-| --- | --- |
-| ![launcher at 1080x2160](snapshots/launcher-pixel.png) | ![launcher at 768x640](snapshots/launcher-syborg.png) |
+## The shell
 
-(`snapshots/launcher-*-tapped.png` show the frame after tapping Messages.)
+| Home | Lock screen | Notifications | Control centre |
+| :-: | :-: | :-: | :-: |
+| <img src="snapshots/home-pixel.png" width="200" alt="Home: clock, agenda, favourites, media, dock"> | <img src="snapshots/nt-lock.png" width="200" alt="Lock screen with a live timer, media and cards"> | <img src="snapshots/tp4-reply-shade.png" width="200" alt="The shade with a message card: Reply, Mark read, Call"> | <img src="snapshots/tp-control.png" width="200" alt="Control centre: Wi-Fi, mobile data, tiles, brightness, volume"> |
+| widgets on pages, a dock, three navigation modes | live activities, media and cards; swipe or PIN | grouped cards with actions and inline reply | tiles, sliders; hold a tile for its settings |
+
+| Apps menu | Incoming call | Power menu | Settings |
+| :-: | :-: | :-: | :-: |
+| <img src="snapshots/menu-pixel.png" width="200" alt="Apps menu grid"> | <img src="snapshots/nt-call-banner.png" width="200" alt="Incoming call banner over home"> | <img src="snapshots/sh-power-menu-v2.png" width="200" alt="Power menu: hold to power off or restart"> | <img src="snapshots/set2-root-list.png" width="200" alt="Settings main list"> |
+| long-press an app to pin it to home | the banner answers over any app; the island keeps the call | hold to confirm, screenshot, airplane, profile | `NEOSET.EXE`, every row searchable |
+
+**In Armenian and Russian too** (Settings → Language & keyboard → Display language; it switches live and survives a
+reboot):
+
+| Հայերեն: home | Հայերեն: PIN | Русский: control centre | Русский: Settings |
+| :-: | :-: | :-: | :-: |
+| <img src="snapshots/hy-home.png" width="200" alt="Home in Armenian"> | <img src="snapshots/hy-lock-pin.png" width="200" alt="PIN pad in Armenian"> | <img src="snapshots/ru-shade.png" width="200" alt="Control centre in Russian"> | <img src="snapshots/ru-set2-root-list.png" width="200" alt="Settings in Russian"> |
+
+The design lives in [docs/neoui-shell](https://github.com/NeoSymbian/docs/blob/main/neoui-shell/README.md): the top
+panel, navigation, home, keyboard, Settings, the protocol and the kit.
+
+## The kit
+
+One theme, one set of components, one look for every app, in any repo. The shell draws the status bar, the
+navigation and the panels; the app draws its screen with the kit, and `neoapp` (`symbian/neoapp`) connects it to the
+shell.
+
+| Controls | Lists and rows | Headers | Menus and sheets |
+| :-: | :-: | :-: | :-: |
+| <img src="snapshots/kit-controls.png" width="200" alt="Buttons, fields, slider, switches, chips, progress"> | <img src="snapshots/kit-lists.png" width="200" alt="List rows, settings rows, selection, swipe actions, fast scroll"> | <img src="snapshots/kit-headers.png" width="200" alt="Header, subheader, form header, search, selection"> | <img src="snapshots/kit-menus.png" width="200" alt="A menu at the finger and a choice sheet"> |
+| `Button` (primary, flat, danger), `TextField`, `Slider`, `Switch`, `Chip`, `ProgressBar` | `NeoList`, `ListRow`, `RowActions` (swipe), `FastScroll`, selection | `Header` (≤ 3 actions + ⋮, search, selection), `SubHeader`, `FormHeader` | `Menu`, `Sheet`, `ChoiceSheet`; Back closes them first |
+
+| Feedback | Phone parts | Pickers | Footer tabs |
+| :-: | :-: | :-: | :-: |
+| <img src="snapshots/kit-feedback.png" width="200" alt="Toast, pull to refresh, skeleton, error state"> | <img src="snapshots/kit-phone.png" width="200" alt="Chips, keypad, FAB, bubbles, composer"> | <img src="snapshots/kit-date.png" width="200" alt="Date picker sheet"> | <img src="snapshots/kit-footer.png" width="200" alt="Footer tabs with badges"> |
+| `Toast`, `PullIndicator`, `Skeleton`, `EmptyState`, `ErrorState`, `Spinner` | `Keypad`, `Fab`, `Bubble`, `Composer` | `DatePicker`, `TimePicker` | `Footer`, `TabPages`, `Badge` |
+
+The full list with every property is [kit.md](https://github.com/NeoSymbian/docs/blob/main/neoui-shell/kit.md); the
+gallery app `NEOKIT.EXE` (`symbian/apps/kit`) shows them all on the phone and is the template for a new app.
+
+### An app with the kit
+
+**Build.** Depend on `neoui-kit` (a git rev of this repo) and compile the UI with it; it maps `@neoui` to `ui/`,
+bakes in the glyphs and images, and bundles the UI translations:
+
+```toml
+[build-dependencies]
+neoui-kit = { git = "https://github.com/NeoSymbian/neoui", rev = "<rev>" }
+```
+
+```rust
+// build.rs
+fn main() {
+    neoui_kit::compile("ui/app.slint");
+}
+```
+
+**Screen.** One import gives the theme and the components; glyphs are `@neoui/icons/sys/<name>.svg`:
+
+```slint
+import "@neoui/fonts/NeoSans-Regular.ttf";
+import "@neoui/fonts/NeoSans-SemiBold.ttf";
+import { Theme, Kit, Scroll, Header, NeoList, ListRow, Fab } from "@neoui/kit.slint";
+export { Theme, Kit, Scroll }   // Rust sets Theme.dp; Kit carries Back through menus and sheets
+
+export component AlarmsApp inherits Window {
+    background: Theme.bg;
+    VerticalLayout {
+        Header { title: @tr("Alarms"); }
+        NeoList {
+            for a in [{ t: "07:30", s: "Wake up · Weekdays" }, { t: "06:45", s: "Work" }]: ListRow {
+                title: a.t;
+                subtitle: a.s;
+                has-switch: true;
+            }
+        }
+    }
+    Fab { icon: @image-url("@neoui/icons/sys/add.svg"); x: parent.width - self.width - 16 * Theme.dp; y: parent.height - self.height - 16 * Theme.dp; }
+}
+```
+
+**Run.** On the phone the app is its own process: `neoapp` connects to the shell, gets a drawing surface and events,
+and hands Back to the kit first:
+
+```rust
+let app = App::connect()?;
+let ui = AlarmsApp::new().map_err(|_| -2)?;  // the Slint component above
+ui.global::<Theme>().set_dp(app.dp);
+app.watch_language()?;                        // the kit's text follows Settings → Display language
+app.run(|e| match e {
+    AppEvent::Back => { neoapp::kit_back!(ui); } // closes the top menu or sheet; else the shell takes Back
+    AppEvent::Settings { .. } => { app.language(); }
+    _ => {}
+})
+```
+
+`neoapp` also posts notifications and live activities, opens other apps (Files' picker, the Phone), asks for the
+keyboard and plays haptics; see [kit.md](https://github.com/NeoSymbian/docs/blob/main/neoui-shell/kit.md) "The app
+API". Apps in other repos work the same way: [phone](https://github.com/NeoSymbian/phone),
+[files](https://github.com/NeoSymbian/files), [datetime](https://github.com/NeoSymbian/datetime),
+[browser](https://github.com/NeoSymbian/browser).
 
 ## Layout
 
 | Path | What |
 | --- | --- |
-| `crates/neoui-proto` | `#![no_std]` shared types: `Rect`, `Damage`, `InputEvent`, `SurfaceId` |
-| `crates/neoui-render` | `#![no_std]` + `alloc`: Slint platform on `MinimalSoftwareWindow`; `Renderer::new(w, h, now_ms)`, `render(buf, stride) -> Damage`, `dispatch(InputEvent)` |
-| `ui/launcher.slint` | The launcher: status bar, banner, 8 app tiles; sizes follow the window |
-| `ui/fonts/` | Inter (OFL-1.1), Ubuntu Mono, DejaVu Sans and DejaVu Sans Mono (Latin, Cyrillic, Armenian), bundled so the glyphs baked into the binary do not depend on the build host's fonts |
-| `ui/components/keyboard/` | The system keyboard: English, Armenian and Russian layouts as data, a terminal mode, number and phone pads (`pads/`), managed in Settings → Language & keyboard ([neoui-shell.md](https://github.com/NeoSymbian/docs/blob/main/neoui-shell/README.md), "System keyboard"). A field asks for its keyboard with `keys` (1 text, 3 number, 4 phone), an app with the `KEYBOARD` mode. Adding a keyboard: a file in `pads/`, a line in `Pads` (`layouts.slint`), a mode number in neoui-proto's `ipc` (and its height in `keyboard_heights`). A tap outside a field closes the keyboard; the toolbar's keyboard button puts it away and brings it back |
+| `ui/shell.slint`, `ui/screens/`, `ui/components/` | The shell's screens (home, Apps menu, Open apps, lock, shade, control centre, island, power menu, keyboard) and the kit's components |
+| `ui/kit.slint` | The kit: what an app imports as `@neoui/kit.slint` |
+| `ui/icons/sys/` | The system glyphs (one 24-unit grid, `tools/make_icons.py`) |
+| `ui/fonts/` | NeoSans (Inter + Noto Sans Armenian, `tools/make_fonts.py`), DejaVu Sans (typed text in every keyboard language), Ubuntu Mono |
+| `ui/components/keyboard/` | The system keyboard: English, Armenian, Western Armenian and Russian layouts as data, a terminal mode, number and phone pads |
+| `po/{hy,ru}/neoui.po` | The UI translations (gettext), bundled into every crate that compiles Slint through `neoui-kit` |
+| `crates/neoui-proto` | `no_std` pure logic, host-tested: the app ↔ shell protocol (`ipc`, `page`), settings (registry, store, access), gestures, lock, notifications policy, the Rust string catalogue (`i18n`) |
+| `crates/neoui-render` | `no_std` + `alloc`: the Slint platform on `MinimalSoftwareWindow`, the shell's state and drawing |
+| `crates/neoui-kit` | The build helper apps use: `compile`, `compile_with`, `config` |
+| `crates/settings-ui` | NEOSET's screens |
+| `crates/neoui-gallery` | The kit gallery's screens (snapshots `kit-*.png`) |
 | `crates/neoui-host` | Mac/Linux desktop host: winit + softbuffer, mouse as touch |
+| `symbian/` | The Symbian side (GPL-3.0, its own workspace): `SYSSTART.EXE` (the shell and UI server), `neoapp` (the app API), `apps/` (`NEOSET.EXE` Settings, `NEOKIT.EXE` the kit gallery, `NEODEV.EXE` dev tools) |
 | `snapshots/` | PNGs written by the snapshot tests |
-| `crates/neoui-proto` `ipc` | The app ↔ UI server protocol: `GEOMETRY`, `SURFACE`, `DAMAGE`, `NEXT_EVENT`, `SETTING_GET`/`SET`/`WATCH`, 16-byte events |
-| `crates/neoui-proto` `settings` | The settings system (pure, host-tested): typed keys, the registry of system settings, the store, the versioned file format, access rules, the service with save delay and change subscriptions |
-| `crates/neoui-render` `settings` + `ui/system-settings.slint` | The shell's view of the settings: the `SystemSettings` global and the binding table between it and the store |
-| `symbian/` | The launcher as a Symbian EXE (`SYSSTART.EXE`, GPL-3.0): its own workspace, built for ARMv8-A AArch32 softfp (`symbian/targets/armv8a-neosymbian-eabi.json`) with [e32-rs](https://github.com/NeoSymbian/e32-rs) |
-
-Settings store: done (Part 1). Planned: a notification service, editable home pages and widgets; the design is
-[neoui-shell.md](https://github.com/NeoSymbian/docs/blob/main/neoui-shell/README.md).
-
-The renderer takes its time from a caller-supplied millisecond clock and owns
-no thread, file or OS handle. Glyphs are rendered to signed distance fields at
-build time (`slint-build` `sdf-fonts`), so text scales to any size without font
-files on the target.
-
-Limits of this step: one `Renderer` per process (Slint's platform is a
-process-wide singleton and is built with `unsafe-single-threaded`), a single
-pointer (all touch ids drive it), a static clock text, and no app launching yet.
 
 ## Run
 
 ```sh
-cargo run -p neoui-host -- --size pixel    # 1080x2160 framebuffer shown at 50%
-cargo run -p neoui-host -- --size syborg   # 768x640
+cargo run -p neoui-host                          # the shell at 1080x2160, shown at 50 %
+cargo run -p neoui-host -- --screen music/playing   # start on a shell screen: <screen>[/<view>]
 ```
-
-Click a tile: the banner shows its name and the tile gets a halo.
 
 ## Test
 
 ```sh
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test                     # unit tests + snapshots/launcher-*.png
+cargo test                     # unit tests + every snapshot in snapshots/
 rustup target add thumbv7em-none-eabihf
 cargo build -p neoui-proto -p neoui-render --target thumbv7em-none-eabihf   # no_std check
 ```
 
-The snapshot tests render both sizes, check the frame is not blank, tap the
-Messages tile and check that pixels change and that every changed pixel lies
-inside the reported damage.
+The snapshot tests render the screens, check they are not blank, drive taps and swipes, and check that every
+changed pixel lies inside the reported damage.
 
 ## On Symbian (the phone)
 
