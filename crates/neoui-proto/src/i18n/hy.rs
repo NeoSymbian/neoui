@@ -192,6 +192,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Չհաջողվեց բացել Ֆայլերը ({code})",
     ),
     ("Couldn't open the app", "Չհաջողվեց բացել հավելվածը"),
+    ("Couldn't open the history", "Չհաջողվեց բացել պատմությունը"),
     (
         "Couldn't open the home editor",
         "Չհաջողվեց բացել գլխավոր էկրանի խմբագրիչը",
@@ -487,6 +488,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Not yet (Photos)", "Դեռ ոչ (Լուսանկարներ)"),
     ("Not yet (kernel)", "Դեռ ոչ (միջուկ)"),
     ("Not yet (protocol 1.21)", "Դեռ ոչ (պրոտոկոլ 1.21)"),
+    ("Notification history", "Ծանուցումների պատմություն"),
     ("Notifications", "Ծանուցումներ"),
     ("Notifications on lock screen", "Ծանուցումները կողպէկրանին"),
     ("Number", "Թվային"),

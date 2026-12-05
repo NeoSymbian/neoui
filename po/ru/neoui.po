@@ -1075,6 +1075,9 @@ msgstr "Время показа"
 msgid "How long a banner stays"
 msgstr "Сколько виден баннер"
 
+msgid "Notification history"
+msgstr "История уведомлений"
+
 msgid "Show on lock screen"
 msgstr "На экране блокировки"
 

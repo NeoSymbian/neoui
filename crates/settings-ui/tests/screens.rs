@@ -1188,7 +1188,17 @@ fn every_page() {
     page(&sh, 28, "Notifications");
     sh.shoot("set2-notifications");
     sh.take_acts();
-    sh.tap(100.0, 332.0); // Messages, the second app (under Show on lock screen)
+    // TP10: Notification history, the first row (56 dp), asks the shell for its History sheet
+    sh.tap(100.0, 48.0 + 34.0 + 28.0);
+    assert_eq!(sh.take_acts(), acts(&[("notify-history", "")]));
+    // virt-taps searches "history" and taps its first result
+    let snap = project(&sh, Epochs::default());
+    let hit = searched(&sh, &snap, "history");
+    assert_eq!(snap.rows[hit[0].row].destination.page, Page::Notifications);
+    assert_eq!(snap.rows[hit[0].row].title, "Notification history");
+    s.set_searching(false);
+    s.set_query("".into());
+    sh.tap(100.0, 388.0); // Messages, the second app (under Show on lock screen)
     assert_eq!(sh.take_acts(), acts(&[("notify-app", "messages")]));
     s.set_notify_current(s.get_notify_apps().row_data(1).unwrap());
     s.set_notify_sound_ours(false);

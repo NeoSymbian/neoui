@@ -194,6 +194,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Не удалось открыть Файлы ({code})",
     ),
     ("Couldn't open the app", "Не удалось открыть приложение"),
+    ("Couldn't open the history", "Не удалось открыть историю"),
     (
         "Couldn't open the home editor",
         "Не удалось открыть редактор экрана",
@@ -483,6 +484,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Not yet (Photos)", "Пока нет (Фото)"),
     ("Not yet (kernel)", "Пока нет (ядро)"),
     ("Not yet (protocol 1.21)", "Пока нет (протокол 1.21)"),
+    ("Notification history", "История уведомлений"),
     ("Notifications", "Уведомления"),
     (
         "Notifications on lock screen",
