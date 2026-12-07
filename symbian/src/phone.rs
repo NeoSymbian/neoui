@@ -7,7 +7,8 @@
 //! banner, Phone's and Messages' badges while they post none (their shade cards are their own, TP2b), bringing the
 //! app up on its call page when a call comes,
 //! the screen (wake on ring, on during a call), the volume keys in a call, the radio and ring settings, the network
-//! time.
+//! time, and (C10, D13) mobile data: `radio.data`, `data.roaming`, `data.network_mode` and `data.apn` go to MODEMD
+//! (NeoModem 2.11) at every connect and change, and Reset network settings removes the APNs the user added.
 
 use crate::settings::Settings;
 use alloc::format;
@@ -85,12 +86,14 @@ impl Watch {
             return (self, None);
         }
         let session = self.session.as_ref().unwrap();
-        let mut bytes = [0u8; Status::SIZE];
+        // (D13) the 2.11 reply, with the data bearer (`Status::data`); a 2.10 MODEMD writes the 533 bytes of before
+        let mut bytes = [0u8; Status::FULL_SIZE];
+        let mut descriptor = TPtr8::new(&mut bytes);
         let result = {
-            let mut descriptor = TPtr8::new(&mut bytes);
             let mut args = TIpcArgs::new();
             args.des8(0, &mut descriptor);
             args.int(1, self.revision as i32);
+            args.int(2, modem_ipc::data::STATUS);
             let future = session.send(op::NOTIFY, &args);
             let future = core::pin::pin!(future);
             // Declared after the pinned future: cancellation runs first on every exit path where it is still held.
@@ -99,7 +102,11 @@ impl Watch {
             cancel.1 = true; // completed: nothing to cancel
             r
         };
-        let status = result.ok().and_then(|_| Status::from_bytes(&bytes));
+        let n = descriptor.len();
+        let status = result
+            .ok()
+            .and_then(|_| Status::decode(bytes.get(..n)?))
+            .map(|(s, _)| s);
         if let Some(s) = status {
             self.revision = s.revision;
             self.backoff_ms = BACKOFF_MS;
@@ -131,6 +138,9 @@ pub struct Phone {
     log_revision: Option<u32>,
     /// (modem failed, new missed calls) as last shown
     availability: Option<(bool, u32)>,
+    /// (D13) the data settings MODEMD took, with its generation, and when a refused send is tried again
+    data_sent: Option<(u32, DataWish)>,
+    data_retry_at: u64,
     /// the SMS revision the unread count was shown at (C9)
     sms_revision: Option<u32>,
 }
@@ -164,6 +174,8 @@ impl Phone {
             log_revision: None,
             availability: None,
             sms_revision: None,
+            data_sent: None,
+            data_retry_at: 0,
         }
     }
 
@@ -199,6 +211,7 @@ impl Phone {
         if status.is_none() {
             self.session = None;
             self.preferences = None;
+            self.data_sent = None; // MODEMD keeps data off until the next connect sends them again
         }
     }
 
@@ -273,6 +286,74 @@ impl Phone {
             self.preferences = Some(desired);
         } else {
             self.preferences_retry_at = now_ms.saturating_add(1_000);
+        }
+    }
+
+    /// (D13) Mobile data as stored, to MODEMD: `SET_DATA` (data on, roaming allowed), `SET_MODE`, `APN_SELECT`, once
+    /// per MODEMD generation and connection and after each change. MODEMD gates the bearer itself (registration,
+    /// roaming, airplane mode). A 2.10 MODEMD (`KErrNotSupported`) or the modem's refusal of a mode or a gone profile
+    /// isn't sent again until something changes; MODEMD's status shows what it applied.
+    pub fn sync_data(&mut self, settings: &Settings, now_ms: u64) {
+        let Some(status) = self.shown else {
+            return;
+        };
+        if status.modem == modem::FAILED || now_ms < self.data_retry_at {
+            return;
+        }
+        let want = DataWish {
+            on: settings.get(keys::RADIO_DATA).unwrap_or(true),
+            roaming: settings.get(keys::DATA_ROAMING).unwrap_or(false),
+            mode: settings
+                .get(keys::DATA_NETWORK_MODE)
+                .unwrap_or(0)
+                .clamp(0, 3),
+            apn: settings.get(keys::DATA_APN).unwrap_or(0).clamp(0, 255),
+        };
+        let sent = self
+            .data_sent
+            .filter(|(g, _)| *g == status.generation)
+            .map(|(_, w)| w);
+        if sent == Some(want) {
+            return;
+        }
+        if self.session.is_none() {
+            self.session = connect().ok();
+        }
+        let Some(session) = self.session.as_ref() else {
+            self.data_retry_at = now_ms.saturating_add(1_000);
+            return;
+        };
+        let call = |function: i32, a0: i32, a1: i32| {
+            let mut args = TIpcArgs::new();
+            args.int(0, a0).int(1, a1);
+            session.send_receive(function, &args).unwrap_or_else(|e| e)
+        };
+        let data = call(op::SET_DATA, i32::from(want.on), i32::from(want.roaming));
+        // the mode and the APN only when they changed (each can restart the radio or the bearer)
+        let mode = match sent {
+            Some(s) if s.mode == want.mode => 0,
+            _ => call(op::SET_MODE, want.mode, 0),
+        };
+        let apn = match sent {
+            Some(s) if s.apn == want.apn => 0,
+            _ => call(op::APN_SELECT, want.apn, 0),
+        };
+        dprintln!(
+            "neoui: modem data {} roaming {} mode {} apn {} ({}, {}, {})",
+            want.on,
+            want.roaming,
+            want.mode,
+            want.apn,
+            data,
+            mode,
+            apn
+        );
+        // final: done, an older MODEMD (-5), the modem refused the mode (-1000 - QMI error), an unknown profile (-1)
+        let settled = |r: i32| r >= 0 || r == -5 || r <= -1000 || r == -1;
+        if settled(data) && settled(mode) && settled(apn) {
+            self.data_sent = Some((status.generation, want));
+        } else {
+            self.data_retry_at = now_ms.saturating_add(1_000);
         }
     }
 
@@ -558,6 +639,61 @@ impl Phone {
         };
         session.send_receive(function, &args).unwrap_or_else(|e| e)
     }
+}
+
+/// (D13) The mobile data settings the shell sends MODEMD.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct DataWish {
+    on: bool,
+    roaming: bool,
+    mode: i32,
+    apn: i32,
+}
+
+/// Settings → Reset network settings, MODEMD's part (D19, D13): the bearer down, the modem's default profile selected
+/// and every profile the user added deleted, on a session of its own. The restart after the reset brings data back
+/// with the stored switches. No MODEMD (QEMU) or a 2.10 one (no profiles): nothing to do.
+pub fn reset_data() -> Result<(), i32> {
+    let Ok(s) = connect() else {
+        return Ok(());
+    };
+    let call = |function: i32, a0: i32| {
+        let mut args = TIpcArgs::new();
+        args.int(0, a0).int(1, 0);
+        s.send_receive(function, &args)
+    };
+    match call(op::SET_DATA, 0) {
+        Err(-5) => return Ok(()), // KErrNotSupported: a MODEMD before 2.11
+        r => r?,
+    };
+    call(op::APN_SELECT, 0)?;
+    let mut b = alloc::vec![0u8; modem_ipc::data::APN_LIST_ROOM];
+    let mut ids = Vec::new();
+    {
+        let mut des = TPtr8::new(&mut b);
+        let mut args = TIpcArgs::new();
+        args.des8(0, &mut des);
+        let count = s.send_receive(op::APN_LIST, &args)?;
+        let n = des.len();
+        let mut at = 0;
+        for _ in 0..count {
+            let Some((a, used)) = b.get(at..n).and_then(modem_ipc::Apn::read) else {
+                break;
+            };
+            if !a.is_default {
+                ids.push(a.id);
+            }
+            at += used;
+        }
+    }
+    for id in &ids {
+        match call(op::APN_DELETE, i32::from(*id)) {
+            Ok(_) | Err(-21) | Err(-1) => {} // the default, or already gone
+            Err(e) => return Err(e),
+        }
+    }
+    dprintln!("neoui: reset network settings: {} APNs removed", ids.len());
+    Ok(())
 }
 
 /// An incoming call MODEMD reports in SETUP: the status before it rings (TP5).

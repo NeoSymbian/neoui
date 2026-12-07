@@ -209,11 +209,11 @@ impl Traversal {
 
 /// Per-kind revisions on the server: they start at 1, change on every change that matters, and skip 0 when they wrap.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Revisions(pub [u32; 16]);
+pub struct Revisions(pub [u32; 32]);
 
 impl Default for Revisions {
     fn default() -> Self {
-        Self([1; 16])
+        Self([1; 32])
     }
 }
 
@@ -605,6 +605,110 @@ impl Job {
     }
 }
 
+/// (1.24, D13) One month of cellular data in [`MobileData`]: when it began (UTC and the local offset then), whether it
+/// was counted from its start, and the bytes received and sent (NeoNet 1.2 `USAGE`'s month).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct UsageMonth {
+    pub start_utc: i64,
+    pub offset: i32,
+    pub partial: bool,
+    pub rx: u64,
+    pub tx: u64,
+}
+
+/// INFO 16 (`ipc::INFO_MOBILE_DATA`), a singleton: what NEONET says of mobile data, for Settings' Mobile network page,
+/// its details sheet and Data usage. `flags:b, bearer:b, v4_prefix:b, v6_prefix:b, v4:4, v6:16, months:b`, then
+/// `months` × `start_utc:t, offset:i, partial:b, rx:q, tx:q`, the current month first (at most
+/// [`MobileData::MONTHS_MAX`]). Flag bits: 0 NEONET answered its status, 1 it answered the usage, 2 a cellular IPv4
+/// address, 3 an IPv6 one. `bearer` is NeoNet's active one (0 none, 1 Wi-Fi, 2 cellular). An absent address is zeros.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MobileData {
+    pub status_read: bool,
+    pub usage_read: bool,
+    pub bearer: u8,
+    /// the cellular IPv4 address and prefix: shortcut: only while cellular is the active bearer (NeoNet's STATUS
+    /// names the active bearer's v4 address only), until NeoNet reports the cellular link on its own
+    pub v4: Option<([u8; 4], u8)>,
+    pub v6: Option<([u8; 16], u8)>,
+    pub months: Vec<UsageMonth>,
+}
+
+/// [`MobileData::bearer`]: NeoNet's `proto::Bearer`.
+pub mod bearer {
+    pub const NONE: u8 = 0;
+    pub const WIFI: u8 = 1;
+    pub const CELLULAR: u8 = 2;
+}
+
+impl MobileData {
+    pub const MONTHS_MAX: usize = 6;
+
+    #[must_use]
+    pub fn encode(&self) -> Vec<u8> {
+        let mut w = W::default();
+        w.b(self.status_read as u8
+            | (self.usage_read as u8) << 1
+            | (self.v4.is_some() as u8) << 2
+            | (self.v6.is_some() as u8) << 3);
+        w.b(self.bearer);
+        let (v4, p4) = self.v4.unwrap_or_default();
+        let (v6, p6) = self.v6.unwrap_or_default();
+        w.b(p4);
+        w.b(p6);
+        w.0.extend_from_slice(&v4);
+        w.0.extend_from_slice(&v6);
+        let months = &self.months[..self.months.len().min(Self::MONTHS_MAX)];
+        w.b(months.len() as u8);
+        for m in months {
+            w.t(m.start_utc);
+            w.i(m.offset);
+            w.b(m.partial as u8);
+            w.q(m.rx);
+            w.q(m.tx);
+        }
+        w.0
+    }
+
+    #[must_use]
+    pub fn decode(b: &[u8]) -> Option<Self> {
+        let mut r = R(b);
+        let flags = r.max(0x0f)?;
+        let bearer = r.max(bearer::CELLULAR)?;
+        let (p4, p6) = (r.max(32)?, r.max(128)?);
+        let (v4, v6) = (r.arr::<4>()?, r.arr::<16>()?);
+        let n = usize::from(r.b()?);
+        if n > Self::MONTHS_MAX {
+            return None;
+        }
+        let mut months = Vec::with_capacity(n);
+        for _ in 0..n {
+            months.push(UsageMonth {
+                start_utc: r.t()?,
+                offset: r.i()?,
+                partial: r.max(1)? == 1,
+                rx: r.q()?,
+                tx: r.q()?,
+            });
+        }
+        r.end()?;
+        // an absent address is all zeros, and so is its prefix
+        let absent = |on: bool, zero: bool| on || zero;
+        if !absent(flags & 4 != 0, v4 == [0; 4] && p4 == 0)
+            || !absent(flags & 8 != 0, v6 == [0; 16] && p6 == 0)
+        {
+            return None;
+        }
+        Some(Self {
+            status_read: flags & 1 != 0,
+            usage_read: flags & 2 != 0,
+            bearer,
+            v4: (flags & 4 != 0).then_some((v4, p4)),
+            v6: (flags & 8 != 0).then_some((v6, p6)),
+            months,
+        })
+    }
+}
+
 /// INFO 14 (`ipc::INFO_FEATURES`), a singleton: what the shell implements for the caller, bit `n` = number `n`.
 /// Probe it once per connection; per-app availability is in the records themselves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -647,6 +751,7 @@ impl Features {
             ipc::INFO_TILES,
             ipc::INFO_JOBS,
             ipc::INFO_FEATURES,
+            ipc::INFO_MOBILE_DATA, // D13
         ]),
         actions: bits(&[
             ipc::ACTION_SIGN_IN,

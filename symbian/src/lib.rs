@@ -1109,6 +1109,7 @@ fn main() -> i32 {
             // a Wi-Fi login page (browser UI5): the shade's entry, and the Settings app's Sign in (SETTINGS_ACTION)
             host.set_portal(wifi.portal());
             host.set_info(proto::INFO_NET, encode_ip(wifi.ip()));
+            host.set_mobile_data(wifi.mobile_info()); // (D13) INFO 16
             mirror.sync(&mut ui, &mut host.settings, ms);
             // the sound profiles fold in what others wrote (the shade's Silent tile, airplane mode off) before MODEMD
             // hears of it: the profile, its blob and its live values change together (SE2a)
@@ -1122,6 +1123,7 @@ fn main() -> i32 {
                 profiles_seq = host.settings.store().seq();
             }
             phone.sync_settings(&host.settings, ms); // (phone.poll runs right after the select, C7)
+            phone.sync_data(&host.settings, ms); // (D13) mobile data, the mode, the APN
             sound.poll(&host.settings, ms);
             if let Some(worker) = usb_debug.as_mut() {
                 worker.set(usb_debugging(&host.settings));

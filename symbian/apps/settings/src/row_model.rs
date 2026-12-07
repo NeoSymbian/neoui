@@ -122,6 +122,7 @@ fn refresh_sources(ctx: &Ctx, ui: &SettingsApp) {
         w.saved(ui);
     }
     ctx.modem.borrow_mut().poll(ui);
+    crate::mobile_data::refresh(ctx, ui, true); // D13: the mode, the APN, this month's usage
     ctx.battery(ui);
     ctx.clock(ui);
     ctx.storage.drives(ui);

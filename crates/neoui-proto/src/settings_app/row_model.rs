@@ -40,7 +40,7 @@
 //! | D10 `home_navigation.rs` | set2-navigation "Open apps columns" → the watched, applied layout; "Edit home" focuses the editor action |
 //! | D11 `sim_lock.rs` | set2-sim-lock "PIN attempts left" → native attempts, 255 = `Unavailable` |
 //! | D12 `hidden_wifi.rs` | set2-wifi-hidden "Add network" → an action; saved networks are `SavedSsid(raw)`; no password or draft name is indexed |
-//! | D13 `mobile_data.rs` | set2-mobile "Data usage" → bearer + billing period with coverage (`Partial`) |
+//! | D13 `mobile_data.rs` | set2-mobile "Data usage" → INFO 16's current month with coverage (`Partial`); mode, roaming, APN as MODEMD applied them |
 //! | D14 `bluetooth.rs` | set2-bt-device "Audio" → a bonded peer (new `InstanceId` variant) + profile |
 //! | D15 `lock_policy.rs` | set2-lock "Screen lock PIN" → the derived enrolled status; never the PIN |
 //! | D16 `energy.rs` | set2-battery-usage "Screen" → the INFO 9 cycle's estimate, until calibrated the observed discharge |
@@ -643,6 +643,12 @@ impl Provider for Builtin {
                     tr(f.lang, NO_UPDATE_SERVICE)
                 ),
             }),
+            // D13: NEONET's count this month; a month it began counting late is partial (mobile::usage_row)
+            "mobile.usage" => match f.text(id).unwrap_or("") {
+                "" => Reading::Unavailable("Not counted yet"),
+                t if super::mobile::is_partial(f.lang, t) => Reading::Partial(String::from(t)),
+                t => Reading::Value(String::from(t)),
+            },
             // D11: only the card supplies a try count (255 from MODEMD: none)
             "sim.attempts" => f
                 .text(id)
@@ -680,9 +686,6 @@ impl Provider for Action {
             // drawn only while Wi-Fi is on (set2-wifi-off has no such row)
             "wifi.hidden" if f.on("radio.wifi") != Some(true) => Availability::Hidden,
             "wifi.hidden" => Availability::Disabled("Not yet (D12)"),
-            "mobile.mode" | "mobile.roaming" | "mobile.apn" | "mobile.usage" => {
-                Availability::Disabled("Not yet (D13)")
-            }
             "bt.visible" | "bt.paired" => Availability::Disabled("Not yet (D14)"),
             "lock.double_tap" => Availability::Disabled("Not yet (kernel)"),
             "reset.erase" => Availability::Disabled("Not yet (D19)"),

@@ -48,6 +48,7 @@ pub fn fill_fixed(ui: &SettingsApp) {
     // D7: Font size's choices
     s.set_font_sizes(strings(choices::FONT_SIZES.iter().map(|(n, _)| t(n))));
     s.set_font_scales(strings(choices::FONT_SIZES.iter().map(|(_, p)| *p)));
+    crate::mobile_data::fill_fixed(ui); // D13
 }
 
 /// The shell's value, else the registry's default (a shell older than the key refuses it).
@@ -205,6 +206,8 @@ pub fn load(app: &App, ui: &SettingsApp) {
     s.set_bluetooth(get(app, keys::RADIO_BT));
     s.set_mobile_data(get(app, keys::RADIO_DATA));
     s.set_airplane(get(app, keys::RADIO_AIRPLANE));
+    s.set_data_roaming(get(app, keys::DATA_ROAMING));
+    s.set_network_mode(get(app, keys::DATA_NETWORK_MODE).clamp(0, 3));
     s.set_silent(get(app, keys::SOUND_SILENT));
     s.set_vibrate(get(app, keys::SOUND_VIBRATE));
     s.set_ring_volume(get(app, keys::SOUND_RING_VOLUME));

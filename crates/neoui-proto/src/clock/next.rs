@@ -123,7 +123,7 @@ pub(crate) const SHORT_DATES: [&str; 12] = [
 ];
 
 /// Day of the month and month (1-based) of `days` since 1970-01-01 (H. Hinnant's `civil_from_days`).
-fn day_month(days: i64) -> (i64, i64) {
+pub(crate) fn day_month(days: i64) -> (i64, i64) {
     let z = days + 719_468;
     let doe = z.rem_euclid(146_097);
     let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;

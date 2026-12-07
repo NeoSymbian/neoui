@@ -12,6 +12,10 @@
 //! IP (W5): NEONET.EXE (neohw `net`, started by WIFID) gets an address by DHCP once the link is connected. The
 //! details sheet shows its lease, and one internet check per address fetches a `generate_204` page through the
 //! NeoNet client API, the way apps use it.
+//!
+//! (C10, D13) NEONET also carries mobile data (MODEMD starts it then): the internet check, and with it the network
+//! clock's HTTP time, run on whichever bearer is up (NeoNet 1.2 STATUS `b[3]`), and Settings reads the cellular
+//! addresses and the months' usage from here (INFO 16, [`Wifi::mobile_info`]).
 use alloc::sync::Arc;
 use e32::ipc::{Session, TIpcArgs, TVersion};
 use e32::sync::Mutex;
@@ -56,9 +60,12 @@ pub struct Wifi {
     net: Option<net::client::Net>,
     ip: Ip,
     next_ip: u64,
-    /// the running internet check, the address it was started for, and its result (0 while it runs)
+    /// the running internet check, the bearer and address it was started for, and its result (0 while it runs)
     check: Option<JoinHandle>,
-    checked: Option<[u8; 4]>,
+    checked: Option<(net::proto::Bearer, [u8; 4])>,
+    /// (D13) INFO 16 as encoded last (`wire::MobileData`), and when NEONET's IPv6 status and usage are read next (5 s)
+    mobile: alloc::vec::Vec<u8>,
+    next_mobile: u64,
     /// when the last internet check started (a login page is checked again every [`PORTAL_RECHECK_MS`])
     checked_at: u64,
     /// the joined network wants its login page: the browser's argument for it (`<url>\n<network>`, UI5)
@@ -91,6 +98,8 @@ impl Wifi {
             next_ip: 0,
             check: None,
             checked: None,
+            mobile: neoui_proto::settings_app::wire::MobileData::default().encode(),
+            next_mobile: 0,
             checked_at: 0,
             portal: None,
             internet: shared(),
@@ -146,12 +155,12 @@ impl Wifi {
         Scan::decode(&b[..n])
     }
 
-    /// The IP side (W5): NEONET's lease once a second while connected, and one internet check per address.
+    /// The IP side (W5): NEONET's lease once a second, and one internet check per bearer and address. The Wi-Fi
+    /// details show the lease only while Wi-Fi is the bearer; the check runs on any (C10: mobile data too).
     fn poll_ip(&mut self, now: u64) {
-        if self.link.state != LinkState::Connected {
+        let wifi_up = self.link.state == LinkState::Connected;
+        if !wifi_up {
             self.ip = Ip::default();
-            self.checked = None;
-            return;
         }
         if now < self.next_ip {
             return;
@@ -162,9 +171,19 @@ impl Wifi {
         }
         let Some(status) = self.net.as_ref().and_then(|n| n.status().ok()) else {
             self.net = None; // not running (yet), or it went: connect again next time
+            self.checked = None;
+            self.mobile = neoui_proto::settings_app::wire::MobileData::default().encode();
             return;
         };
-        let address = (status.state == net::proto::State::Up).then_some((status.ip, status.prefix));
+        use net::proto::{Bearer, State};
+        // a 1.1 NEONET names no bearer: its lease is Wi-Fi's
+        let bearer = match status.bearer {
+            Bearer::None if wifi_up => Bearer::WiFi,
+            b => b,
+        };
+        let up = status.state == State::Up && bearer != Bearer::None;
+        let address = up.then_some((status.ip, status.prefix));
+        self.read_mobile(now, &status, bearer);
         let result = self.internet.as_ref().map_or(0, |m| *m.lock());
         if result != 0
             && let Some(h) = self.check.take()
@@ -177,17 +196,21 @@ impl Wifi {
         {
             self.checked = None;
         }
-        if let Some((a, _)) = address
-            && self.checked != Some(a)
-            && self.check.is_none()
-        {
+        if !up {
+            self.checked = None;
+        } else if self.checked != Some((bearer, status.ip)) && self.check.is_none() {
             self.checked_at = now;
             set(&self.internet, 0);
             let (shared, http) = (self.internet.clone(), self.http_time.clone());
             match e32::thread::spawn(move || internet_check(shared, http)) {
-                Ok(h) => (self.check, self.checked) = (Some(h), Some(a)),
+                Ok(h) => (self.check, self.checked) = (Some(h), Some((bearer, status.ip))),
                 Err(e) => e32::dprintln!("neoui: wifi: no internet check thread ({})", e),
             }
+        }
+        if !(wifi_up && bearer == Bearer::WiFi) {
+            self.ip = Ip::default();
+            self.portal = None; // a login page is the Wi-Fi network's
+            return;
         }
         self.ip = Ip {
             address,
@@ -212,6 +235,50 @@ impl Wifi {
             };
             self.portal = Some(alloc::format!("{url}\n{}", self.view.name));
         }
+    }
+
+    /// (D13) INFO 16 from NEONET's status (every second) and its IPv6 status and usage (every 5 s).
+    fn read_mobile(&mut self, now: u64, status: &net::proto::Status, bearer: net::proto::Bearer) {
+        use neoui_proto::settings_app::wire::{MobileData, UsageMonth};
+        let Some(n) = self.net.as_ref() else { return };
+        let mut m = MobileData::decode(&self.mobile).unwrap_or_default();
+        m.status_read = true;
+        m.bearer = bearer as u8;
+        // shortcut: the cellular v4 address only while cellular carries the internet (STATUS has the active
+        // bearer's), until NeoNet reports the cellular link on its own
+        m.v4 = (bearer == net::proto::Bearer::Cellular && status.state == net::proto::State::Up)
+            .then_some((status.ip, status.prefix.min(32)));
+        if now >= self.next_mobile {
+            self.next_mobile = now.saturating_add(5000);
+            // Wi-Fi is IPv4 only: an IPv6 address is the cellular link's
+            m.v6 = n
+                .status6()
+                .ok()
+                .filter(|s| s.up)
+                .map(|s| (s.ip, s.prefix.min(128)));
+            let usage = n.usage();
+            m.usage_read = usage.is_ok();
+            m.months = usage
+                .map(|(months, k)| {
+                    months[..k.min(months.len())]
+                        .iter()
+                        .map(|u| UsageMonth {
+                            start_utc: u.start_utc,
+                            offset: u.offset,
+                            partial: u.partial,
+                            rx: u.rx,
+                            tx: u.tx,
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+        }
+        self.mobile = m.encode();
+    }
+
+    /// (D13) INFO 16 as encoded last (`wire::MobileData`).
+    pub fn mobile_info(&self) -> &[u8] {
+        &self.mobile
     }
 
     /// The joined network wants its login page: the browser's argument for it (`<url>\n<network>`).
@@ -337,8 +404,9 @@ fn internet_check(result: Failed, http: HttpTime) -> i32 {
     let fetch = || -> Result<i32, i32> {
         let host = check_host();
         let net = net::client::Net::connect()?;
-        let ip = net.resolve(&host)?;
-        let mut s = net.tcp_connect(ip, 80)?;
+        // (C10) either family: a cellular link may have IPv6 only
+        let ip = net.resolve_ip(&host, net::proto::family::ANY)?;
+        let mut s = net.tcp_connect_to(core::net::SocketAddr::new(ip, 80))?;
         let request = alloc::format!(
             "GET /generate_204 HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
         );

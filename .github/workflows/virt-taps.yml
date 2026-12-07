@@ -761,6 +761,26 @@ jobs:
           ! grep -aq 'neoui: history save failed' $s
           ! grep -aq 'K::Fault\|Kern::Fault\|\[EKERN\] panic\|rust panic' $s
 
+      # D13 (C10, docs neoui-shell/settings-data.md): Settings (Apps 485,973 -> 270,805), search (🔍 426,73) "access point",
+      # its first result (270,214) opens Mobile network at its top; Access point names (the sixth row, 513 dp of the
+      # 679 dp body, 25 dp under the status bar: 270,805) opens its page. virt has no MODEMD: the page says so and lists
+      # no profile (snapshots set2-mobile-apn*.png show them).
+      - name: Boot again; Settings → Mobile network → Access point names (D13)
+        working-directory: build
+        run: |
+          cp out/serial.log out/serial-history.log
+          export SCREEN=539x1079 NAV=gestures
+          . ../neoui/symbian/taps.sh
+          tap 485 973; tap 270 805; expect "neoui: app settings surface"; wait_s 2
+          tap 426 73; wait_s 1; kb_type "access point"
+          tap 270 214; expect "settings: found mobile.apn of"; expect "settings: page mobile"; wait_s 2
+          tap 270 805; expect "settings: page apn"
+          ui_run 180
+          s=out/serial.log
+          grep -a 'settings: found mobile.apn of' $s
+          grep -a 'settings: page apn' $s
+          ! grep -aq 'K::Fault\|Kern::Fault\|\[EKERN\] panic\|rust panic' $s
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -776,3 +796,4 @@ jobs:
             build/out/serial-storage.log
             build/out/serial-lock.log
             build/out/serial-language.log
+            build/out/serial-history.log

@@ -273,29 +273,29 @@ pub const ROWS: &[Row] = &[
         &["operator", "carrier"],
     ),
     row("mobile.data", Mobile, Mobile, "Mobile data", &["internet"]),
-    // D13: they need the data bearer (C10)
-    action(
+    // D13: MODEMD's applied mode, the roaming switch, the selected APN, NEONET's usage this month
+    row(
         "mobile.mode",
         Mobile,
         Mobile,
         "Network mode",
         &["lte", "3g", "2g", "4g", "preferred network"],
     ),
-    action(
+    row(
         "mobile.roaming",
         Mobile,
         Mobile,
         "Roaming",
         &["data roaming", "abroad"],
     ),
-    action(
+    row(
         "mobile.apn",
         Mobile,
         Mobile,
         "Access point names",
         &["apn", "internet settings"],
     ),
-    action(
+    row(
         "mobile.usage",
         Mobile,
         Mobile,

@@ -312,6 +312,11 @@ fn facts() -> Facts {
         Scalar::Text("2 h 14 min since charged".into()),
     );
     f.scalars.insert("sim.attempts", Scalar::Text("3".into()));
+    // D13: NEONET's count and MODEMD's profile
+    f.scalars
+        .insert("mobile.usage", Scalar::Text("1.2 GB this month".into()));
+    f.scalars
+        .insert("mobile.apn", Scalar::Text("Operator default".into()));
     f
 }
 
@@ -319,6 +324,27 @@ fn facts() -> Facts {
 /// offered, or reads unavailable)
 type Gate = fn(&mut Facts);
 const MANIFEST: &[(&str, &str, &str, ProviderId, Page, Gate)] = &[
+    // D13: no usage until NEONET counted some; no APN until MODEMD listed them
+    (
+        "set2-mobile",
+        "Data usage",
+        "mobile.usage",
+        ProviderId::Builtin,
+        Page::Mobile,
+        |f| {
+            f.scalars.remove("mobile.usage");
+        },
+    ),
+    (
+        "set2-mobile",
+        "Access point names",
+        "mobile.apn",
+        ProviderId::Builtin,
+        Page::Mobile,
+        |f| {
+            f.scalars.remove("mobile.apn");
+        },
+    ),
     (
         "set2-sounds",
         "Meeting",
@@ -518,34 +544,6 @@ const NOT_YET: &[(&str, &str, &str, Page, &str)] = &[
         "wifi.hidden",
         Page::Wifi,
         "Not yet (D12)",
-    ),
-    (
-        "set2-mobile",
-        "Network mode",
-        "mobile.mode",
-        Page::Mobile,
-        "Not yet (D13)",
-    ),
-    (
-        "set2-mobile",
-        "Roaming",
-        "mobile.roaming",
-        Page::Mobile,
-        "Not yet (D13)",
-    ),
-    (
-        "set2-mobile",
-        "Access point names",
-        "mobile.apn",
-        Page::Mobile,
-        "Not yet (D13)",
-    ),
-    (
-        "set2-mobile",
-        "Data usage",
-        "mobile.usage",
-        Page::Mobile,
-        "Not yet (D13)",
     ),
     (
         "set2-bluetooth",

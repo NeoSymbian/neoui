@@ -32,6 +32,11 @@ export struct BtDevice { name: string, address: string, state: string, code: str
 export struct NotifyAppRow { key: string, name: string, summary: string, allowed: bool }
 export struct ChannelRow { owner: string, id: int, name: string, description: string, value: string, level: int, general: bool }
 // bssid: the access point ("02:00:00:00:00:01"; the details' identity, D1)
+// (D13) a MODEMD profile on Access point names: its id (0 never: that is "the default" in data.apn), name, APN,
+// "Default" / "", whether it is the selected one, the modem's default (it can't be deleted)
+export struct ApnRow { id: int, name: string, apn: string, note: string, selected: bool, default: bool }
+// (D13) a month on Data usage: when it began ("1 November"), what it used ("2.3 GB"), both ways and "(partial)"
+export struct UsageRow { title: string, value: string, detail: string }
 export struct WifiLink { shown: bool, connected: bool, bssid: string, name: string, subtitle: string, bars: int, band: string, details: [WifiDetail], sign-in: bool }
 
 export global SetState {
@@ -175,6 +180,44 @@ export global SetState {
     in property <bool> roaming;
     in property <bool> radio-online;
     in property <string> phone-feedback;
+
+    // D13 (mobile_data.rs): the Mobile data row's line ("3G · 1.2 GB this month", "LTE · Connecting…"), roaming
+    // (data.roaming), the network mode chosen (data.network_mode) with the modes and their lines and the row's line
+    // ("3G only", "LTE and 3G · applying…"), the selected APN's name, Data usage's row ("This month · 1.2 GB"),
+    // this month ("1.2 GB", "Since 1 December (partial)", "Received … · Sent …") and the months before, and the details
+    // sheet's rows (the connection, the technology, the v4 and v6 addresses)
+    in property <string> data-text;
+    in-out property <bool> data-roaming;
+    in property <int> network-mode;
+    in property <[string]> network-modes;
+    in property <[string]> network-mode-hints;
+    in property <string> mode-text;
+    in property <string> apn-text;
+    in property <string> data-usage-text;
+    in property <string> data-month;
+    in property <string> data-since;
+    in property <string> data-ways;
+    in property <[UsageRow]> data-months;
+    in property <[WifiDetail]> mobile-details;
+    // Access point names: MODEMD's profiles ("" note: listed), or why there are none ("No modem")
+    in property <[ApnRow]> apns;
+    in property <string> apn-note;
+    // the editor (set by NEOSET from the profile, typed by the user): the profile's id (0: a new one), whether it is
+    // the modem's default (no Delete), whether MODEMD keeps a password for it; the fields, the authentication (0..3,
+    // data::AUTH_*) and the IP type's index (0 IPv4, 1 IPv6, 2 both). The password is write-only: never filled from
+    // MODEMD, emptied when the editor closes; "" with a stored one keeps it.
+    in property <int> apn-id;
+    in property <bool> apn-default;
+    in property <bool> apn-has-password;
+    in-out property <string> apn-name;
+    in-out property <string> apn-apn;
+    in-out property <string> apn-user;
+    in-out property <string> apn-password;
+    in-out property <int> apn-auth;
+    in-out property <int> apn-ip: 2;
+    in property <[string]> auths: [@tr("None"), "PAP", "CHAP", @tr("PAP or CHAP")];
+    in property <[string]> ip-types: ["IPv4", "IPv6", @tr("IPv4 and IPv6")];
+    in property <string> apn-message;
 
     // the battery (HAL now, the shell's 24-hour history)
     in property <string> battery-text: "--%";
@@ -373,6 +416,8 @@ export global SetState {
     // - "app" + "phone" | "messages" | "devtools" (another app's settings); "devtools" + a page ("console", "tools");
     // - "console" + "1" | "0" (the kernel console over the screen, D2);
     // - "search" + the query; "root-grid" + "1" | "0";
-    // - (TP9) "lock-pin" + "0" | "1" | "2" (enrol, change, remove: the shell's own PIN dialog, ACTION_LOCK_DIALOG).
+    // - (TP9) "lock-pin" + "0" | "1" | "2" (enrol, change, remove: the shell's own PIN dialog, ACTION_LOCK_DIALOG);
+    // - (D13) "data.roaming" / "data.network_mode" as settings; "apn-select" + a profile id; "apn-edit" + an id (0 Add:
+    //   the editor); "apn-save" (the editor's fields), "apn-delete" (the app asks first).
     callback act(string, string);
 }

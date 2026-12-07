@@ -1083,6 +1083,24 @@ impl Host {
                     return e;
                 }
                 dprintln!("neoui: reset network settings: every Wi-Fi network forgotten");
+                // (D13) MODEMD: the bearer down, the user's APNs gone, the default profile selected
+                if let Err(e) = crate::phone::reset_data() {
+                    dprintln!("neoui: reset network settings: APNs failed ({})", e);
+                    return e;
+                }
+                let r = settings::set(
+                    &mut self.settings,
+                    Caller::Shell,
+                    keys::DATA_APN.name(),
+                    Value::Int(0),
+                    e32::time::millis(),
+                );
+                // saved now: the restart must not bring the old selection back
+                let saved = self.settings.flush();
+                settings::log_save(saved);
+                if r.is_err() || matches!(saved, Some(Err(_))) {
+                    return err::KERR_GENERAL;
+                }
             }
             proto::RESET_SETTINGS => {
                 match self.settings.reset_settings(e32::time::millis()) {

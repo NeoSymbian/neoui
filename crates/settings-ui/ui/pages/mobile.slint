@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// D13 (docs neoui-shell/settings-data.md): Mobile network's Access point names, an APN's editor, Data usage and the
+// connection's details sheet. MODEMD owns the profiles (NEOSET lists, saves and deletes them; the selected one is
+// data.apn, which the shell hands MODEMD); NEONET counts the data (INFO 16 through the shell). An APN's password is
+// typed here and sent once: it is never read back, shown or kept after the editor closes.
+import { Theme, NeoList, SectionHeader, ListRow, TextField, Button, Sheet } from "@neoui/kit.slint";
+import { Note } from "../parts.slint";
+import { SetState } from "../state.slint";
+
+// a field's label (the board's sentence-case labels, as on Add network)
+component Label inherits Text {
+    color: Theme.text-secondary;
+    font-size: Theme.font-label;
+    font-weight: 500;
+}
+
+export component ApnPage inherits NeoList {
+    VerticalLayout {
+        alignment: start;
+        if SetState.apn-note != "": Note { text: SetState.apn-note; }
+        // a tap selects the profile (data.apn); Edit opens it
+        for a in SetState.apns: ListRow {
+            title: a.name;
+            title-font: "DejaVu Sans";
+            subtitle: a.note == "" ? a.apn : a.apn + " · " + a.note;
+            trailing-check: a.selected;
+            pill: @tr("Edit");
+            pill-danger: false;
+            clicked => { SetState.act("apn-select", a.id); }
+            pill-clicked => { SetState.act("apn-edit", a.id); }
+        }
+        ListRow {
+            title: @tr("Add access point");
+            title-accent: true;
+            divider: false;
+            clicked => { SetState.act("apn-edit", "0"); }
+        }
+
+        Note { text: @tr("The default profile is the operator's, from the modem: it needs no settings. Add one only if your operator gives you an APN."); }
+    }
+}
+
+// a few fields at the page's margins
+component Fields inherits VerticalLayout {
+    padding-left: Theme.margin;
+    padding-right: Theme.margin;
+    padding-top: 10 * Theme.dp;
+    padding-bottom: 10 * Theme.dp;
+    spacing: 8 * Theme.dp;
+}
+
+export component ApnEditPage inherits NeoList {
+    VerticalLayout {
+        alignment: start;
+        Fields {
+            Label { text: @tr("Name"); }
+            TextField {
+                placeholder: @tr("Name");
+                text <=> SetState.apn-name;
+            }
+
+            Label { text: @tr("APN"); }
+            TextField {
+                placeholder: "internet";
+                text <=> SetState.apn-apn;
+            }
+        }
+
+        ListRow {
+            value-bright: true;
+            title: @tr("Authentication");
+            value: SetState.auths[SetState.apn-auth];
+            chevron: true;
+            clicked => { SetState.sheet = "apn-auth"; }
+        }
+
+        if SetState.apn-auth != 0: Fields {
+            Label { text: @tr("User name"); }
+            TextField {
+                placeholder: @tr("User name");
+                text <=> SetState.apn-user;
+            }
+
+            Label { text: @tr("Password"); }
+            TextField {
+                placeholder: SetState.apn-has-password ? @tr("Saved; type to change") : @tr("Password");
+                password: true;
+                text <=> SetState.apn-password;
+            }
+        }
+        ListRow {
+            value-bright: true;
+            title: @tr("IP type");
+            value: SetState.ip-types[SetState.apn-ip];
+            chevron: true;
+            divider: false;
+            clicked => { SetState.sheet = "apn-ip"; }
+        }
+
+        Fields {
+            if SetState.apn-message != "": Text {
+                text: SetState.apn-message;
+                color: Theme.danger;
+                font-size: Theme.font-label;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 12 * Theme.dp;
+                // the modem's default profile can't be deleted, nor one not saved yet
+                if SetState.apn-id != 0 && !SetState.apn-default: Button {
+                    text: @tr("Delete");
+                    primary: false;
+                    clicked => { SetState.act("apn-delete", ""); }
+                }
+                Button {
+                    text: @tr("Save");
+                    enabled: SetState.apn-name != "" && SetState.apn-apn != "";
+                    clicked => { SetState.act("apn-save", ""); }
+                }
+            }
+        }
+    }
+}
+
+export component DataUsagePage inherits NeoList {
+    VerticalLayout {
+        alignment: start;
+        SectionHeader { text: @tr("This month"); }
+        ListRow {
+            value-bright: true;
+            title: SetState.data-month == "" ? @tr("Not counted yet") : SetState.data-month;
+            subtitle: SetState.data-since;
+        }
+
+        if SetState.data-ways != "": ListRow {
+            title: SetState.data-ways;
+            divider: false;
+        }
+        if SetState.data-months.length > 0: SectionHeader { text: @tr("Earlier months"); }
+        for m in SetState.data-months: ListRow {
+            value-bright: true;
+            title: m.title;
+            subtitle: m.detail;
+            value: m.value;
+        }
+        Note { text: @tr("Counted by the phone at the mobile connection, from the start of each calendar month; Wi-Fi isn't counted. Your operator's count may differ."); }
+    }
+}
+
+// the connection: its state, technology and addresses (tap on Mobile data)
+export component MobileDetailsSheet inherits Sheet {
+    title-start: true;
+    title-large: true;
+    title: @tr("Mobile data");
+    VerticalLayout {
+        padding-left: 20 * Theme.dp;
+        padding-right: 20 * Theme.dp;
+        spacing: 10 * Theme.dp;
+        for d in SetState.mobile-details: HorizontalLayout {
+            spacing: 12 * Theme.dp;
+            Text {
+                text: d.label;
+                width: 38%;
+                color: Theme.text-secondary;
+                font-size: Theme.font-label;
+            }
+
+            Text {
+                text: d.value;
+                horizontal-stretch: 1;
+                color: Theme.text;
+                font-size: Theme.font-label;
+                wrap: word-wrap;
+            }
+        }
+
+        HorizontalLayout {
+            padding-top: 8 * Theme.dp;
+            alignment: end;
+            Button {
+                text: @tr("Close");
+                clicked => { root.close(); }
+            }
+        }
+    }
+}

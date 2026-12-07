@@ -274,6 +274,17 @@ mod tests {
         en.extend(face::DATE_MONTHS);
         en.extend(crate::clock::next::SHORT_DATES);
         en.push(crate::settings_app::row_model::NO_UPDATE_SERVICE);
+        // (D13) the network modes, the APN editor's choices
+        {
+            use crate::settings_app::mobile;
+            en.extend(
+                mobile::MODES
+                    .iter()
+                    .chain(&mobile::MODE_HINTS)
+                    .chain(&mobile::AUTHS),
+            );
+            en.extend(mobile::IP_TYPES.iter().map(|(_, n)| *n));
+        }
         // (L2-ru review) the names the shell and NEOSET show: built-in tiles, apps, the built-in sound profiles
         en.extend((0..=64).map(crate::tile_table::builtin_label));
         en.extend(crate::apps::APPS.iter().map(|a| a.name));

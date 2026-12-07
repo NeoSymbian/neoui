@@ -111,10 +111,11 @@ fn lock_of(st: Option<&(Status, Option<Protection>)>) -> Lock {
 
 /// The extended STATUS on `session`, decoded by the length MODEMD wrote.
 pub fn read(session: &Session) -> Option<(Status, Option<Protection>)> {
-    let mut b = [0u8; Status::EXT_SIZE];
+    // (D13) the 2.11 reply: the protection, then the data bearer (`Status::data`)
+    let mut b = [0u8; Status::FULL_SIZE];
     let mut des = TPtr8::new(&mut b);
     let mut args = TIpcArgs::new();
-    args.des8(0, &mut des).int(2, pin::EXTENDED);
+    args.des8(0, &mut des).int(2, modem_ipc::data::STATUS);
     session.send_receive(op::STATUS, &args).ok()?;
     let n = des.len();
     Status::decode(b.get(..n)?)

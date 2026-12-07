@@ -4,6 +4,7 @@
 mod common;
 
 use common::{BUTTONS, Shot, model, strings};
+use neoui_proto::settings_app::mobile;
 use neoui_proto::settings_app::page::Page;
 use neoui_proto::settings_app::row_model::{
     Destination, Epochs, InstanceId, Reading, RowKey, RowSnapshot, Sample, resolve_hit,
@@ -12,8 +13,8 @@ use neoui_proto::settings_app::rows::{ROOT_LIST, Search};
 use neoui_proto::settings_app::sim_lock::{self as sl, Lock};
 use settings_ui::row_model as rm;
 use settings_ui::{
-    AppRow, BtDevice, ChannelRow, DriveRow, NotifyAppRow, PartRow, ProfileRow, SetState,
-    WifiDetail, WifiLink, WifiNet, WifiSaved, ZoneRow,
+    ApnRow, AppRow, BtDevice, ChannelRow, DriveRow, NotifyAppRow, PartRow, ProfileRow, SetState,
+    UsageRow, WifiDetail, WifiLink, WifiNet, WifiSaved, ZoneRow,
 };
 use slint::{ComponentHandle, Model, SharedString};
 
@@ -102,6 +103,52 @@ fn fill(sh: &Shot) {
     sim_lock(&s, Lock::On, "3");
     s.set_rat("3G".into());
     s.set_radio_online(true);
+    // D13 (set2-mobile): MODEMD's bearer and mode, the selected APN, NEONET's count, the details sheet
+    s.set_data_text("3G · 1.2 GB this month".into());
+    s.set_network_modes(strings(&mobile::MODES));
+    s.set_network_mode_hints(strings(&mobile::MODE_HINTS));
+    s.set_mode_text("Automatic".into());
+    s.set_apn_text("Operator default".into());
+    s.set_data_usage_text("1.2 GB this month".into());
+    s.set_data_month("1.2 GB".into());
+    s.set_data_since("Since 1 December (partial)".into());
+    s.set_data_ways("Received 954 MB · Sent 286 MB".into());
+    let month = |title: &str, value: &str, detail: &str| UsageRow {
+        title: title.into(),
+        value: value.into(),
+        detail: detail.into(),
+    };
+    s.set_data_months(model(vec![
+        month("1 November", "4.8 GB", "Received 4.3 GB · Sent 512 MB"),
+        month(
+            "1 October",
+            "3.1 GB",
+            "Received 2.9 GB · Sent 210 MB (partial)",
+        ),
+    ]));
+    let apn = |id: i32, name: &str, apn: &str, note: &str, selected: bool| ApnRow {
+        id,
+        name: name.into(),
+        apn: apn.into(),
+        note: note.into(),
+        selected,
+        default: id == 1,
+    };
+    s.set_apns(model(vec![
+        apn(1, "Ucom", "internet", "Operator default", true),
+        apn(2, "Ucom MMS", "mms.ucom.am", "", false),
+    ]));
+    let detail = |label: &str, value: &str| WifiDetail {
+        label: label.into(),
+        value: value.into(),
+    };
+    s.set_mobile_details(model(vec![
+        detail("Status", "Connected · IPv4 and IPv6"),
+        detail("Network", "Ucom AM · 3G"),
+        detail("IPv4 address", "10.152.33.7/30"),
+        detail("IPv6 address", "2a00:cc0:1:2::1d/64"),
+        detail("Internet over", "Mobile data"),
+    ]));
     s.set_battery_text("72%".into());
     s.set_battery_state("Discharging".into());
     s.set_battery_usb("Disconnected".into());
@@ -1367,6 +1414,33 @@ fn every_page() {
     sheet(&sh, "bt-pair");
     sh.shoot("set2-bt-pair");
     page(&sh, 3, "Bluetooth");
+
+    // (D13) Mobile network's sheets and pages: the connection's details, the network mode, Access point names (a tap
+    // selects, Edit opens the editor), the editor (a password typed but never shown), Data usage
+    page(&sh, 2, "Mobile network");
+    sh.take_acts();
+    sheet(&sh, "mobile-details");
+    sh.shoot("set2-mobile-details");
+    sheet(&sh, "network-mode");
+    sh.shoot("set2-mobile-mode");
+    page(&sh, 35, "Access point names");
+    sh.shoot("set2-mobile-apn");
+    sh.take_acts();
+    sh.tap(100.0, 160.0);
+    assert_eq!(sh.take_acts(), acts(&[("apn-select", "2")]));
+    s.set_apn_id(2);
+    s.set_apn_name("Ucom MMS".into());
+    s.set_apn_apn("mms.ucom.am".into());
+    s.set_apn_auth(1);
+    s.set_apn_user("ucom".into());
+    s.set_apn_has_password(true);
+    s.set_apn_password("secret".into());
+    s.set_apn_ip(0);
+    page(&sh, 36, "Access point");
+    sh.shoot("set2-mobile-apn-edit");
+    s.set_apn_password("".into());
+    page(&sh, 37, "Data usage");
+    sh.shoot("set2-mobile-usage");
 
     // (D12, not yet) Add hidden network (Wi-Fi's row opens it): Save waits for the driver
     page(&sh, 33, "Add network");

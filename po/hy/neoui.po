@@ -706,14 +706,8 @@ msgstr "SIM քարտի կողպում"
 msgid "Data"
 msgstr "Տվյալներ"
 
-msgid "{} · roaming"
-msgstr "{} · ռոումինգ"
-
 msgid "Network mode"
 msgstr "Ցանցի ռեժիմ"
-
-msgid "Not yet (D13)"
-msgstr "Դեռ ոչ (D13)"
 
 msgid "Roaming"
 msgstr "Ռոումինգ"
@@ -1495,9 +1489,6 @@ msgstr "Յուրաքանչյուր զրոյացում նախ հարցնում է
 msgid "Reset network settings"
 msgstr "Զրոյացնել ցանցի կարգավորումները"
 
-msgid "Wi-Fi networks · BT, APN not yet (D19)"
-msgstr "Wi-Fi ցանցեր · BT, APN՝ դեռ ոչ (D19)"
-
 msgid "Reset settings"
 msgstr "Զրոյացնել կարգավորումները"
 
@@ -1849,3 +1840,52 @@ msgstr "Միջին"
 msgctxt "Vibration strength"
 msgid "Strong"
 msgstr "Ուժեղ"
+
+# C10, D13: mobile data (Access point names, Data usage)
+msgid "APN"
+msgstr "APN"
+
+msgid "Add access point"
+msgstr "Ավելացնել մուտքի կետ"
+
+msgid "Authentication"
+msgstr "Նույնականացում"
+
+msgid "Close"
+msgstr "Փակել"
+
+msgid "Counted by the phone at the mobile connection, from the start of each calendar month; Wi-Fi isn't counted. Your operator's count may differ."
+msgstr "Հաշվում է հեռախոսը՝ բջջային կապի վրա, յուրաքանչյուր օրացուցային ամսվա սկզբից։ Wi-Fi-ը չի հաշվվում։ Օպերատորի հաշվարկը կարող է տարբերվել։"
+
+msgid "Earlier months"
+msgstr "Նախորդ ամիսներ"
+
+msgid "IP type"
+msgstr "IP-ի տեսակ"
+
+msgid "IPv4 and IPv6"
+msgstr "IPv4 և IPv6"
+
+msgid "Not counted yet"
+msgstr "Դեռ չի հաշվվել"
+
+msgid "PAP or CHAP"
+msgstr "PAP կամ CHAP"
+
+msgid "Saved; type to change"
+msgstr "Պահված է. գրեք՝ փոխելու համար"
+
+msgid "The default profile is the operator's, from the modem: it needs no settings. Add one only if your operator gives you an APN."
+msgstr "Լռելյայն պրոֆիլը օպերատորինն է՝ մոդեմից, և կարգավորում չի պահանջում։ Ավելացրեք APN միայն, եթե օպերատորը տվել է այն։"
+
+msgid "This month"
+msgstr "Այս ամիս"
+
+msgid "Use data abroad"
+msgstr "Տվյալներ արտերկրում"
+
+msgid "User name"
+msgstr "Օգտանուն"
+
+msgid "Wi-Fi networks, added APNs · BT not yet (D19)"
+msgstr "Wi-Fi ցանցեր, ավելացված APN-ներ · BT՝ դեռ ոչ (D19)"
