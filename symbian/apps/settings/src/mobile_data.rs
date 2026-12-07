@@ -19,6 +19,7 @@ use e32::sys::{TPtr8, TPtrC8};
 use modem_ipc::{Apn, data, op};
 use neoui_proto::i18n::{current, t};
 use neoui_proto::ipc as proto;
+use neoui_proto::settings::registry::keys;
 use neoui_proto::settings_app::mobile::{self as m, IP_TYPES};
 use neoui_proto::settings_app::page::Page;
 use neoui_proto::settings_app::wire::{self, MobileData};
@@ -376,6 +377,14 @@ pub fn delete(ctx: &Ctx, id: u8) {
     args.int(0, i32::from(id));
     let r = ctx.modem.borrow_mut().request(op::APN_DELETE, &args);
     dprintln!("settings: APN delete {} ({:?})", id, r);
+    // MODEMD fell back to its default: so does `data.apn`, or the shell's replay would pick a later profile that
+    // reuses the id
+    if r.is_ok()
+        && crate::store::get(&ctx.app, keys::DATA_APN) == i32::from(id)
+        && let Some(ui) = ctx.ui()
+    {
+        crate::store::write(&ctx.app, &ui, "data.apn", "0");
+    }
     if let Err(e) = r {
         let text = match e {
             -21 => String::from(t("The operator's default profile can't be deleted")),
@@ -397,7 +406,13 @@ pub fn act(ctx: &Ctx, ui: &SettingsApp, action: &str, value: &str) {
         // the shell sends the selection to MODEMD (APN_SELECT) and replays it at every start
         "apn-select" => {
             crate::store::write(&ctx.app, ui, "data.apn", value);
-            refresh(ctx, ui, true);
+            // shown at once: MODEMD's list says so only after the shell sent it on (the next list)
+            if let Ok(id) = value.parse::<u8>()
+                && let Some(list) = ctx.mobile.apns.borrow_mut().as_mut()
+            {
+                list.iter_mut().for_each(|p| p.selected = p.id == id);
+            }
+            show(ctx, ui);
         }
         "apn-edit" => edit(ctx, ui, value.parse().unwrap_or(0)),
         "apn-save" => save(ctx, ui),

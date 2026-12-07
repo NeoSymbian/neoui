@@ -297,6 +297,9 @@ impl Phone {
         let Some(status) = self.shown else {
             return;
         };
+        if RESYNC_DATA.swap(false, core::sync::atomic::Ordering::Relaxed) {
+            self.data_sent = None; // a Reset network settings that failed after turning data off
+        }
         if status.modem == modem::FAILED || now_ms < self.data_retry_at {
             return;
         }
@@ -328,6 +331,8 @@ impl Phone {
             args.int(0, a0).int(1, a1);
             session.send_receive(function, &args).unwrap_or_else(|e| e)
         };
+        // shortcut: SET_MODE waits here for the modem's answer (MODEMD times it out at 15 s), freezing the shell that
+        // long if the modem is stuck; send it asynchronously if that shows on the phone
         let data = call(op::SET_DATA, i32::from(want.on), i32::from(want.roaming));
         // the mode and the APN only when they changed (each can restart the radio or the bearer)
         let mode = match sent {
@@ -650,6 +655,9 @@ struct DataWish {
     apn: i32,
 }
 
+/// Set by [`reset_data`]: [`Phone::sync_data`] sends everything again (data was turned off behind its back).
+static RESYNC_DATA: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
 /// Settings → Reset network settings, MODEMD's part (D19, D13): the bearer down, the modem's default profile selected
 /// and every profile the user added deleted, on a session of its own. The restart after the reset brings data back
 /// with the stored switches. No MODEMD (QEMU) or a 2.10 one (no profiles): nothing to do.
@@ -657,6 +665,8 @@ pub fn reset_data() -> Result<(), i32> {
     let Ok(s) = connect() else {
         return Ok(());
     };
+    // a failure below leaves no restart: the shell sends the stored switches again
+    RESYNC_DATA.store(true, core::sync::atomic::Ordering::Relaxed);
     let call = |function: i32, a0: i32| {
         let mut args = TIpcArgs::new();
         args.int(0, a0).int(1, 0);
