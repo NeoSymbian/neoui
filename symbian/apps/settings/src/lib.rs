@@ -667,17 +667,8 @@ impl Ctx {
                     .borrow_mut()
                     .poll(app, &ui, e32::time::millis(), true, true)
             }
-            "wifi-connect" => {
-                let net = s.get_wifi_current();
-                let failed = self
-                    .wifi
-                    .borrow_mut()
-                    .connect(net.bssid.as_str(), s.get_password().as_str());
-                // the sheet stays: it shows how the join goes ("Connecting…", "Wrong password", "Connected")
-                if let Some(text) = failed {
-                    s.set_wifi_message(text.into());
-                }
-            }
+            // the sheet stays: it shows how the join goes ("Connecting…", "Wrong password", "Connected")
+            "wifi-connect" => self.wifi.borrow_mut().connect(&ui),
             "wifi-disconnect" => self.wifi.borrow_mut().leave(false),
             "wifi-forget" => self.wifi.borrow_mut().leave(true),
             // Saved networks: confirm first (QUERY), the answer forgets it

@@ -10,7 +10,7 @@ license.workspace = true
 neoui-proto.workspace = true
 slint.workspace = true
 # NeoSymbian/neohw: the SMS part counter for the inline reply (TP4; Apache-2.0, no_std), at the rev symbian/ pins
-sms = { git = "https://github.com/NeoSymbian/neohw", rev = "eb4ff58d5a592f4e21bb57b1149b0f40ac20f050" }
+sms = { git = "https://github.com/NeoSymbian/neohw", rev = "7eb8729fa62a750b23973c885e81bf78e7cab614" }
 
 [build-dependencies]
 slint-build.workspace = true

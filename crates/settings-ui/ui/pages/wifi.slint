@@ -91,6 +91,10 @@ export component WifiPage inherits NeoList {
                 SetState.wifi-current = net;
                 SetState.password = "";
                 SetState.sheet = "wifi-join";
+                // a saved network joins with its key at once (the sheet shows how it goes)
+                if net.secured && net.saved {
+                    SetState.act("wifi-connect", "");
+                }
             }
         }
 
@@ -180,7 +184,13 @@ export component WifiJoinSheet inherits Sheet {
             wrap: word-wrap;
         }
 
-        if SetState.wifi-current.secured: TextField {
+        if SetState.wifi-current.secured && SetState.wifi-current.saved: Text {
+            text: @tr("Saved network: the phone joins it with its saved key.");
+            font-size: Theme.font-label;
+            color: Theme.text-secondary;
+            wrap: word-wrap;
+        }
+        if SetState.wifi-current.secured && !SetState.wifi-current.saved: TextField {
             placeholder: @tr("Password");
             password: true;
             autofocus: true;
@@ -192,7 +202,7 @@ export component WifiJoinSheet inherits Sheet {
                 }
             }
         }
-        if root.tried && SetState.wifi-message != "": Text {
+        if (root.tried || SetState.wifi-current.saved) && SetState.wifi-message != "": Text {
             text: SetState.wifi-message;
             font-size: Theme.font-status;
             color: Theme.text-dim;

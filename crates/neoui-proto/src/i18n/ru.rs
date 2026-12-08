@@ -913,6 +913,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Не больше двенадцати звуков: сначала удалите один.",
     ),
     ("Two beeps", "Два сигнала"),
+    ("Type the password", "Введите пароль"),
     ("UI kit", "UI kit"),
     ("USB debugging", "Отладка по USB"),
     ("Unknown", "Неизвестно"),

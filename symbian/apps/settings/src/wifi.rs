@@ -104,6 +104,12 @@ impl Wifi {
         let ours = self.asked.as_deref() == Some(current.as_str());
         if ours {
             s.set_wifi_message(message.into());
+            // the saved key was refused: the sheet asks for the password
+            let mut net = s.get_wifi_current();
+            if failed == fail::HANDSHAKE && net.saved {
+                net.saved = false;
+                s.set_wifi_current(net);
+            }
         }
         let b = link.bssid;
         let bssid = alloc::format!(
@@ -163,6 +169,7 @@ impl Wifi {
                 signal: n.signal().into(),
                 channel: i32::from(n.channel),
                 bssid: n.bssid_text().into(),
+                saved: self.is_saved(n.ssid.as_bytes()),
             })
             .collect();
         s.set_wifi_networks(ModelRc::new(VecModel::from(rows)));
@@ -188,16 +195,30 @@ impl Wifi {
         self.last = Some(scan);
     }
 
-    /// Connect on the join sheet: the network by its BSSID ("aa:bb:..") and the typed password. Returns what the sheet
-    /// shows now: the password check's message, or "Connecting…" (then the link's own state, from `poll`).
-    pub fn connect(&mut self, bssid: &str, password: &str) -> Option<&'static str> {
+    /// Whether WIFID keeps a key for this SSID (its latest SAVED list).
+    fn is_saved(&self, ssid: &[u8]) -> bool {
+        self.saved.iter().any(|s| s == ssid)
+    }
+
+    /// Connect on the join sheet: its network (`wifi-current`, by BSSID) with the typed password, or none for a saved
+    /// network (WIFID joins with its key). Sets what the sheet shows: the password check's message, or "Connecting…"
+    /// (then the link's own state, from `poll`).
+    pub fn connect(&mut self, ui: &SettingsApp) {
+        let s = ui.global::<SetState>();
+        let mut current = s.get_wifi_current();
+        let password = s.get_password();
+        let bssid = current.bssid.as_str();
         let net = self
             .last
             .as_ref()
             .and_then(|s| s.networks.iter().find(|n| n.bssid_text() == bssid).cloned());
-        match net {
+        let message = match net {
             // shortcut: the SSID's bytes as the scan decoded them (UTF-8); a non-UTF-8 SSID hashes wrong
-            Some(n) if !n.secured || (8..=63).contains(&password.len()) => {
+            Some(n)
+                if !n.secured
+                    || (8..=63).contains(&password.len())
+                    || password.is_empty() && self.is_saved(n.ssid.as_bytes()) =>
+            {
                 let c = Connect {
                     bssid: n.bssid,
                     ssid: n.ssid.as_bytes().to_vec(),
@@ -214,17 +235,24 @@ impl Wifi {
                 match self.call(op::CONNECT, &args) {
                     Ok(_) => {
                         self.asked = Some(alloc::string::String::from(bssid));
-                        Some(t("Connecting…"))
+                        t("Connecting…")
+                    }
+                    // (NeoWifi 1.3) no saved key after all: ask for the password
+                    Err(-1) => {
+                        current.saved = false;
+                        s.set_wifi_current(current);
+                        t("Type the password")
                     }
                     Err(e) => {
                         e32::dprintln!("settings: wifi: connect -> {}", e);
-                        Some(t("Wi-Fi is not available"))
+                        t("Wi-Fi is not available")
                     }
                 }
             }
-            Some(_) => Some(t("A WPA2 password has 8 to 63 characters")),
-            None => Some(t("The network is gone; refresh the list")),
-        }
+            Some(_) => t("A WPA2 password has 8 to 63 characters"),
+            None => t("The network is gone; refresh the list"),
+        };
+        s.set_wifi_message(message.into());
     }
 
     /// The networks WIFID remembers into Saved networks: connected (the link's network) or not, in the latest scan or

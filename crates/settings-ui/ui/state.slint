@@ -2,8 +2,9 @@
 // What the Settings app shows and what its pages ask for (`act`). The device crate (symbian/apps/settings) fills the
 // `in` properties from the settings store, WIFID, MODEMD, the HAL and the shell's SETTINGS_INFO, and answers `act`.
 
-// one scanned Wi-Fi network (neoui-proto wifi::Network): name, "Secured · 5 GHz · -46 dBm", 0..4 bars
-export struct WifiNet { name: string, detail: string, bars: int, secured: bool, band: string, signal: string, channel: int, bssid: string }
+// one scanned Wi-Fi network (neoui-proto wifi::Network): name, "Secured · 5 GHz · -46 dBm", 0..4 bars; saved: WIFID keeps
+// its key (a tap joins with it, no password)
+export struct WifiNet { name: string, detail: string, bars: int, secured: bool, band: string, signal: string, channel: int, bssid: string, saved: bool }
 // the current link (neoui-proto wifi::LinkView, with the shell's IP rows)
 export struct WifiDetail { label: string, value: string }
 // a search result (set2-search): its token (what a tap sends back: the app maps it to the row and checks it is still

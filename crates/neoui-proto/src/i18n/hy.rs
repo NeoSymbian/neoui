@@ -923,6 +923,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Առավելագույնը տասներկու ձայն՝ նախ ջնջեք մեկը։",
     ),
     ("Two beeps", "Երկու ազդանշան"),
+    ("Type the password", "Մուտքագրեք գաղտնաբառը"),
     ("UI kit", "UI հավաքածու"),
     ("USB debugging", "USB վրիպազերծում"),
     ("Unknown", "Անհայտ"),
