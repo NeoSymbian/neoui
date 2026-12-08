@@ -8,7 +8,7 @@ import "@neoui/fonts/NeoSans-SemiBold.ttf";
 import "@neoui/fonts/NeoSans-Bold.ttf";
 import "@neoui/fonts/DejaVuSans.ttf";
 import { Theme, Scroll, KeyboardFocus, Kit, Header, ChoiceSheet, Alphabets, Reveal } from "@neoui/kit.slint";
-import { SetState, WifiNet, WifiLink, WifiDetail, WifiSaved, AppRow, ProfileRow, SearchHit, DriveRow, PartRow, BtDevice } from "state.slint";
+import { SetState, WifiNet, WifiLink, WifiDetail, WifiSaved, AppRow, ProfileRow, SearchHit, DriveRow, PartRow, BtDevice, ApnRow, UsageRow } from "state.slint";
 import { StoragePage } from "pages/storage.slint";
 import { RootPage, RootGridPage, SearchPage } from "pages/root.slint";
 import { LicencesPage } from "pages/licences.slint";
@@ -24,9 +24,10 @@ import { StorageDrivePage } from "pages/storage-drive.slint";
 import { BtDevicePage, BtPairDialog } from "pages/bluetooth.slint";
 import { WifiHiddenPage } from "pages/wifi-hidden.slint";
 import { LockPage } from "pages/lock.slint";
+import { ApnPage, ApnEditPage, DataUsagePage, MobileDetailsSheet } from "pages/mobile.slint";
 import { Wallpapers } from "@neoui/components/wallpaper.slint";
 
-export { Theme, Scroll, KeyboardFocus, Kit, SetState, WifiNet, WifiLink, WifiDetail, SearchHit, DriveRow, PartRow, Wallpapers, BtDevice }
+export { Theme, Scroll, KeyboardFocus, Kit, SetState, WifiNet, WifiLink, WifiDetail, SearchHit, DriveRow, PartRow, Wallpapers, BtDevice, ApnRow, UsageRow }
 
 export component SettingsApp inherits Window {
     default-font-family: "NeoSans";
@@ -113,6 +114,9 @@ export component SettingsApp inherits Window {
         if SetState.page == 32: BtDevicePage { }
         if SetState.page == 33: WifiHiddenPage { }
         if SetState.page == 34: LockPage { }
+        if SetState.page == 35: ApnPage { }
+        if SetState.page == 36: ApnEditPage { }
+        if SetState.page == 37: DataUsagePage { }
     }
 
     // the sheets: full size, last, so they cover the header and the page
@@ -202,6 +206,42 @@ export component SettingsApp inherits Window {
     }
     if SetState.sheet == "app": AppSheet {
         open: true;
+        dismissed => { SetState.sheet = ""; }
+    }
+    // D13: the mobile connection's details, the network mode, an APN's authentication and IP type
+    if SetState.sheet == "mobile-details": MobileDetailsSheet {
+        open: true;
+        dismissed => { SetState.sheet = ""; }
+    }
+    if SetState.sheet == "network-mode": ChoiceSheet {
+        open: true;
+        radio-left: true;
+        title-start: true;
+        title: @tr("Network mode");
+        choices: SetState.network-modes;
+        descriptions: SetState.network-mode-hints;
+        current: SetState.network-mode;
+        chosen(i) => { SetState.sheet = ""; SetState.act("data.network_mode", i); }
+        dismissed => { SetState.sheet = ""; }
+    }
+    if SetState.sheet == "apn-auth": ChoiceSheet {
+        open: true;
+        radio-left: true;
+        title-start: true;
+        title: @tr("Authentication");
+        choices: SetState.auths;
+        current: SetState.apn-auth;
+        chosen(i) => { SetState.sheet = ""; SetState.apn-auth = i; }
+        dismissed => { SetState.sheet = ""; }
+    }
+    if SetState.sheet == "apn-ip": ChoiceSheet {
+        open: true;
+        radio-left: true;
+        title-start: true;
+        title: @tr("IP type");
+        choices: SetState.ip-types;
+        current: SetState.apn-ip;
+        chosen(i) => { SetState.sheet = ""; SetState.apn-ip = i; }
         dismissed => { SetState.sheet = ""; }
     }
     if SetState.sheet == "wifi-details": WifiDetailsSheet {

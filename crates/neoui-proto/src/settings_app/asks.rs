@@ -74,7 +74,7 @@ pub fn reset(lang: Lang, what: u8) -> &'static str {
 
 fn reset_en(what: u8) -> &'static str {
     if what == ipc::RESET_NETWORK {
-        "Reset network settings? Every saved Wi-Fi network and its password are forgotten. Contacts, messages, alarms and files stay. The phone restarts."
+        "Reset network settings? Saved Wi-Fi networks and the APNs you added are forgotten. Contacts, messages, alarms and files stay. The phone restarts."
     } else {
         "Reset settings? Display, sounds, navigation and the rest go back to defaults. Sound profiles, networks, contacts, messages and files stay. The phone restarts."
     }

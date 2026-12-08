@@ -46,6 +46,8 @@ const JOBS_FILE_MAX: usize = 7 + 48 * (2 + wire::Job::MAX);
 /// The host's 1.20 state.
 pub struct Shelf {
     revs: Revisions,
+    /// (D13) INFO 16 as last published (`wire::MobileData`)
+    mobile: Vec<u8>,
     jobs: Jobs,
     dedup: Dedup,
     /// The Settings session and the paged kinds (bit `n`) it read since it connected: event 27 goes there.
@@ -89,6 +91,7 @@ impl Shelf {
     pub fn boot() -> Self {
         let mut s = Self {
             revs: Revisions::default(),
+            mobile: Vec::new(),
             jobs: Jobs::default(),
             dedup: Dedup::default(),
             watch: None,
@@ -186,6 +189,9 @@ impl Shelf {
             }
             proto::INFO_JOBS => self.published.clone(),
             proto::INFO_FEATURES => vec![Features::SHELL.encode()],
+            // an empty collection until the first frame published it
+            proto::INFO_MOBILE_DATA if self.mobile.is_empty() => Vec::new(),
+            proto::INFO_MOBILE_DATA => vec![self.mobile.clone()],
             _ => return None,
         })
     }
@@ -806,6 +812,17 @@ impl Host {
                 );
                 self.pending();
             }
+        }
+    }
+}
+
+// D13
+impl Host {
+    /// NEONET's mobile data as `wifi.rs` read it (every frame): INFO 16 changes, and Settings hears it, when it does.
+    pub fn set_mobile_data(&mut self, record: &[u8]) {
+        if self.shelf.mobile != record {
+            self.shelf.mobile = record.to_vec();
+            self.info_changed(proto::INFO_MOBILE_DATA);
         }
     }
 }

@@ -136,6 +136,8 @@ impl Spec {
 /// - the sound profiles with their live values: the profiles are the user's own, and resetting a mirror alone would
 ///   be folded back into the active profile;
 /// - the radio switches (airplane mode, Wi-Fi, Bluetooth, data), which aren't preferences;
+/// - (D13) the selected APN (`data.apn`), whose profile is MODEMD's: Reset network settings deselects it with the
+///   profiles it removes;
 /// - the old apps' pad epoch, a counter;
 /// - the apps chosen to open each file type (`open.always`), which belong with the apps;
 /// - home's pages and dock (`home.layout`, D10) and the control centre's tiles (`shell.tiles`, TP7), the user's own
@@ -159,6 +161,7 @@ pub const RESET_KEEPS: &[&str] = &[
     "radio.bt",
     "radio.data",
     "radio.airplane",
+    "data.apn",
     "legacy.pad.epoch",
     "open.always",
     "home.layout",
@@ -232,6 +235,16 @@ registry! {
     RADIO_DATA: bool = "radio.data", default DefaultValue::Bool(true), limit Limit::None, owner Owner::Shell;
     /// Airplane mode: every radio off.
     RADIO_AIRPLANE: bool = "radio.airplane", default DefaultValue::Bool(false), limit Limit::None, owner Owner::Shell;
+    /// (D13) Mobile data while roaming: MODEMD keeps the bearer down on a roaming registration unless this is on.
+    DATA_ROAMING: bool = "data.roaming", default DefaultValue::Bool(false), limit Limit::None, owner Owner::Shell;
+    /// (D13) The radio technologies the modem may use (NeoModem `data::MODE_*`: 0 automatic, 1 LTE and 3G, 2 3G only,
+    /// 3 2G only); the shell sends it (`SET_MODE`) and MODEMD reports the mode applied.
+    DATA_NETWORK_MODE: i32 = "data.network_mode", default DefaultValue::Int(0),
+        limit Limit::Range { min: 0, max: 3 }, owner Owner::Shell;
+    /// (D13) The selected APN: a MODEMD profile id, 0 = the modem's default profile (`APN_SELECT`). MODEMD owns the
+    /// profiles themselves (and their passwords).
+    DATA_APN: i32 = "data.apn", default DefaultValue::Int(0),
+        limit Limit::Range { min: 0, max: 255 }, owner Owner::Shell;
     /// Silent: no ringer or notification sounds.
     SOUND_SILENT: bool = "sound.silent", default DefaultValue::Bool(false), limit Limit::None, owner Owner::Shell;
     /// Vibrate for calls and notifications.

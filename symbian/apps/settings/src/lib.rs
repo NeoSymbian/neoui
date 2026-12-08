@@ -17,6 +17,7 @@ mod apps_detail;
 mod battery_cycle;
 mod d2;
 mod lock;
+mod mobile_data;
 mod modem;
 mod navigation;
 mod notifications;
@@ -78,6 +79,8 @@ enum Asked {
     ClearScope(&'static str, u32),
     /// Reset → network settings or settings (`proto::RESET_*`)
     Reset(u8),
+    /// (D13) Delete this APN profile (MODEMD's id)
+    ApnDelete(u8),
 }
 
 /// (O2) `en` (with a `{code}`) in the UI language, the error code filled in.
@@ -107,6 +110,8 @@ struct Ctx {
     d4: apps_detail::D4,
     /// (O2) the UI language (`ui.language`), for the strings built here
     lang: Cell<Lang>,
+    /// (D13) mobile data: NEONET's months and addresses, MODEMD's profiles
+    mobile: mobile_data::Mobile,
 }
 
 fn run() -> Result<(), i32> {
@@ -130,6 +135,7 @@ fn run() -> Result<(), i32> {
         rows: row_model::Rows::default(),
         d4: apps_detail::D4::default(),
         lang: Cell::new(Lang::En),
+        mobile: mobile_data::Mobile::default(),
     });
     // watch first: a change between the first read and the watch would be missed
     if let Err(e) = app.watch_settings("") {
@@ -245,6 +251,7 @@ fn run() -> Result<(), i32> {
                     );
                     ctx.tick(true);
                 }
+                Some(Asked::ApnDelete(id)) if i == 0 => mobile_data::delete(&ctx, id),
                 Some(Asked::ClearScope(key, scope)) if i == 0 => {
                     apps_detail::clear(&ctx, key, scope)
                 }
@@ -271,6 +278,7 @@ fn run() -> Result<(), i32> {
                 } else {
                     ctx.sound.stop(); // a tone's preview ends with the app hidden
                     ctx.modem.borrow().sim.clear(&ui);
+                    mobile_data::forget_password(&ui); // (D13) a typed APN password never outlives the view
                     ctx.storage.stop(); // hidden: no scan in the background
                 }
             }
@@ -364,6 +372,9 @@ impl Ctx {
         s.set_sheet(SharedString::new());
         s.set_found(SharedString::new());
         self.modem.borrow().sim.clear(&ui); // (D11) a typed PIN never outlives its sheet
+        if page != Page::ApnEdit {
+            mobile_data::forget_password(&ui); // (D13) nor a typed APN password its editor
+        }
         ui.global::<KeyboardFocus>().set_open(false);
         dprintln!("settings: page {}", page.name());
         // a tone's preview stops when the page changes (Back included)
@@ -440,10 +451,20 @@ impl Ctx {
         }
         if matches!(
             page,
-            Page::Root | Page::Mobile | Page::Connectivity | Page::Sounds | Page::SimLock
+            Page::Root
+                | Page::Mobile
+                | Page::Connectivity
+                | Page::Sounds
+                | Page::SimLock
+                | Page::Apn
+                | Page::DataUsage
         ) && every(2)
         {
             self.modem.borrow_mut().poll(&ui);
+        }
+        // D13: the bearer, the profiles and NEONET's count on the pages that show them
+        if matches!(page, Page::Mobile | Page::Apn | Page::DataUsage) && every(2) {
+            mobile_data::refresh(self, &ui, now);
         }
         if matches!(page, Page::Root | Page::Battery) && every(5) {
             self.battery(&ui);
@@ -873,6 +894,9 @@ impl Ctx {
             "console" => d2::set_console(app, &ui, value == "1"),
             "edit-home" => navigation::edit_home(app),
             "lock-pin" => lock::pin(app, value),
+            "apn-select" | "apn-edit" | "apn-save" | "apn-delete" => {
+                mobile_data::act(self, &ui, action, value)
+            }
             // a ROM app's page (SE4a)
             "app-detail" => {
                 if row_model::app_current(&s, value) {

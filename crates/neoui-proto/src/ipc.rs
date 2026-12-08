@@ -70,13 +70,15 @@
 //! Since 1.23 (top-panel TP10) the shell keeps a 24-hour history of the cards the user dismissed
 //! ([`crate::history`], across restarts) and shows it in the shade's History sheet; Settings opens it
 //! ([`ACTION_OPEN_HISTORY`]). [`SHELL_HISTORY`] says so; no new opcodes.
+//! Since 1.24 (D13, C10) Settings reads mobile data from the shell ([`INFO_MOBILE_DATA`]: NEONET's bearer, the
+//! cellular addresses and the monthly usage); no new opcodes.
 
 use crate::{InputEvent, TouchPhase};
 
 /// The server's name (no leading `!`: that needs ProtServ).
 pub const SERVER: &str = "NeoUi";
 /// Protocol version (major, minor); a connect with another major is refused.
-pub const VERSION: (u8, u8) = (1, 23);
+pub const VERSION: (u8, u8) = (1, 24);
 
 /// `[Des8 out: GEOMETRY_LEN bytes = width, height, dp × 256 (u32 LE)]` → 0. `dp` is the shell's design unit in
 /// pixels (`min(screen w, h) / 360`), so apps size things like the shell does.
@@ -261,6 +263,10 @@ pub const INFO_JOBS: i32 = 13;
 pub const INFO_FEATURES: i32 = 14;
 /// Reserved (D16): the battery's energy shares, once calibrated.
 pub const INFO_ENERGY_SHARES: i32 = 15;
+/// 1.24 (D13), paged singleton, Settings only: mobile data as NEONET reports it
+/// ([`crate::settings_app::wire::MobileData`]: the active bearer, the cellular IPv4/IPv6 addresses, the months'
+/// usage), read by the shell over NeoNet 1.2 (`STATUS`, `STATUS6`, `USAGE`).
+pub const INFO_MOBILE_DATA: i32 = 16;
 /// [`SETTINGS_ACTION`] kinds.
 pub const ACTION_SIGN_IN: i32 = 1;
 pub const ACTION_OPEN_ENTRY: i32 = 2;
@@ -811,8 +817,8 @@ mod tests {
         let this = ShellVersion::THIS;
         assert_eq!(
             this.encode(),
-            0x3_0117,
-            "1.23 with SHELL_CALL_KEYS and SHELL_HISTORY"
+            0x3_0118,
+            "1.24 with SHELL_CALL_KEYS and SHELL_HISTORY"
         );
         assert!(
             this.has(SHELL_CALL_KEYS),
@@ -824,7 +830,7 @@ mod tests {
             features: SHELL_CALL_KEYS,
             ..this
         };
-        assert_eq!(keys.encode(), 0x1_0117);
+        assert_eq!(keys.encode(), 0x1_0118);
         assert!(
             ShellVersion::decode(keys.encode())
                 .unwrap()

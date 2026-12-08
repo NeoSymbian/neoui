@@ -173,6 +173,14 @@ pub fn facts(s: &SetState<'_>, sample: Sample, epochs: Epochs) -> Facts {
             "notify.lock",
             notify(pick(s.get_notify_lock_names(), s.get_notify_lock())),
         ),
+        // D13: the mode chosen, roaming, the selected APN, this month's usage (never an APN's password)
+        (
+            "mobile.mode",
+            pick(s.get_network_modes(), s.get_network_mode()),
+        ),
+        ("mobile.roaming", on(s.get_data_roaming())),
+        ("mobile.apn", text(s.get_apn_text())),
+        ("mobile.usage", text(s.get_data_usage_text())),
         // D11: what MODEMD says of the SIM PIN, never the PIN
         ("mobile.sim_lock", text(s.get_sim_lock_text())),
         (

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Mobile network and Connectivity: what MODEMD reports (NeoModem `STATUS`): the operator, the SIM, the technology
-//! while registered (never a made-up "4G", D4), roaming, whether the radio is on, and the user's last request.
+//! while registered (never a made-up "4G", D4), roaming, whether the radio is on, and the user's last request; (D13)
+//! the data bearer (NeoModem 2.11 `DataStatus`) and the APN profiles' requests (`mobile_data`).
 use alloc::format;
 use alloc::string::String;
 use e32::ipc::{Session, TIpcArgs, TVersion};
@@ -13,6 +14,8 @@ use slint::ComponentHandle;
 #[derive(Default)]
 pub struct Modem {
     session: Option<Session>,
+    /// (D13) the data bearer as MODEMD last reported it (`None`: a 2.10 MODEMD, or no status)
+    pub data: Option<modem_ipc::DataStatus>,
     /// (D11) the SIM PIN's page and its requests
     pub sim: crate::sim_lock::SimLock,
 }
@@ -38,6 +41,21 @@ impl Modem {
             self.session = None;
         }
         r.map(drop)
+    }
+
+    /// (D13) One NeoModem request (`APN_LIST`, `APN_SAVE`, `APN_DELETE`): its completion, or `KErrNotReady`
+    /// without MODEMD. A lost session is made again next time.
+    pub fn request(&mut self, function: i32, args: &TIpcArgs<'_>) -> Result<i32, i32> {
+        self.connect();
+        let r = self
+            .session
+            .as_ref()
+            .map_or(Err(-18), |s| s.send_receive(function, args)); // KErrNotReady
+        // -15 KErrServerTerminated, -18 KErrNotReady: MODEMD went away
+        if matches!(r, Err(-15 | -18)) {
+            self.session = None;
+        }
+        r
     }
 
     fn connect(&mut self) {
@@ -82,6 +100,7 @@ impl Modem {
         let s = ui.global::<SetState>();
         let read = self.status();
         self.sim.show(ui, read.as_ref());
+        self.data = read.as_ref().and_then(|(st, _)| st.data);
         let Some((st, _)) = read else {
             s.set_operator(String::new().into());
             s.set_sim(t("No modem").into());

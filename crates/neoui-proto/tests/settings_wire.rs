@@ -11,7 +11,8 @@ use neoui_proto::settings_app::info::{self, Battery, Clock, OldApps};
 use neoui_proto::settings_app::jobs::{self, Jobs};
 use neoui_proto::settings_app::wire::{
     self, AppDetail, AppRef, BatteryCycle, ClearRequest, Dedup, DriveUsage, Features, Job,
-    MeasureRequest, OwnerReport, OwnerWork, Revisions, Traversal, scope, state,
+    MeasureRequest, MobileData, OwnerReport, OwnerWork, Revisions, Traversal, UsageMonth, scope,
+    state,
 };
 use neoui_proto::wifi::{Internet, Ip};
 
@@ -80,7 +81,7 @@ fn events_1_20_golden_and_old_28_unchanged() {
     ] {
         assert_eq!(e.needs_minor(), 20);
     }
-    assert_eq!(ipc::VERSION, (1, 23));
+    assert_eq!(ipc::VERSION, (1, 24));
 }
 
 // --- kinds 1–6: no wrapper ----------------------------------------------------------------------------------------
@@ -278,7 +279,7 @@ fn revisions_start_at_one_and_skip_zero_on_wrap() {
     assert_eq!(r.get(13), 1);
     assert_eq!(r.bump(13), 2);
     assert_eq!(r.get(8), 1, "per kind");
-    let mut r = Revisions([u32::MAX; 16]);
+    let mut r = Revisions([u32::MAX; 32]);
     assert_eq!(r.bump(13), 1);
     assert_eq!(r.get(99), 1);
 }
@@ -493,8 +494,8 @@ fn job_golden_and_strict() {
 #[test]
 fn features_golden_and_what_is_advertised() {
     let want = [
-        &[1u8, 23, 0, 0][..], // 1.22 advertised what W1–W3 built: TP3's media, TP7's tiles, home's widgets, D7
-        &[0xFE, 0x73, 0, 0, 0, 0, 0, 0], // INFO 1–7 (7 since 1.21), 8, 9, 12 (TP7), 13, 14
+        &[1u8, 24, 0, 0][..], // 1.22 advertised what W1–W3 built: TP3's media, TP7's tiles, home's widgets, D7
+        &[0xFE, 0x73, 0x01, 0, 0, 0, 0, 0], // INFO 1–7 (7 since 1.21), 8, 9, 12 (TP7), 13, 14, 16 (D13, 1.24)
         &[0xFE, 0x73, 0, 0, 0, 0, 0, 0], // actions 1–7, 8 (D7), 9 (D10), 12 (TP7), 13 (TP10, 1.23), 14 (TP9)
         // opcodes 1–10, 13–30, 32, 33 (TP3), 34 (1.21), 37 (TP7), 40–45, 46 (W1-E)
         &[0xFE, 0xE7, 0xFF, 0x7F, 0x27, 0x7F, 0, 0],
@@ -543,6 +544,54 @@ fn features_golden_and_what_is_advertised() {
     );
     assert!(f.has_info(ipc::INFO_CHANNELS) && f.has_opcode(ipc::CHANNEL));
     assert!(f.has_opcode(ipc::WIDGET), "home Part 4 keeps app widgets");
+}
+
+#[test]
+fn mobile_data_golden_and_strict() {
+    let m = MobileData {
+        status_read: true,
+        usage_read: true,
+        bearer: wire::bearer::CELLULAR,
+        v4: Some(([10, 1, 2, 3], 30)),
+        v6: Some((
+            [0x20, 1, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+            64,
+        )),
+        months: vec![UsageMonth {
+            start_utc: UTC,
+            offset: 4 * 3600,
+            partial: true,
+            rx: 1 << 30,
+            tx: 5,
+        }],
+    };
+    let want = [
+        &[0x0F, 2, 30, 64, 10, 1, 2, 3][..],
+        &[0x20, 1, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        &[1],
+        &T,
+        &[0x40, 0x38, 0, 0], // 14400
+        &[1],
+        &[0, 0, 0, 0x40, 0, 0, 0, 0],
+        &[5, 0, 0, 0, 0, 0, 0, 0],
+    ]
+    .concat();
+    assert_eq!(m.encode(), want);
+    assert_eq!(strict(&want, MobileData::decode), m);
+    // nothing read: no address, no month
+    let none = MobileData::default();
+    assert_eq!(none.encode().len(), 25);
+    assert_eq!(MobileData::decode(&none.encode()), Some(none));
+    // an address without its flag, a reserved flag, too many months: refused
+    let mut b = MobileData::default().encode();
+    b[4] = 10;
+    assert_eq!(MobileData::decode(&b), None);
+    b[4] = 0;
+    b[0] = 0x10;
+    assert_eq!(MobileData::decode(&b), None);
+    b[0] = 0;
+    b[24] = 7;
+    assert_eq!(MobileData::decode(&b), None);
 }
 
 #[test]

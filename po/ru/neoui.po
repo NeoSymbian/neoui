@@ -706,14 +706,8 @@ msgstr "Блокировка SIM-карты"
 msgid "Data"
 msgstr "Данные"
 
-msgid "{} · roaming"
-msgstr "{} · роуминг"
-
 msgid "Network mode"
 msgstr "Режим сети"
-
-msgid "Not yet (D13)"
-msgstr "Пока нет (D13)"
 
 msgid "Roaming"
 msgstr "Роуминг"
@@ -1498,9 +1492,6 @@ msgstr "Каждый сброс сначала спрашивает, затем 
 msgid "Reset network settings"
 msgstr "Сбросить настройки сети"
 
-msgid "Wi-Fi networks · BT, APN not yet (D19)"
-msgstr "Сети Wi-Fi · BT, APN пока нет (D19)"
-
 msgid "Reset settings"
 msgstr "Сбросить настройки"
 
@@ -1853,3 +1844,52 @@ msgstr "Средняя"
 msgctxt "Vibration strength"
 msgid "Strong"
 msgstr "Сильная"
+
+# C10, D13: mobile data (Access point names, Data usage)
+msgid "APN"
+msgstr "APN"
+
+msgid "Add access point"
+msgstr "Добавить точку доступа"
+
+msgid "Authentication"
+msgstr "Аутентификация"
+
+msgid "Close"
+msgstr "Закрыть"
+
+msgid "Counted by the phone at the mobile connection, from the start of each calendar month; Wi-Fi isn't counted. Your operator's count may differ."
+msgstr "Считает телефон на мобильном подключении, с начала каждого календарного месяца; Wi-Fi не считается. У оператора счёт может отличаться."
+
+msgid "Earlier months"
+msgstr "Прошлые месяцы"
+
+msgid "IP type"
+msgstr "Тип IP"
+
+msgid "IPv4 and IPv6"
+msgstr "IPv4 и IPv6"
+
+msgid "Not counted yet"
+msgstr "Ещё не подсчитано"
+
+msgid "PAP or CHAP"
+msgstr "PAP или CHAP"
+
+msgid "Saved; type to change"
+msgstr "Сохранён; введите, чтобы сменить"
+
+msgid "The default profile is the operator's, from the modem: it needs no settings. Add one only if your operator gives you an APN."
+msgstr "Профиль по умолчанию — от оператора, из модема: его не нужно настраивать. Добавляйте APN, только если оператор его дал."
+
+msgid "This month"
+msgstr "Этот месяц"
+
+msgid "Use data abroad"
+msgstr "Данные за границей"
+
+msgid "User name"
+msgstr "Имя пользователя"
+
+msgid "Wi-Fi networks, added APNs · BT not yet (D19)"
+msgstr "Сети Wi-Fi, добавленные APN · BT пока нет (D19)"

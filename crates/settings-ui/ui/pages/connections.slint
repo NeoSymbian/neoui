@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Connectivity / Airplane mode (set2-airplane), Mobile network (set2-mobile) and Bluetooth (set2-bluetooth). Values
-// are what MODEMD reports: no "4G" or data usage it doesn't measure (D4). Rows whose stage hasn't landed (D13, D14)
-// say "Not yet" and do nothing.
+// are what MODEMD and NEONET report: no "4G" or data usage they don't measure (D4, D13). Rows whose stage hasn't
+// landed (D14) say "Not yet" and do nothing.
 import { Theme, NeoList, SectionHeader, ListRow } from "@neoui/kit.slint";
 import { Note } from "../parts.slint";
 import { SetState } from "../state.slint";
@@ -98,46 +98,57 @@ export component MobilePage inherits NeoList {
             value-bright: true;
             title: @tr("Mobile data");
             checked: SetState.found == "mobile.data";
-            subtitle: SetState.airplane ? @tr("Airplane mode") : SetState.rat == "" ? @tr("No service") : (SetState.roaming ? @tr("{} · roaming", SetState.rat) : SetState.rat);
+            subtitle: SetState.airplane ? @tr("Airplane mode") : SetState.data-text;
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/data.svg");
             has-switch: true;
             switch-on <=> SetState.mobile-data;
             switch-toggled(v) => { SetState.act("radio.data", v ? "1" : "0"); }
+            // the connection's details: its state, technology and addresses
+            clicked => { SetState.sheet = "mobile-details"; }
         }
 
-        // D13: these need the data bearer (C10); drawn, but they do nothing yet
+        // D13: what the shell asked MODEMD for (data.network_mode) and what the modem applied
         ListRow {
             value-bright: true;
             title: @tr("Network mode");
             checked: SetState.found == "mobile.mode";
-            subtitle: @tr("Not yet (D13)");
+            subtitle: SetState.mode-text;
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/signal.svg");
+            chevron: true;
+            clicked => { SetState.sheet = "network-mode"; }
         }
 
         ListRow {
             value-bright: true;
             title: @tr("Roaming");
             checked: SetState.found == "mobile.roaming";
-            subtitle: @tr("Not yet (D13)");
+            subtitle: @tr("Use data abroad");
             has-icon: true;
             icon: @image-url("@neoui/icons/sys/world.svg");
+            has-switch: true;
+            switch-on <=> SetState.data-roaming;
+            switch-toggled(v) => { SetState.act("data.roaming", v ? "1" : "0"); }
         }
 
         ListRow {
             value-bright: true;
             title: @tr("Access point names");
             checked: SetState.found == "mobile.apn";
-            subtitle: @tr("Not yet (D13)");
+            subtitle: SetState.apn-text;
+            chevron: true;
+            clicked => { SetState.act("open", "35"); }
         }
 
         ListRow {
             value-bright: true;
             title: @tr("Data usage");
             checked: SetState.found == "mobile.usage";
-            subtitle: @tr("Not yet (D13)");
+            subtitle: SetState.data-usage-text == "" ? @tr("Not counted yet") : SetState.data-usage-text;
+            chevron: true;
             divider: false;
+            clicked => { SetState.act("open", "37"); }
         }
     }
 }

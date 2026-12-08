@@ -55,9 +55,15 @@ pub enum Page {
     WifiHidden = 33,
     /// (TP8, TP9) Lock screen & security (set2-lock): the style, double-tap, cards on it, the screen-lock PIN.
     Lock = 34,
+    /// (D13) Access point names (set2-mobile's row): MODEMD's profiles, the selected one, Add.
+    Apn = 35,
+    /// (D13) One APN's editor; the profile is NEOSET's current one (0: a new one).
+    ApnEdit = 36,
+    /// (D13) Data usage: this month and the months before, as NEONET counted them (INFO 16).
+    DataUsage = 37,
 }
 
-pub const ALL: [Page; 35] = [
+pub const ALL: [Page; 38] = [
     Page::Root,
     Page::Wifi,
     Page::Mobile,
@@ -93,6 +99,9 @@ pub const ALL: [Page; 35] = [
     Page::BtDevice,
     Page::WifiHidden,
     Page::Lock,
+    Page::Apn,
+    Page::ApnEdit,
+    Page::DataUsage,
 ];
 
 impl Page {
@@ -145,6 +154,9 @@ impl Page {
             Page::BtDevice => "btdevice",
             Page::WifiHidden => "wifihidden",
             Page::Lock => "lock",
+            Page::Apn => "apn",
+            Page::ApnEdit => "apnedit",
+            Page::DataUsage => "datausage",
         }
     }
 
@@ -175,6 +187,7 @@ impl Page {
             Page::NotifyApp => Page::Notifications,
             Page::StorageDrive => Page::Storage,
             Page::BtDevice => Page::Bluetooth,
+            Page::ApnEdit => Page::Apn,
             p => p,
         }
     }
@@ -217,6 +230,9 @@ impl Page {
             Page::BtDevice => "Bluetooth device",
             Page::WifiHidden => "Add network",
             Page::Lock => "Lock screen & security",
+            Page::Apn => "Access point names",
+            Page::ApnEdit => "Access point",
+            Page::DataUsage => "Data usage",
         }
     }
 
@@ -241,6 +257,8 @@ impl Page {
             Page::StorageDrive => Some(Page::Storage),
             Page::BtDevice => Some(Page::Bluetooth),
             Page::WifiHidden => Some(Page::Wifi),
+            Page::Apn | Page::DataUsage => Some(Page::Mobile),
+            Page::ApnEdit => Some(Page::Apn),
             _ => Some(Page::Root),
         }
     }
@@ -257,7 +275,10 @@ mod tests {
             assert_eq!(Page::from_id(p.id()), Some(*p));
             assert_eq!(Page::from_name(p.name()), Some(*p));
         }
-        assert_eq!(Page::from_id(35), None);
+        assert_eq!(Page::from_id(38), None);
+        assert_eq!(Page::opened(0, "apnedit").from_outside(), Page::Apn);
+        assert_eq!(Page::ApnEdit.parent(), Some(Page::Apn));
+        assert_eq!(Page::DataUsage.parent(), Some(Page::Mobile));
         assert_eq!(Page::opened(31, "").from_outside(), Page::Storage);
         assert_eq!(Page::opened(0, "btdevice").from_outside(), Page::Bluetooth);
         assert_eq!(Page::WifiHidden.parent(), Some(Page::Wifi));
