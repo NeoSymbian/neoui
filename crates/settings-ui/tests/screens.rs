@@ -248,6 +248,7 @@ fn fill(sh: &Shot) {
             signal: signal.into(),
             channel,
             bssid: bssid.into(),
+            saved: false,
         }
     };
     s.set_wifi_networks(model(vec![
@@ -800,6 +801,16 @@ fn every_page() {
     kf.set_text_h(276.0 * 3.0);
     sh.shoot("set2-wifi-join-keyboard");
     kf.set_open(false);
+    // a saved network: no password field, the join already going
+    let mut saved = s.get_wifi_networks().row_data(0).unwrap();
+    saved.saved = true;
+    s.set_wifi_current(saved);
+    s.set_wifi_join(1);
+    s.set_wifi_message("Connecting…".into());
+    sheet(&sh, "wifi-join");
+    sh.shoot("set2-wifi-join-saved");
+    s.set_wifi_join(0);
+    s.set_wifi_message("".into());
     sheet(&sh, "wifi-details");
     sh.shoot("set2-wifi-details");
     s.set_wifi(false);

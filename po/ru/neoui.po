@@ -1704,6 +1704,9 @@ msgstr "Телефон снова подключается к этим сетя�
 msgid "No saved networks. A network is saved once the phone joins it with its password."
 msgstr "Нет сохранённых сетей. Сеть сохраняется после подключения с паролем."
 
+msgid "Saved network: the phone joins it with its saved key."
+msgstr "Сохранённая сеть: телефон подключается к ней с сохранённым ключом."
+
 msgid "The Wi-Fi service here is too old to list its networks."
 msgstr "Служба Wi-Fi здесь слишком старая, чтобы показать сети."
 

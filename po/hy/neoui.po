@@ -1700,6 +1700,9 @@ msgstr "Հեռախոսը կրկին միանում է այս ցանցերին, �
 msgid "No saved networks. A network is saved once the phone joins it with its password."
 msgstr "Պահված ցանցեր չկան։ Ցանցը պահվում է, երբ հեռախոսը միանում է դրան գաղտնաբառով։"
 
+msgid "Saved network: the phone joins it with its saved key."
+msgstr "Պահված ցանց. հեռախոսը միանում է դրան պահված բանալիով։"
+
 msgid "The Wi-Fi service here is too old to list its networks."
 msgstr "Այստեղի Wi-Fi ծառայությունը չափազանց հին է՝ իր ցանցերը ցուցակելու համար։"
 
