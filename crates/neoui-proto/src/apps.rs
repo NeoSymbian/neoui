@@ -73,8 +73,12 @@ pub const APPS: &[App] = &[
         settings: Some(("phone", 3, "messages")),
         ..app("messages", "neomsg", "Messages")
     },
-    // the browser (NeoSymbian/browser, docs browser/ui.md): its own chrome over a page engine
-    app("browser", "neoweb", "Browser"),
+    // the browser (NeoSymbian/browser, docs browser/ui.md): its own chrome over a page engine; NEOWEB's page 4 is its
+    // Settings view (set2-app-browser's Open app settings, browser WB8e)
+    App {
+        settings: Some(("browser", 4, "")),
+        ..app("browser", "neoweb", "Browser")
+    },
     // Settings (NEOSET, docs neoui-shell/settings.md "The Settings app"): writes shell settings by its secure ID
     app(SETTINGS, "neoset", "Settings"),
 ];
