@@ -508,6 +508,14 @@ impl App {
             .map(|c| c.base().cast::<Xrgb8888>())
     }
 
+    /// The surface chunk's handle, for another process of the app that writes pixels itself and hands them over for a
+    /// [`App::damage`] (the browser's engine drawing full-screen video, WB7c): `width` pixels a row, the screen's height
+    /// in rows, XRGB8888. neoapp keeps owning it. `None` while the app was never visible.
+    pub fn surface_handle(&self) -> Option<i32> {
+        self.surface()?;
+        self.surface.borrow().as_ref().map(|c| c.handle())
+    }
+
     /// The window's height in pixels: the body, or the screen while a full-screen page shows.
     pub fn height(&self) -> usize {
         self.height.get()
