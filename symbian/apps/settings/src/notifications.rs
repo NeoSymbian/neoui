@@ -158,6 +158,7 @@ pub fn refresh(app: &App, ui: &SettingsApp) {
         .into(),
     );
     s.set_notify_apps(ModelRc::new(VecModel::from(rows)));
+    app_row(&s);
     let chans: Vec<ChannelRow> = channels
         .iter()
         .map(|c| ChannelRow {
@@ -172,6 +173,19 @@ pub fn refresh(app: &App, ui: &SettingsApp) {
         .collect();
     s.set_channels(ModelRc::new(VecModel::from(chans)));
     current(app, &s);
+}
+
+/// (D9) The app page's Notifications row: its app's summary as Notifications' row for it says ("" = the app has no
+/// notification policy, or it is an old app: no row).
+pub fn app_row(s: &SetState<'_>) {
+    let app = s.get_app_current();
+    let summary = s
+        .get_notify_apps()
+        .iter()
+        .find(|a| !app.old && a.key == app.key)
+        .map(|a| a.summary)
+        .unwrap_or_default();
+    s.set_app_notify(summary);
 }
 
 /// The app page's switches, from its stored policy.

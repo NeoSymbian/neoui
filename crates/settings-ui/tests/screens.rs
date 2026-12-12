@@ -19,6 +19,9 @@ use settings_ui::{
 use slint::{ComponentHandle, Model, SharedString};
 
 /// The sample state the boards show (set2-root-list's values).
+/// (D9) The app page's Notifications row moves the rows under it down by its height.
+const NOTIFY_ROW: f32 = 78.0;
+
 fn fill(sh: &Shot) {
     let s = sh.ui.global::<SetState>();
     s.set_wifi(true);
@@ -1051,24 +1054,29 @@ fn every_page() {
     s.set_app_size_shown(true);
     s.set_app_size_sub("Data 12.6 MB · cache 35.6 MB".into());
     s.set_app_size("48.2 MB".into());
+    // (D9) its notifications, as Notifications' row for it says
+    s.set_app_notify("Banners · no sound".into());
     // (SE4/D8) a ROM app: every capability
     s.set_app_perm("All".into());
     s.set_app_perm_sub("Every ROM app gets all of them".into());
     page(&sh, 21, "Browser");
     sh.shoot("set2-app-detail");
-    // the identity opens it; Storage (Storage used, Clear data), App (its settings, Stop app); each asks the app
-    // (which confirms first)
+    // the identity opens it; Notifications opens its page there; Storage (Storage used, Clear data), App (its
+    // settings, Stop app); each asks the app (which confirms first)
     for (y, act) in [
         (84.0, "app-open"),
-        (254.0, "app-clear"),
-        (352.0, "app"),
-        (416.0, "app-stop"),
+        (160.0, "notify-app"),
+        (254.0 + NOTIFY_ROW, "app-clear"),
+        (352.0 + NOTIFY_ROW, "app"),
+        (416.0 + NOTIFY_ROW, "app-stop"),
     ] {
         sh.tap(100.0, y);
         assert_eq!(sh.take_acts(), acts(&[(act, "browser")]), "{act}");
     }
-    sh.tap(100.0, 190.0); // Storage used is only a reading
+    sh.tap(100.0, 190.0 + NOTIFY_ROW); // Storage used is only a reading
     assert!(sh.take_acts().is_empty());
+    // Clock's notifications are DTSRV's: no row, so its places stay (the virt-taps run taps them)
+    s.set_app_notify("".into());
     // Clock today: the shell's own count (its data are DTSRV's), the 1.17 Clear data; the virt-taps run taps the
     // identity (84) and Stop app (344)
     s.set_app_current(s.get_apps().row_data(0).unwrap());
