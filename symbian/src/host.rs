@@ -308,6 +308,8 @@ pub struct Host {
     pub settings: Settings,
     /// When resident apps were last started.
     resident_at: Option<u64>,
+    /// Apps NEOINST is updating (`ACTION_UPDATE_HOLD`): never started until released.
+    held: Vec<&'static str>,
     /// The toast on show (`NOTE`): the app that posted it, the note, and when it goes (ms).
     pub note: Option<(&'static str, Note, u64)>,
     /// The apps' entries in the shade (`NOTIFY`), newest first; kept when the app ends (a tap starts it again).
@@ -386,6 +388,7 @@ impl Host {
             power: None,
             settings,
             resident_at: None,
+            held: Vec::new(),
             note: None,
             notifications: Vec::new(),
             badges: Vec::new(),
@@ -967,6 +970,10 @@ impl Host {
 
     /// Start app `key` (hidden); false when its process couldn't be made (logged).
     fn launch(&mut self, key: &'static str) -> bool {
+        if self.held.contains(&key) {
+            dprintln!("neoui: app {} is being updated", key);
+            return false;
+        }
         let (exe, args) = APPS
             .iter()
             .find(|a| a.key == key)
@@ -1031,6 +1038,41 @@ impl Host {
         dprintln!("neoui: settings stops app {}", key);
         self.close(key, e32::time::millis());
         0
+    }
+
+    /// `ACTION_UPDATE_HOLD`/`ACTION_UPDATE_RELEASE` (store ST13): NEOINST stops an app while it swaps its files.
+    fn update_action(&mut self, m: &Message, hold: bool) -> i32 {
+        let mut b = [0u8; 4];
+        if !matches!((m.des_len(1), m.read8(1, &mut b, 0)), (Ok(4), Ok(4))) {
+            return kerr::ARGUMENT;
+        }
+        let sid = u32::from_le_bytes(b);
+        let Some(key) = APPS
+            .iter()
+            .map(|a| a.key)
+            .find(|k| apps::sid(k) == Some(sid))
+        else {
+            return err::KERR_NOT_FOUND;
+        };
+        if !hold {
+            self.held.retain(|k| *k != key);
+            if RESIDENT.contains(&key) {
+                self.resident_at = None;
+            }
+            dprintln!("neoui: app {} released", key);
+            return 0;
+        }
+        if !self.held.contains(&key) {
+            dprintln!("neoui: app {} held for an update", key);
+            self.held.push(key);
+        }
+        let now = e32::time::millis();
+        let mut running = false;
+        for app in self.apps.iter_mut().filter(|a| a.key == key) {
+            app.quit(now); // a resident too: `close` would only dismiss it
+            running = true;
+        }
+        if running { err::KERR_IN_USE } else { 0 }
     }
 
     /// `ACTION_CLEAR` (SE4a): the app clears its own data on `ClearData`; it is started hidden first if it isn't
@@ -1841,6 +1883,15 @@ impl Service for Host {
                             }
                             Err(e) => e,
                         }
+                    }
+                    // (store ST13) NEOINST's update of a running app, by NEOINST's secure ID
+                    proto::ACTION_UPDATE_HOLD | proto::ACTION_UPDATE_RELEASE
+                        if app.key != "inst" || apps::sid("inst") != Some(m.client_sid()) =>
+                    {
+                        kerr::PERMISSION_DENIED
+                    }
+                    a @ (proto::ACTION_UPDATE_HOLD | proto::ACTION_UPDATE_RELEASE) => {
+                        self.update_action(&m, a == proto::ACTION_UPDATE_HOLD)
                     }
                     proto::ACTION_SIGN_IN if self.portal.is_some() => {
                         dprintln!("neoui: {} asks to sign in to the Wi-Fi network", app.key);
