@@ -211,6 +211,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Couldn't open Files ({code})",
         "Не удалось открыть Файлы ({code})",
     ),
+    ("Couldn't open NeoStore", "Не удалось открыть NeoStore"),
     ("Couldn't open the app", "Не удалось открыть приложение"),
     ("Couldn't open the history", "Не удалось открыть историю"),
     (
@@ -265,6 +266,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Не удалось начать; ничего не отправлено",
     ),
     ("Couldn't stop the app", "Не удалось остановить приложение"),
+    (
+        "Couldn't uninstall the app ({code})",
+        "Не удалось удалить приложение ({code})",
+    ),
     ("Counting…", "Подсчёт…"),
     ("Counting… {n} folders", "Подсчёт… папок: {n}"),
     ("Current language", "Текущий язык"),
@@ -362,6 +367,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Friday", "Пятница"),
     ("Friday, {date}", "пятница, {date}"),
     ("From Files", "Из Файлов"),
+    ("From NeoStore", "Из NeoStore"),
     ("From Photos", "Из Фото"),
     ("From its image", "Из образа"),
     ("GB", "ГБ"),
@@ -463,6 +469,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("N9 gestures", "Жесты N9"),
     ("NFC", "NFC"),
     ("Navigator", "Навигатор"),
+    ("NeoStore", "NeoStore"),
     ("Network", "Сеть"),
     ("Network mode", "Режим сети"),
     ("Never", "Никогда"),
@@ -717,6 +724,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Show percentage", "Показывать проценты"),
     ("Show touches", "Показывать касания"),
     ("Show when an app reads it", "Сообщать о чтении приложением"),
+    ("Side-loaded", "Установлено вручную"),
     ("Sign in to Wi-Fi network", "Вход в сеть Wi-Fi"),
     ("Silent", "Без звука"),
     ("Since {date}", "С {date}"),
@@ -917,6 +925,11 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Type the password", "Введите пароль"),
     ("UI kit", "UI kit"),
     ("USB debugging", "Отладка по USB"),
+    ("Uninstall", "Удалить"),
+    (
+        "Uninstall {name}? Its files and data are removed.",
+        "Удалить {name}? Его файлы и данные будут удалены.",
+    ),
     ("Unknown", "Неизвестно"),
     (
         "Unlock the SIM with your carrier's PUK procedure. Settings can't enter a PUK.",
@@ -1018,6 +1031,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("{d} September", "{d} сентября"),
     ("{hours} h", "{hours} ч"),
     ("{name} data cleared", "Данные {name} очищены"),
+    ("{name} uninstalled", "{name}: удалено"),
     (
         "{n} attempts left.",
         "Осталась {n} попытка.|Осталось {n} попытки.|Осталось {n} попыток.",

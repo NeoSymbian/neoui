@@ -474,6 +474,9 @@ msgstr "Dev tools"
 msgid "UI kit"
 msgstr "UI հավաքածու"
 
+msgid "NeoStore"
+msgstr "NeoStore"
+
 msgid "Classic apps"
 msgstr "Դասականներ"
 
@@ -1892,3 +1895,16 @@ msgstr "Օգտանուն"
 
 msgid "Wi-Fi networks, added APNs · BT not yet (D19)"
 msgstr "Wi-Fi ցանցեր, ավելացված APN-ներ · BT՝ դեռ ոչ (D19)"
+
+# ST10: Settings → Apps, installed packages
+msgid "Installed"
+msgstr "Տեղադրված"
+
+msgid "Package"
+msgstr "Փաթեթ"
+
+msgid "Open in NeoStore"
+msgstr "Բացել NeoStore-ում"
+
+msgid "Uninstall"
+msgstr "Հեռացնել"

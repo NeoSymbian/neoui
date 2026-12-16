@@ -474,6 +474,9 @@ msgstr "Dev tools"
 msgid "UI kit"
 msgstr "UI kit"
 
+msgid "NeoStore"
+msgstr "NeoStore"
+
 msgid "Classic apps"
 msgstr "Классика"
 
@@ -1896,3 +1899,16 @@ msgstr "Имя пользователя"
 
 msgid "Wi-Fi networks, added APNs · BT not yet (D19)"
 msgstr "Сети Wi-Fi, добавленные APN · BT пока нет (D19)"
+
+# ST10: Settings → Apps, installed packages
+msgid "Installed"
+msgstr "Установленные"
+
+msgid "Package"
+msgstr "Пакет"
+
+msgid "Open in NeoStore"
+msgstr "Открыть в NeoStore"
+
+msgid "Uninstall"
+msgstr "Удалить"

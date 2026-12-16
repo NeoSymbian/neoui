@@ -185,7 +185,7 @@ fn show(ctx: &Ctx, ui: &SettingsApp) {
     );
 }
 
-fn same<T: PartialEq + Clone + 'static>(m: &ModelRc<T>, v: &[T]) -> bool {
+pub(crate) fn same<T: PartialEq + Clone + 'static>(m: &ModelRc<T>, v: &[T]) -> bool {
     m.row_count() == v.len()
         && v.iter()
             .enumerate()

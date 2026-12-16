@@ -21,6 +21,7 @@ mod mobile_data;
 mod modem;
 mod navigation;
 mod notifications;
+mod packages;
 mod profile_audio;
 mod row_model;
 mod sim_lock;
@@ -81,6 +82,8 @@ enum Asked {
     Reset(u8),
     /// (D13) Delete this APN profile (MODEMD's id)
     ApnDelete(u8),
+    /// (ST10) Uninstall this package: its UID and name
+    Uninstall(u32, String),
 }
 
 /// (O2) `en` (with a `{code}`) in the UI language, the error code filled in.
@@ -112,6 +115,8 @@ struct Ctx {
     lang: Cell<Lang>,
     /// (D13) mobile data: NEONET's months and addresses, MODEMD's profiles
     mobile: mobile_data::Mobile,
+    /// (ST10) the packages NEOINST installed, as last listed
+    packages: RefCell<Vec<neoui_proto::settings_app::packages::Package>>,
 }
 
 fn run() -> Result<(), i32> {
@@ -136,6 +141,7 @@ fn run() -> Result<(), i32> {
         d4: apps_detail::D4::default(),
         lang: Cell::new(Lang::En),
         mobile: mobile_data::Mobile::default(),
+        packages: RefCell::default(),
     });
     // watch first: a change between the first read and the watch would be missed
     if let Err(e) = app.watch_settings("") {
@@ -252,6 +258,7 @@ fn run() -> Result<(), i32> {
                     ctx.tick(true);
                 }
                 Some(Asked::ApnDelete(id)) if i == 0 => mobile_data::delete(&ctx, id),
+                Some(Asked::Uninstall(uid, name)) if i == 0 => ctx.uninstall(uid, &name),
                 Some(Asked::ClearScope(key, scope)) if i == 0 => {
                     apps_detail::clear(&ctx, key, scope)
                 }
@@ -489,7 +496,7 @@ impl Ctx {
             battery_cycle::refresh(&self.app, &ui);
         }
         if page == Page::Apps && every(5) {
-            self.old_apps(&ui);
+            self.old_apps(&ui, now);
         }
         if page == Page::AppDetail && every(2) {
             self.running(&ui);
@@ -545,8 +552,10 @@ impl Ctx {
         r.is_ok()
     }
 
-    /// The old apps the legacy bridge registered (INFO_APPS), into the Apps page; a 1.13 shell can't say.
-    fn old_apps(&self, ui: &SettingsApp) {
+    /// The old apps the legacy bridge registered (INFO_APPS), into the Apps page; a 1.13 shell can't say. (ST10)
+    /// With NEOINST's packages (`packages`: read again only when the page opens or shows); an old app a package
+    /// installed is listed once, as the package (the same UID), whose page opens it as an old app.
+    fn old_apps(&self, ui: &SettingsApp, packages: bool) {
         let s = ui.global::<SetState>();
         let list = self
             .app
@@ -554,9 +563,35 @@ impl Ctx {
             .map(|b| OldApps::decode(&b));
         s.set_old_ok(!matches!(list, Err(_) | Ok(None)));
         let list = list.ok().flatten().unwrap_or_default();
+        // shortcut: LIST only when the page opens (NEOINST answers nothing while it installs); NEOINST could notify
+        if packages {
+            *self.packages.borrow_mut() = packages::list().unwrap_or_default();
+        }
+        let pkgs = self.packages.borrow();
+        let old = |uid: u32| list.apps.iter().any(|(id, _)| *id == uid);
+        let rows: Vec<AppRow> = pkgs
+            .iter()
+            .map(|p| AppRow {
+                key: alloc::format!("{:08x}", p.uid).into(),
+                name: p.name.as_str().into(),
+                old: old(p.uid),
+                settings: false,
+            })
+            .collect();
+        if !apps_detail::same(&s.get_packages(), &rows) {
+            s.set_packages(ModelRc::new(VecModel::from(rows)));
+        }
+        let subs: Vec<SharedString> = pkgs
+            .iter()
+            .map(|p| neoui_proto::settings_app::packages::summary(current(), p).into())
+            .collect();
+        if !apps_detail::same(&s.get_package_subs(), &subs) {
+            s.set_package_subs(ModelRc::new(VecModel::from(subs)));
+        }
         let rows: Vec<AppRow> = list
             .apps
             .iter()
+            .filter(|(id, _)| !pkgs.iter().any(|p| p.uid == *id))
             .map(|(id, caption)| AppRow {
                 key: alloc::format!("{id:08x}").into(),
                 name: caption.as_str().into(),
@@ -564,15 +599,28 @@ impl Ctx {
                 settings: false,
             })
             .collect();
-        s.set_old_total(i32::from(list.total));
+        // the ones listed as packages don't count as left out
+        s.set_old_total(i32::from(list.total) - (list.apps.len() - rows.len()) as i32);
         // replaced only when it changed (a new model drops a row's press)
-        let same = s.get_old_apps().row_count() == rows.len()
-            && rows
-                .iter()
-                .enumerate()
-                .all(|(i, r)| s.get_old_apps().row_data(i).as_ref() == Some(r));
-        if !same {
+        if !apps_detail::same(&s.get_old_apps(), &rows) {
             s.set_old_apps(ModelRc::new(VecModel::from(rows)));
+        }
+    }
+
+    /// (ST10) The question's Uninstall: NEOINST removes package `uid`; then Apps again.
+    fn uninstall(&self, uid: u32, name: &str) {
+        let r = packages::uninstall(uid);
+        dprintln!("settings: uninstall {:08x} ({:?})", uid, r);
+        let text = match r {
+            Ok(()) => t("{name} uninstalled").replace("{name}", name),
+            Err(e) => coded("Couldn't uninstall the app ({code})", e),
+        };
+        let _ = self.app.note(&text, "");
+        if r.is_ok() && self.page.get() == Page::AppDetail {
+            self.back();
+        }
+        if let Some(ui) = self.ui() {
+            self.old_apps(&ui, true);
         }
     }
 
@@ -581,6 +629,10 @@ impl Ctx {
     fn running(&self, ui: &SettingsApp) {
         let s = ui.global::<SetState>();
         let key = s.get_app_current().key;
+        if !s.get_app_package().is_empty() {
+            s.set_app_stoppable(false); // (ST10) a package's page has Uninstall instead
+            return;
+        }
         let list = self
             .app
             .settings_info(proto::INFO_RUNNING)
@@ -922,6 +974,54 @@ impl Ctx {
                     "Reset",
                     Asked::Reset(what),
                 );
+            }
+            // (ST10) an installed package's page (Apps' Installed rows, by UID in hex)
+            "package" => {
+                let pkgs = self.packages.borrow();
+                let Some(p) = pkgs
+                    .iter()
+                    .find(|p| alloc::format!("{:08x}", p.uid) == value)
+                else {
+                    return;
+                };
+                s.set_app_current(AppRow {
+                    key: value.into(),
+                    name: p.name.as_str().into(),
+                    old: s
+                        .get_packages()
+                        .iter()
+                        .any(|a| a.key.as_str() == value && a.old),
+                    settings: false,
+                });
+                s.set_app_package(
+                    neoui_proto::settings_app::packages::summary(current(), p).into(),
+                );
+                drop(pkgs);
+                self.go(Page::AppDetail);
+            }
+            "package-store" => {
+                use neoui_proto::open::store;
+                let r = u32::from_str_radix(value, 16).map(|uid| {
+                    app.open(
+                        store::KEY,
+                        store::APP,
+                        &neoui_proto::settings_app::packages::store_arg(uid),
+                    )
+                });
+                dprintln!("settings: open {} in NeoStore ({:?})", value, r);
+                if !matches!(r, Ok(Ok(()))) {
+                    let _ = app.note(t("Couldn't open NeoStore"), "");
+                }
+            }
+            "package-uninstall" => {
+                if let Ok(uid) = u32::from_str_radix(value, 16) {
+                    let name = s.get_app_current().name;
+                    self.ask(
+                        neoui_proto::settings_app::packages::ask_uninstall(current(), &name),
+                        "Uninstall",
+                        Asked::Uninstall(uid, name.as_str().into()),
+                    );
+                }
             }
             "app-open" => {
                 let r = app.open(value, 0, "");
