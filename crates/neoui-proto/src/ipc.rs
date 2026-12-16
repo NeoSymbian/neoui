@@ -408,7 +408,7 @@ impl ShellVersion {
 /// the receipt is saved. Only from the app's own EXE (its SID), on its current session, from 1.20 clients
 /// (`KErrPermissionDenied`).
 pub const OWNER_REPORT: i32 = 42;
-/// 1.20, Settings and Classic apps only (`apps::old_apps_client`): `[entry_id, Des8 out, expected_rev, 0]` → the length
+/// 1.20, Settings, Classic apps and NeoStore only (`apps::old_apps_client`): `[entry_id, Des8 out, expected_rev, 0]` → the length
 /// of an old app's launcher icon cut to at most 32 × 32 ([`crate::settings_app::wire::thumb`]; 0 bytes: the generic
 /// icon). `KErrNotFound` for an entry the bridge doesn't have, `KErrNotReady` when `expected_rev` isn't 0 and isn't
 /// INFO 8's revision now.

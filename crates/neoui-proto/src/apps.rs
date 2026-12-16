@@ -195,11 +195,13 @@ pub fn starts(key: &str, running: impl Fn(&str) -> bool) -> usize {
 }
 
 /// May the process with screen key `key` and secure ID `sid` open an old app (`ipc::ACTION_OPEN_ENTRY`) and read
-/// its icon (`ipc::ENTRY_THUMB`)? Settings and Classic apps, each by its own SID.
+/// its icon (`ipc::ENTRY_THUMB`)? Settings, Classic apps and NeoStore (Open after an install, docs apps/store.md
+/// NS17), each by its own SID.
 #[must_use]
 pub fn old_apps_client(key: &str, sid: u32) -> bool {
     use crate::settings::access::{Caller, caller};
-    caller(key, sid) == Caller::Settings || (key == CLASSIC && sid_fits(CLASSIC, sid))
+    caller(key, sid) == Caller::Settings
+        || ((key == CLASSIC || key == crate::open::store::KEY) && sid_fits(key, sid))
 }
 
 /// What the legacy bridge's `FRONT(show)` does, `in_front` when it has the screen now: the screen the shell goes to
@@ -286,6 +288,8 @@ mod tests {
         use crate::settings::access::SETTINGS_SID;
         assert!(old_apps_client(SETTINGS, SETTINGS_SID));
         assert!(old_apps_client(CLASSIC, 0xE000_2008));
+        assert!(old_apps_client("store", 0xE000_9001));
+        assert!(!old_apps_client("store", 0xE000_2008));
         assert!(
             !old_apps_client(CLASSIC, SETTINGS_SID),
             "Classic's key with another SID"
