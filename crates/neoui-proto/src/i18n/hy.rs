@@ -63,6 +63,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Amber", "Սաթ"),
     ("An app read the clipboard", "Հավելվածը կարդաց սեղմատախտակը"),
     ("App", "Հավելված"),
+    ("App installer", "Հավելվածների տեղադրիչ"),
     ("App notifications", "Հավելվածների ծանուցումներ"),
     ("App permissions", "Հավելվածների թույլտվություններ"),
     ("Applying…", "Կիրառվում է…"),
