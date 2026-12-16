@@ -100,9 +100,10 @@ pub const PAGES: &[(&str, &str, u16)] = &[
     ("settings", "notifications", 28),
 ];
 
-/// Apps started (hidden) at boot, in this order, and never closed for room: DTSRV (a service, 1.19) rings alarms
-/// whatever runs; an incoming call must show at once; Messages posts a shade entry per conversation as texts arrive.
-pub const RESIDENT: &[&str] = &["dtsrv", "phone", "messages"];
+/// Apps started (hidden) at boot, in this order, and never closed for room: NEOINST (a service) finishes or rolls back
+/// an install a power cut interrupted before anything loads from it; DTSRV (a service, 1.19) rings alarms whatever
+/// runs; an incoming call must show at once; Messages posts a shade entry per conversation as texts arrive.
+pub const RESIDENT: &[&str] = &["inst", "dtsrv", "phone", "messages"];
 
 /// The browser's key, and its page for a Wi-Fi login (NeoSymbian/browser NEOWEB `PAGE_PORTAL`, UI5)
 const BROWSER: &str = "browser";

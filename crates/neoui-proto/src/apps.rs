@@ -43,6 +43,12 @@ pub const APPS: &[App] = &[
         service: true,
         ..app("dtsrv", "dtsrv", "Clock & Calendar")
     },
+    // the installer (NeoSymbian/store NEOINST, docs apps/store.md ST6): the only writer of \sys\bin; at boot it
+    // rolls back an install a power cut interrupted
+    App {
+        service: true,
+        ..app("inst", "neoinst", "App installer")
+    },
     // Clock and Calendar (NeoSymbian/datetime)
     app("clock", "neoclock", "Clock"),
     app("calendar", "neocal", "Calendar"),
@@ -139,6 +145,7 @@ pub fn sid(key: &str) -> Option<u32> {
         "clock" => 0xE000_8001,
         "calendar" => 0xE000_8002,
         "dtsrv" => 0xE000_8003,
+        "inst" => 0xE000_9002,
         "terminal" => 0xE000_2003,
         "devtools" => 0xE000_2005,
         "kit" => 0xE000_2006,
