@@ -395,6 +395,7 @@ impl Ctx {
             s.set_title(s.get_app_current().name);
             s.set_app_clear(t(asks::clear_what(s.get_app_current().key.as_str())).into());
             apps_detail::opened(self, s.get_app_current().key.as_str());
+            notifications::app_row(&s);
         }
         self.tick(true);
     }

@@ -26,6 +26,8 @@ pub mod files {
     pub const KEY: &str = "files";
     /// Pick a file: the arg filters what is shown (`""` everything, a family `image`, or extensions `txt,md`); Files
     /// answers with the file opened for reading ([`crate::ipc::DONE_FILE`]), or [`crate::ipc::DONE`] when cancelled.
+    /// A second line (files WB10k) names the folder to start in, e.g. `"\nE:\\"`; a missing folder starts at the first
+    /// drive's root. An older Files reads the two lines as one broken filter.
     pub const PICK: u16 = 1;
     /// Save a file: the arg is the suggested name; Files answers with the new file, empty and open for writing.
     pub const SAVE: u16 = 2;

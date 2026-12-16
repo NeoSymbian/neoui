@@ -160,6 +160,9 @@ export global SetState {
     in property <bool> app-size-shown;
     in property <string> app-size-sub;
     in property <string> app-size;
+    // (D9, set2-app-browser) its notifications as Notifications' row for it says ("Banners · sound", "Off"; "" = it has
+    // no notification policy: no row); a tap opens its page there
+    in property <string> app-notify;
 
     // Sounds & profiles (SE2a): every profile, the active one, the one a sheet or the profile page is about, and the
     // name typed for Add / Rename

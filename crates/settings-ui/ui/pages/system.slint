@@ -85,8 +85,8 @@ export component AppsPage inherits NeoList {
     }
 }
 
-// One ROM app (SE4a, the per-app hub; set2-app-browser): its identity (a tap opens it), then Storage (D4: Storage
-// used, Clear data) and App (its own settings, Stop). Notifications come with TP4.
+// One ROM app (SE4a, the per-app hub; set2-app-browser): its identity (a tap opens it), its Notifications (D9), then
+// Storage (D4: Storage used, Clear data) and App (its own settings, Stop).
 export component AppDetailPage inherits NeoList {
     VerticalLayout {
         alignment: start;
@@ -135,6 +135,15 @@ export component AppDetailPage inherits NeoList {
                     }
                 }
             }
+        }
+        // (D9) its notification policy's summary; the row opens its Notifications page
+        if SetState.app-notify != "": ListRow {
+            value-bright: true;
+            title: @tr("Notifications");
+            subtitle: SetState.app-notify;
+            chevron: true;
+            divider: false;
+            clicked => { SetState.act("notify-app", SetState.app-current.key); }
         }
         if SetState.app-size-shown || SetState.app-clear != "": SectionHeader { text: @tr("Storage"); }
         if SetState.app-size-shown: ListRow {
