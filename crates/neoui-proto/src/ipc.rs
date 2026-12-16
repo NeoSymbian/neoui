@@ -72,13 +72,15 @@
 //! ([`ACTION_OPEN_HISTORY`]). [`SHELL_HISTORY`] says so; no new opcodes.
 //! Since 1.24 (D13, C10) Settings reads mobile data from the shell ([`INFO_MOBILE_DATA`]: NEONET's bearer, the
 //! cellular addresses and the monthly usage); no new opcodes.
+//! Since 1.25 (store ST13) NEOINST holds an app while it swaps the app's files ([`ACTION_UPDATE_HOLD`],
+//! [`ACTION_UPDATE_RELEASE`]); no new opcodes.
 
 use crate::{InputEvent, TouchPhase};
 
 /// The server's name (no leading `!`: that needs ProtServ).
 pub const SERVER: &str = "NeoUi";
 /// Protocol version (major, minor); a connect with another major is refused.
-pub const VERSION: (u8, u8) = (1, 24);
+pub const VERSION: (u8, u8) = (1, 25);
 
 /// `[Des8 out: GEOMETRY_LEN bytes = width, height, dp × 256 (u32 LE)]` → 0. `dp` is the shell's design unit in
 /// pixels (`min(screen w, h) / 360`), so apps size things like the shell does.
@@ -321,6 +323,14 @@ pub const ACTION_OPEN_HISTORY: i32 = 13;
 /// 2 remove) → 0 once SYSSTART's own PIN dialog is up; the digits, the verifier and the back-off stay there, and only
 /// the shell writes `lock.pin_set`.
 pub const ACTION_LOCK_DIALOG: i32 = 14;
+/// 1.25 (store ST13), NEOINST only (by its secure ID 0xE0009002, else `KErrPermissionDenied`): request = an app's
+/// secure ID (u32 LE). The shell stops starting that app and quits it, a resident too (a kill after the grace);
+/// `KErrInUse` while its process is still running (NEOINST asks again), 0 once none is: then NEOINST swaps the files.
+/// `KErrNotFound` for a secure ID that is no app's.
+pub const ACTION_UPDATE_HOLD: i32 = 15;
+/// 1.25, NEOINST only: request = the secure ID of [`ACTION_UPDATE_HOLD`] → 0; the app may start again (a resident
+/// at once, from the new files).
+pub const ACTION_UPDATE_RELEASE: i32 = 16;
 /// Reserved (D19): [`ACTION_RESET`]'s recovery-mediated erase of C: (unsupported until its gates pass).
 pub const RESET_ERASE_C: u8 = 2;
 /// 1.18 (TP2a): no arguments → 0: every card of the calling app goes, ongoing ones too (as an empty NOTIFY each).
@@ -817,8 +827,8 @@ mod tests {
         let this = ShellVersion::THIS;
         assert_eq!(
             this.encode(),
-            0x3_0118,
-            "1.24 with SHELL_CALL_KEYS and SHELL_HISTORY"
+            0x3_0119,
+            "1.25 with SHELL_CALL_KEYS and SHELL_HISTORY"
         );
         assert!(
             this.has(SHELL_CALL_KEYS),
@@ -830,7 +840,7 @@ mod tests {
             features: SHELL_CALL_KEYS,
             ..this
         };
-        assert_eq!(keys.encode(), 0x1_0118);
+        assert_eq!(keys.encode(), 0x1_0119);
         assert!(
             ShellVersion::decode(keys.encode())
                 .unwrap()
