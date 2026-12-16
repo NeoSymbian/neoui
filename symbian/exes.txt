@@ -4,5 +4,5 @@ SYSSTART.EXE   0xE0002001  libneoui_symbian.a
 # (Clock, Calendar and DTSRV come from NeoSymbian/datetime's symbian/exes.txt, Terminal from NeoSymbian/neoterm's,
 # Classic apps from NeoSymbian/legacy's classic/exes.txt.)
 NEODEV.EXE     0xE0002005  libneodevtools.a
-NEOKIT.EXE     0xE0002006  libneokit.a
-NEOSET.EXE     0xE0002007  libneoset.a
+NEOKIT.EXE     0xE0002006  libneokit.a  caps=LocalServices npk=kit
+NEOSET.EXE     0xE0002007  libneoset.a  caps=ReadDeviceData,WriteDeviceData,AllFiles npk=settings
