@@ -160,6 +160,9 @@ export global SetState {
     in property <bool> app-size-shown;
     in property <string> app-size-sub;
     in property <string> app-size;
+    // (D9, set2-app-browser) its notifications as Notifications' row for it says ("Banners · sound", "Off"; "" = it has
+    // no notification policy: no row); a tap opens its page there
+    in property <string> app-notify;
     // (ST10) the packages NEOINST installed (key: the UID in hex; old: an S60 app, listed here instead of under
     // Classic apps), each one's line ("1.58.7 · E: · 1.2 MB · From NeoStore"), and app-current's when its page is a
     // package's ("" = a ROM app's page)
