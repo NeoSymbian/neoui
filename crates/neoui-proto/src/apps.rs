@@ -85,6 +85,8 @@ pub const APPS: &[App] = &[
         settings: Some(("browser", 4, "")),
         ..app("browser", "neoweb", "Browser")
     },
+    // NeoStore (NeoSymbian/store NEOSTORE, docs apps/store.md NS17): the store and every install's screens
+    app("store", "neostore", "NeoStore"),
     // Settings (NEOSET, docs neoui-shell/settings.md "The Settings app"): writes shell settings by its secure ID
     app(SETTINGS, "neoset", "Settings"),
 ];
@@ -145,6 +147,7 @@ pub fn sid(key: &str) -> Option<u32> {
         "clock" => 0xE000_8001,
         "calendar" => 0xE000_8002,
         "dtsrv" => 0xE000_8003,
+        "store" => 0xE000_9001,
         "inst" => 0xE000_9002,
         "terminal" => 0xE000_2003,
         "devtools" => 0xE000_2005,

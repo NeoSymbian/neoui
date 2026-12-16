@@ -38,6 +38,18 @@ pub mod kit {
     pub const VIEW: u16 = 1;
 }
 
+/// NEOSTORE (NeoSymbian/store, docs apps/store.md NS17, "ST7 contracts"): the one install UI. Files' Install and
+/// Settings → Apps open it here.
+pub mod store {
+    pub const KEY: &str = "store";
+    /// Install a package: the arg is its path (`by_path`; NEOINST reads it with AllFiles).
+    pub const INSTALL: u16 = 1;
+    /// An app's page: the arg is a store id (`neodebug`) or `uid:<8 hex>` (Settings → Apps → Open in NeoStore).
+    pub const APP: u16 = 2;
+    /// Installed apps.
+    pub const LIBRARY: u16 = 3;
+}
+
 /// The apps that open files besides the opener itself (Files' own viewers come first in its sheet).
 pub const HANDLERS: &[Handler] = &[
     Handler {
@@ -45,6 +57,13 @@ pub const HANDLERS: &[Handler] = &[
         page: 3, // phone-core's contacts::IMPORT
         label: "Contacts",
         exts: &["vcf"],
+        by_path: true,
+    },
+    Handler {
+        key: store::KEY,
+        page: store::INSTALL,
+        label: "NeoStore",
+        exts: &["sis", "sisx", "npk"],
         by_path: true,
     },
     Handler {
@@ -107,6 +126,11 @@ mod tests {
         assert_eq!(vcf, ["contacts", "kit"]);
         let txt: Vec<_> = handlers_for("txt").map(|h| h.key).collect();
         assert_eq!(txt, ["kit"]);
+        // NS17: every package installs through NEOSTORE's INSTALL page, by its path
+        for ext in ["sis", "SISX", "npk"] {
+            let h = handlers_for(ext).next().unwrap();
+            assert_eq!((h.key, h.page, h.by_path), ("store", store::INSTALL, true));
+        }
     }
 
     #[test]
