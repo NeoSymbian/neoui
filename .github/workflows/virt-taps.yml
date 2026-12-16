@@ -33,6 +33,7 @@ jobs:
         with:
           repository: NeoSymbian/build
           path: build
+          ref: st12-npk   # TEMP (store ST12): revert before merge
 
       - name: Rust toolchain (pinned by symbian/rust-toolchain.toml)
         working-directory: neoui/symbian
@@ -55,7 +56,7 @@ jobs:
       # resident (host::RESIDENT); the three open each other (ipc OPEN, protocol 1.9).
       - name: NeoSymbian/phone
         run: |
-          git clone -q --depth 1 https://github.com/NeoSymbian/phone.git
+          git clone -q --depth 1 --branch st12-npk https://github.com/NeoSymbian/phone.git   # TEMP (store ST12)
           cd phone/symbian && cargo arm
           cp target/armv8a-neosymbian-eabi/release/{libneophone,libneocont,libneomsg}.a ../../build/rust/
           grep -E '^NEO(PHONE|CONT|MSG)\.EXE' exes.txt >> ../../build/rust/exes.txt
@@ -65,7 +66,7 @@ jobs:
       # FILES_REF: a branch while a files change and its taps here are reviewed together; main otherwise
       - name: NeoSymbian/files
         env:
-          FILES_REF: main
+          FILES_REF: st12-npk   # TEMP (store ST12): revert before merge
         run: |
           git clone -q --depth 1 --branch "$FILES_REF" https://github.com/NeoSymbian/files.git
           cd files/symbian && cargo arm
@@ -78,7 +79,7 @@ jobs:
       # DATETIME_REF: a branch while a datetime change and its taps here are reviewed together; main otherwise
       - name: NeoSymbian/datetime
         env:
-          DATETIME_REF: main
+          DATETIME_REF: st12-npk   # TEMP (store ST12): revert before merge
         run: |
           git clone -q --depth 1 --branch "$DATETIME_REF" https://github.com/NeoSymbian/datetime.git
           cd datetime/symbian && cargo arm --workspace
@@ -94,7 +95,7 @@ jobs:
       # NEOTERM_REF: a branch while a neoterm change and its taps here are reviewed together; main otherwise
       - name: NeoSymbian/neoterm
         env:
-          NEOTERM_REF: main
+          NEOTERM_REF: st12-npk   # TEMP (store ST12): revert before merge
         run: |
           git clone -q --depth 1 --branch "$NEOTERM_REF" https://github.com/NeoSymbian/neoterm.git
           cd neoterm/symbian && cargo arm --workspace
@@ -106,7 +107,7 @@ jobs:
       # LEGACY_REF: a branch while a classic change and its taps here are reviewed together; main otherwise
       - name: NeoSymbian/legacy classic
         env:
-          LEGACY_REF: main
+          LEGACY_REF: st12-npk   # TEMP (store ST12): revert before merge
         run: |
           git clone -q --depth 1 --branch "$LEGACY_REF" https://github.com/NeoSymbian/legacy.git
           cd legacy/classic && cargo arm
@@ -140,7 +141,7 @@ jobs:
 
       - name: The AArch64 kernel for QEMU virt, with this user side
         working-directory: build
-        run: KERNEL=src/oss.FCL.sf.os.kernelhwsrv ./neo kernel qemu
+        run: PLATSEC_DIAG=1 KERNEL=src/oss.FCL.sf.os.kernelhwsrv ./neo kernel qemu   # TEMP (store ST12)
 
       # A phone-shaped screen with odd sizes (half of the Pixel's 1079x2159 touch range), so the UI must adapt to
       # whatever the device reports. The path is the design's contract, in screen pixels (1 dp = 1.497 px; Navigation
@@ -780,6 +781,13 @@ jobs:
           grep -a 'settings: found mobile.apn of' $s
           grep -a 'settings: page apn' $s
           ! grep -aq 'K::Fault\|Kern::Fault\|\[EKERN\] panic\|rust panic' $s
+
+      # TEMP (store ST12): the apps run with their exes.txt caps=; any PlatSec refusal fails the run
+      - name: PlatSec refusals
+        if: always()
+        working-directory: build
+        run: |
+          ! grep -a -h -B2 -A3 'PlatSec' out/serial*.log
 
       - uses: actions/upload-artifact@v4
         if: always()
