@@ -676,7 +676,7 @@ impl Host {
         Ok(0)
     }
 
-    /// `ENTRY_THUMB` from app `key`: Settings and Classic apps only (`apps::old_apps_client`).
+    /// `ENTRY_THUMB` from app `key`: Settings, Classic apps and NeoStore only (`apps::old_apps_client`).
     pub(super) fn entry_thumb(&mut self, key: &str, m: &Message) -> i32 {
         if !neoui_proto::apps::old_apps_client(key, m.client_sid()) {
             return kerr::PERMISSION_DENIED;

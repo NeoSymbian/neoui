@@ -127,7 +127,7 @@ fn refresh_sources(ctx: &Ctx, ui: &SettingsApp) {
     ctx.clock(ui);
     ctx.storage.drives(ui);
     ctx.storage.show(ui);
-    ctx.old_apps(ui);
+    ctx.old_apps(ui, false); // packages: as last listed (search has no package rows)
     crate::apps_detail::refresh(ctx, ui); // D4: the apps found and their sizes, for search
     crate::notifications::refresh(&ctx.app, ui);
     d2::refresh(ui, Page::Developer);
@@ -248,6 +248,7 @@ pub fn app_current(s: &SetState<'_>, key: &str) -> bool {
     });
     s.set_app_running(false);
     s.set_app_stoppable(false);
+    s.set_app_package(SharedString::new());
     true
 }
 

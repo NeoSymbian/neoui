@@ -40,6 +40,18 @@ export component AppsPage inherits NeoList {
             clicked => { SetState.act("app-detail", a.key); }
         }
 
+        // (ST10) what NEOINST installed; an S60 one is here, not under Classic apps
+        if SetState.packages.length > 0: SectionHeader { text: @tr("Installed"); }
+        for a[i] in SetState.packages: ListRow {
+            value-bright: true;
+            title: a.name;
+            subtitle: SetState.package-subs[i];
+            has-icon: true;
+            icon: AppIcon.of(a.key, a.old);
+            chevron: true;
+            clicked => { SetState.act("package", a.key); }
+        }
+
         SectionHeader { text: @tr("Classic apps"); }
         for a in SetState.old-apps: ListRow {
             value-bright: true;
@@ -86,8 +98,13 @@ export component AppsPage inherits NeoList {
 }
 
 // One ROM app (SE4a, the per-app hub; set2-app-browser): its identity (a tap opens it), its Notifications (D9), then
-// Storage (D4: Storage used, Clear data) and App (its own settings, Stop).
+// Storage (D4: Storage used, Clear data) and App (its own settings, Stop). (ST10) An installed package's page: its
+// version, drive, size and source, then Open in NeoStore and Uninstall (an S60 one opens through the bridge).
 export component AppDetailPage inherits NeoList {
+    property <bool> package: SetState.app-package != "";
+    property <string> open-act: SetState.app-current.old ? "old-open" : "app-open";
+    // a package's own key isn't known here, unless it is an S60 app (its UID)
+    property <bool> can-open: !package || SetState.app-current.old;
     VerticalLayout {
         alignment: start;
         Rectangle {
@@ -95,9 +112,10 @@ export component AppDetailPage inherits NeoList {
             background: open.pressed ? Theme.pressed : transparent;
             accessible-role: button;
             accessible-label: @tr("Open {}", SetState.app-current.name);
-            accessible-action-default => { SetState.act("app-open", SetState.app-current.key); }
+            accessible-action-default => { if can-open { SetState.act(open-act, SetState.app-current.key); } }
             open := TouchArea {
-                clicked => { SetState.act("app-open", SetState.app-current.key); }
+                enabled: can-open;
+                clicked => { SetState.act(open-act, SetState.app-current.key); }
             }
             HorizontalLayout {
                 padding-left: Theme.margin + 4 * Theme.dp;
@@ -128,7 +146,7 @@ export component AppDetailPage inherits NeoList {
                         overflow: elide;
                     }
                     Text {
-                        text: SetState.app-identity != "" ? SetState.app-identity : @tr("In the phone's ROM");
+                        text: package ? SetState.app-package : SetState.app-identity != "" ? SetState.app-identity : @tr("In the phone's ROM");
                         color: Theme.text-dim;
                         font-size: Theme.font-label;
                         overflow: elide;
@@ -161,7 +179,22 @@ export component AppDetailPage inherits NeoList {
             divider: false;
             clicked => { SetState.act("app-clear", SetState.app-current.key); }
         }
-        SectionHeader { text: @tr("App"); }
+        if package: SectionHeader { text: @tr("Package"); }
+        if package: ListRow {
+            value-bright: true;
+            title: @tr("Open in NeoStore");
+            chevron: true;
+            clicked => { SetState.act("package-store", SetState.app-current.key); }
+        }
+        // the app asks first
+        if package: ListRow {
+            value-bright: true;
+            title: @tr("Uninstall");
+            danger: true;
+            divider: false;
+            clicked => { SetState.act("package-uninstall", SetState.app-current.key); }
+        }
+        if !package: SectionHeader { text: @tr("App"); }
         if SetState.app-current.settings: ListRow {
             value-bright: true;
             title: @tr("Open app settings");

@@ -1032,6 +1032,52 @@ fn every_page() {
     sh.shoot("set2-apps-no-old");
     s.set_old_apps(old);
     s.set_old_total(2);
+    // (ST10) what NEOINST installed: an S60 app from the store (listed here, not under Classic apps) and a
+    // side-loaded native one; a row opens its page
+    s.set_packages(model(vec![
+        AppRow {
+            key: "a0000bcd".into(),
+            name: "X-plore".into(),
+            old: true,
+            settings: false,
+        },
+        AppRow {
+            key: "e0008a67".into(),
+            name: "NeoDebug".into(),
+            old: false,
+            settings: false,
+        },
+    ]));
+    s.set_package_subs(model(vec![
+        "1.58.0 · E: · 1.2 MB · From NeoStore".into(),
+        "0.3.1 · C: · 410 KB · Side-loaded".into(),
+    ]));
+    // NEOSET lists X-plore once: as its package (the same UID)
+    let classic = s.get_old_apps();
+    s.set_old_apps(model(
+        classic.iter().filter(|a| a.name != "X-plore").collect(),
+    ));
+    s.set_old_total(1);
+    sh.shoot("set2-apps-installed");
+    s.set_old_apps(classic);
+    s.set_old_total(2);
+    s.set_app_current(s.get_packages().row_data(0).unwrap());
+    s.set_app_package("1.58.0 · E: · 1.2 MB · From NeoStore".into());
+    page(&sh, 21, "X-plore");
+    sh.shoot("set2-app-package");
+    // the identity opens the old app; Package: Open in NeoStore, Uninstall (the app asks first)
+    for (y, act) in [
+        (84.0, "old-open"),
+        (190.0, "package-store"),
+        (254.0, "package-uninstall"),
+    ] {
+        sh.tap(100.0, y);
+        assert_eq!(sh.take_acts(), acts(&[(act, "a0000bcd")]), "{act}");
+    }
+    s.set_app_package("".into());
+    s.set_packages(model(Vec::new()));
+    s.set_package_subs(model(Vec::new()));
+    page(&sh, 13, "Apps");
     s.set_apps(rom);
     s.set_app_subs(subs(&s.get_apps()));
     // a ROM app's row opens its page (SE4a)

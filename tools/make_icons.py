@@ -86,6 +86,11 @@ GLYPHS = {
         ("d", (8.6, 14.4, 1.2)),
         ("d", (12, 14.4, 1.2)),
     ],
+    # NeoStore (NEOSTORE, NeoSymbian/store): a shopping bag
+    "store": [
+        ("p", "M5.6 8.4h12.8l-.9 11.1a1.5 1.5 0 0 1-1.5 1.4H8a1.5 1.5 0 0 1-1.5-1.4z"),
+        ("p", "M9 10.8V7.2a3 3 0 0 1 6 0v3.6"),
+    ],
     "music": [
         ("p", "M9 17.3V6.2l10-2.1v11.2"),
         ("c", (6.6, 17.3, 2.4)),
@@ -353,6 +358,7 @@ APPS = {  # name -> tile base colour (the tile is lit from the top)
     "music": "#e04e9b",
     "photos": "#14a37f",
     "legacy": "#4f6b8a",
+    "store": "#d9532b",
 }
 
 

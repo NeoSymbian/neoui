@@ -1853,7 +1853,7 @@ impl Service for Host {
                         let key = app.key;
                         self.profile_action(key, &m)
                     }
-                    // open an old app: Settings or Classic apps only (by their secure IDs), an id the legacy bridge
+                    // open an old app: Settings, Classic apps or NeoStore only (by their secure IDs), an id the legacy bridge
                     // registered
                     proto::ACTION_OPEN_ENTRY => {
                         let key = app.key;

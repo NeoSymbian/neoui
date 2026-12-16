@@ -9,6 +9,7 @@ pub mod info;
 pub mod jobs;
 pub mod mobile;
 pub mod owner;
+pub mod packages;
 pub mod page;
 pub mod permissions;
 pub mod privacy;

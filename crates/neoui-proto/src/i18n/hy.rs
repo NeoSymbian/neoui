@@ -209,6 +209,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Couldn't open Files ({code})",
         "Չհաջողվեց բացել Ֆայլերը ({code})",
     ),
+    ("Couldn't open NeoStore", "Չհաջողվեց բացել NeoStore-ը"),
     ("Couldn't open the app", "Չհաջողվեց բացել հավելվածը"),
     ("Couldn't open the history", "Չհաջողվեց բացել պատմությունը"),
     (
@@ -260,6 +261,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Չհաջողվեց սկսել, ոչինչ չուղարկվեց",
     ),
     ("Couldn't stop the app", "Չհաջողվեց կանգնեցնել հավելվածը"),
+    (
+        "Couldn't uninstall the app ({code})",
+        "Չհաջողվեց հեռացնել հավելվածը ({code})",
+    ),
     ("Counting…", "Հաշվում…"),
     ("Counting… {n} folders", "Հաշվում… {n} թղթապանակ"),
     ("Current language", "Ընթացիկ լեզու"),
@@ -360,6 +365,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Friday", "Ուրբաթ"),
     ("Friday, {date}", "Ուրբաթ, {date}"),
     ("From Files", "Ֆայլերից"),
+    ("From NeoStore", "NeoStore-ից"),
     ("From Photos", "Լուսանկարներից"),
     ("From its image", "Իր պատկերից"),
     ("GB", "ԳԲ"),
@@ -467,6 +473,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("N9 gestures", "N9 ժեստեր"),
     ("NFC", "NFC"),
     ("Navigator", "Նավիգատոր"),
+    ("NeoStore", "NeoStore"),
     ("Network", "Ցանց"),
     ("Network mode", "Ցանցի ռեժիմ"),
     ("Never", "Երբեք"),
@@ -727,6 +734,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "Show when an app reads it",
         "Ցույց տալ, երբ հավելվածը կարդում է այն",
     ),
+    ("Side-loaded", "Տեղադրված ձեռքով"),
     ("Sign in to Wi-Fi network", "Մուտք գործել Wi-Fi ցանց"),
     ("Silent", "Անձայն"),
     ("Since {date}", "Սկսած՝ {date}"),
@@ -927,6 +935,11 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Type the password", "Մուտքագրեք գաղտնաբառը"),
     ("UI kit", "UI հավաքածու"),
     ("USB debugging", "USB վրիպազերծում"),
+    ("Uninstall", "Հեռացնել"),
+    (
+        "Uninstall {name}? Its files and data are removed.",
+        "Հեռացնե՞լ {name}-ը։ Դրա ֆայլերը և տվյալները կջնջվեն։",
+    ),
     ("Unknown", "Անհայտ"),
     (
         "Unlock the SIM with your carrier's PUK procedure. Settings can't enter a PUK.",
@@ -1031,6 +1044,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("{d} September", "{d} սեպտեմբերի"),
     ("{hours} h", "{hours} ժ"),
     ("{name} data cleared", "{name}՝ մաքրվեց"),
+    ("{name} uninstalled", "{name}-ը հեռացված է"),
     ("{n} attempts left.", "Մնաց {n} փորձ։"),
     (
         "{n} folders couldn't be read",
