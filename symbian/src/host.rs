@@ -12,7 +12,7 @@
 //! Launcher apps start hidden behind the shell grid; ENTRY data outlives their process, and FRONT switches
 //! between that grid and their surface. A tile tap queues Entry even before the restarted app connects.
 
-use crate::scanout::{AppLayer, Screen};
+use crate::scanout::{AppLayer, Screen, VideoLayer};
 use crate::settings::{self, Settings};
 use alloc::collections::VecDeque;
 use alloc::rc::Rc;
@@ -149,6 +149,12 @@ pub struct App {
     shown_buf: Option<u8>,
     presented: Option<(u8, Rect)>,
     unclean: [Option<Rect>; 3],
+    /// (DP5) Its `VIDEO_PLANE` set (empty: none): NV12 or XRGB, its size; the buffer it asked to show (index, BT.709,
+    /// where in surface pixels), and the one in the display's video plane (or about to be).
+    video: Vec<VideoBuf>,
+    video_fmt: (bool, u32, u32),
+    video_req: Option<(u8, bool, Rect)>,
+    video_on: Option<u8>,
     /// The app's outstanding `NEXT_EVENT`, if any.
     waiting: Option<Message>,
     queue: VecDeque<AppEvent>,
@@ -175,6 +181,12 @@ pub struct App {
     opened_by: Option<&'static str>,
     /// The file an app it opened answered with (`DONE_FILE`), until it takes it (`RESULT_FILE`).
     result: Option<SharedFile>,
+}
+
+/// (DP5) A video buffer: its display id (kept while the set lives) and its chunk, mapped here.
+struct VideoBuf {
+    id: u32,
+    chunk: Chunk,
 }
 
 /// (1.26) An app buffer: scanned out from where it is (a display buffer), or only copied.
@@ -360,6 +372,8 @@ pub struct Host {
     unbound: Vec<(u32, u8)>,
     /// The foreground app's damage not yet shown (surface coordinates).
     pub blits: Vec<Rect>,
+    /// (DP5) The last frame could show a video plane over the front app ([`Host::show_video`]).
+    video_ok: bool,
     /// Show the foreground app's whole surface on the next compose (it just came back).
     pub refresh: bool,
     /// Copy the shell's whole frame to the screen at the next frame (`proto::REPAINT`: the kernel console drew over it).
@@ -450,6 +464,7 @@ impl Host {
             next_session: 1,
             unbound: Vec::new(),
             blits: Vec::new(),
+            video_ok: false,
             refresh: false,
             repaint: false,
             frames: Vec::new(),
@@ -863,6 +878,21 @@ impl Host {
     /// (1.26) The display no longer shows the app buffer `handle` (`Screen::take_released`): it goes back to its
     /// app unless it is that app's picture again.
     pub fn released(&mut self, handle: i32) {
+        // (DP5) a video buffer the plane no longer shows
+        if let Some(app) = self
+            .apps
+            .find_mut(|a| a.video.iter().any(|b| b.chunk.handle() == handle))
+        {
+            if let Some(i) = app.video.iter().position(|b| b.chunk.handle() == handle) {
+                let i = i as u8;
+                if app.video_on != Some(i) && app.video_req.map(|r| r.0) != Some(i) {
+                    app.send(AppEvent::Released {
+                        index: proto::VIDEO_RELEASED | i,
+                    });
+                }
+            }
+            return;
+        }
         let Some(app) = self
             .apps
             .find_mut(|a| a.bufs.iter().any(|b| b.chunk().handle() == handle))
@@ -917,6 +947,60 @@ impl Host {
         // damage that reaches them, or by the copy path (the CPU reads them coherently)
         app.unclean[usize::from(i)] = None;
         true
+    }
+
+    /// (DP5) The front app's video plane, if it asked for one and `ok` (nothing of the shell's over the app, no
+    /// transition): on the display from the next flush, over everything. Any other app's goes off (its buffers come
+    /// back once off screen). Call once per frame, after [`Self::take_present`].
+    pub fn show_video(&mut self, ok: bool) {
+        self.video_ok = ok;
+        let area = self.app_area();
+        let front = self.front;
+        let mut layer = None;
+        let mut owner = None;
+        if ok
+            && let Some(key) = front
+            && let Some(app) = self.apps.find(|a| a.key == key && a.quit_at.is_none())
+            && let Some((i, bt709, r)) = app.video_req
+            && let Some(b) = app.video.get(usize::from(i))
+            && r.x >= 0
+            && r.y >= 0
+            && r.x as u32 + r.w <= area.w
+            && r.y as u32 + r.h <= area.h
+        {
+            let (nv12, w, h) = app.video_fmt;
+            layer = Some(VideoLayer {
+                handle: b.chunk.handle(),
+                id: b.id,
+                nv12,
+                bt709,
+                crop: (w as usize, h as usize),
+                at: ((area.x + r.x) as usize, (area.y + r.y) as usize),
+                size: (r.w as usize, r.h as usize),
+            });
+            owner = Some((key, i));
+        }
+        if !self.display.set_video(layer) {
+            self.display.set_video(None);
+            owner = None;
+        }
+        for app in self.apps.iter_mut() {
+            match owner {
+                Some((key, i)) if key == app.key => app.video_on = Some(i),
+                _ => {
+                    // off the plane: a buffer it asked to show and never got there goes back now; the one on screen
+                    // once off it ([`Self::released`]). Its next VIDEO_SHOW hears KErrNotReady while that lasts.
+                    if let Some((i, ..)) = app.video_req.take()
+                        && app.video_on != Some(i)
+                    {
+                        app.send(AppEvent::Released {
+                            index: proto::VIDEO_RELEASED | i,
+                        });
+                    }
+                    app.video_on = None;
+                }
+            }
+        }
     }
 
     /// Tells each app watching a changed setting (`AppEvent::Settings`). Call once per frame.
@@ -1140,6 +1224,10 @@ impl Host {
                     shown_buf: None,
                     presented: None,
                     unclean: [None; 3],
+                    video: Vec::new(),
+                    video_fmt: (false, 0, 0),
+                    video_req: None,
+                    video_on: None,
                     waiting: None,
                     // A launcher (like a resident) starts hidden, even if its grid is selected.
                     queue: VecDeque::from([AppEvent::Visible(self.front == Some(key))]),
@@ -1471,7 +1559,10 @@ impl Host {
                 app.quit_at = Some(u64::MAX / 2); // don't kill twice
             }
         }
-        let gone = self.apps.remove(|a| a.process.exit_info().is_some());
+        let mut gone = self.apps.remove(|a| a.process.exit_info().is_some());
+        for app in &mut gone {
+            drop_video(&self.display, app);
+        }
         // A cached tile can restart an app while its previous process is still quitting. Reaping the old
         // process must not hide the replacement's surface.
         if let Some(key) = self.front
@@ -1712,6 +1803,7 @@ impl Service for Host {
             return m.complete(err::KERR_NOT_SUPPORTED);
         }
         let (body, dp256, keyboard_h, front) = (self.body, self.dp256, self.keyboard_h, self.front);
+        let video_ok = self.video_ok;
         let display = self.display.clone();
         let header = self.compat_header();
         let screen_h = self.screen_h;
@@ -1840,7 +1932,20 @@ impl Service for Host {
                 }
                 m.complete(0);
             }
-            proto::VIDEO_PLANE => m.complete(err::KERR_NOT_SUPPORTED), // reserved (1.26)
+            proto::VIDEO_PLANE => {
+                let r = video_plane(
+                    app,
+                    &m,
+                    &display,
+                    front == Some(app.key) && video_ok,
+                    (body.w, screen_h),
+                );
+                match r {
+                    Ok(Some(h)) => m.complete_with_handle(h),
+                    Ok(None) => m.complete(0),
+                    Err(e) => m.complete(e),
+                }
+            }
             proto::DAMAGE => {
                 // a background app's drawing shows when it comes back (the whole surface is shown then)
                 if front == Some(app.key) {
@@ -2401,4 +2506,113 @@ impl Service for Host {
         }
         ControlFlow::Continue(())
     }
+}
+
+/// (DP5) An app's `VIDEO_PLANE` call: the handle of a video buffer, or nothing to give back. `showable`: the app is in
+/// front and the last frame could show a video plane; `surface`: its surface's width and height.
+fn video_plane(
+    app: &mut App,
+    m: &Message,
+    display: &Screen,
+    showable: bool,
+    surface: (u32, u32),
+) -> Result<Option<i32>, i32> {
+    let op = m.int(0);
+    let index = (op >> 16) as u8;
+    let wh = |v: i32| (v as u32 & 0xffff, v as u32 >> 16);
+    match op & 0xff {
+        proto::VIDEO_BUFFERS => {
+            let format = (op >> 8) & 0xff;
+            let nv12 = format == proto::VIDEO_NV12;
+            let (w, h) = wh(m.int(1));
+            if !(nv12 || format == proto::VIDEO_XRGB8888)
+                || usize::from(index) >= proto::VIDEO_COUNT
+                || !(16..=4096).contains(&w)
+                || !(16..=4096).contains(&h)
+                || (nv12 && (w | h) & 1 != 0)
+            {
+                return Err(err::KERR_ARGUMENT);
+            }
+            if index == 0 {
+                drop_video(display, app);
+                if !display.video() && nv12 {
+                    return Err(err::KERR_NOT_SUPPORTED);
+                }
+                for _ in 0..proto::VIDEO_COUNT {
+                    let Some((id, chunk, _)) = display.alloc_video(nv12, w as usize, h as usize)
+                    else {
+                        drop_video(display, app);
+                        return Err(if app.video.is_empty() && !display.video() {
+                            err::KERR_NOT_SUPPORTED
+                        } else {
+                            err::KERR_NO_MEMORY
+                        });
+                    };
+                    app.video.push(VideoBuf { id, chunk });
+                }
+                app.video_fmt = (nv12, w, h);
+                dprintln!(
+                    "neoui: app {} video buffers {}x{} {}",
+                    app.key,
+                    w,
+                    h,
+                    if nv12 { "NV12" } else { "XRGB" }
+                );
+            } else if app.video_fmt != (nv12, w, h) || app.video.is_empty() {
+                return Err(err::KERR_ARGUMENT); // buffer 0 first: it makes them
+            }
+            Ok(Some(app.video[usize::from(index)].chunk.handle()))
+        }
+        proto::VIDEO_SHOW => {
+            let (x, y) = wh(m.int(1));
+            let (w, h) = wh(m.int(2));
+            if usize::from(index) >= app.video.len()
+                || w == 0
+                || h == 0
+                || x + w > surface.0
+                || y + h > surface.1
+            {
+                return Err(err::KERR_ARGUMENT);
+            }
+            if !showable {
+                return Err(err::KERR_NOT_READY);
+            }
+            let bt709 = (op >> 8) & proto::VIDEO_BT709 != 0;
+            // one asked for since (and never shown) goes back at once
+            if let Some((j, ..)) = app.video_req
+                && j != index
+                && app.video_on != Some(j)
+            {
+                app.send(AppEvent::Released {
+                    index: proto::VIDEO_RELEASED | j,
+                });
+            }
+            app.video_req = Some((index, bt709, Rect::new(x as i32, y as i32, w, h)));
+            Ok(None)
+        }
+        proto::VIDEO_OFF => {
+            if let Some((j, ..)) = app.video_req.take()
+                && app.video_on != Some(j)
+            {
+                app.send(AppEvent::Released {
+                    index: proto::VIDEO_RELEASED | j,
+                });
+            }
+            Ok(None)
+        }
+        _ => Err(err::KERR_ARGUMENT),
+    }
+}
+
+/// (DP5) The app's video set goes: off the plane, its display ids freed once off screen.
+fn drop_video(display: &Screen, app: &mut App) {
+    if app.video.is_empty() {
+        return;
+    }
+    if app.video_on.take().is_some() {
+        display.set_video(None);
+    }
+    app.video_req = None;
+    let ids: Vec<u32> = app.video.drain(..).map(|b| b.id).collect();
+    display.free_video(&ids);
 }

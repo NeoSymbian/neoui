@@ -34,6 +34,12 @@ const CAP_CLEAN_FIRST: u32 = 0x10;
 /// on screen arms it, so it takes the next frame whenever in this frame it came; `TNeoDisplayFrame::iPad` is the frame
 /// its serial was reported at
 const CAP_QUEUE: u32 = 0x20;
+/// (DP5, kernel `dp5`) one plane of a commit may be NV12 and/or scaled (its iDstWidth/iDstHeight; bonito's VIG1)
+const CAP_VIDEO: u32 = 0x40;
+/// (DP5) NV12 (DRM fourcc), write-combined buffers, BT.709 planes (kernel `neo_display.h`)
+const FORMAT_NV12: u32 = 0x3231_564e;
+const BUFFER_WC: u32 = 0x1;
+const PLANE_BT709: u32 = 0x2;
 const MAX_PLANES: usize = 4;
 
 #[repr(C)]
@@ -47,6 +53,9 @@ struct TNeoDisplayPlane {
     i_alpha: u32,
     i_flags: u32,
     i_clean: TNeoDisplayRect,
+    /// (DP5) the size on screen; 0, 0: the crop's. Sent only to a kernel with [`CAP_VIDEO`] (DP4's plane ends above)
+    i_dst_width: i32,
+    i_dst_height: i32,
 }
 
 #[repr(C)]
@@ -134,6 +143,8 @@ struct Swap {
     planes: bool,
     clean_first: bool,
     queue: bool,
+    /// (DP5) the kernel takes a video plane (and the longer plane layout)
+    video: bool,
     st: State,
     /// (GX8) looking for the GPU, and the GPU once found with the two buffers imported (`None` again if it failed)
     probe: Probe,
@@ -173,6 +184,14 @@ struct State {
     retiring: Vec<(i32, u32, u32)>,
     /// (dp4-miss) the running transition's commits: how they landed ([`StackStats`])
     stack: StackLatch,
+    /// (DP5) the video plane to show over the rest from the next flush, and whether that changed; the video buffer
+    /// in the last present or commit, those it replaced (handle, the serial that replaced it), and video buffers to
+    /// free once the display no longer reads them
+    video: Option<VideoLayer>,
+    video_dirty: bool,
+    video_live: Option<i32>,
+    video_retiring: Vec<(i32, u32)>,
+    doomed: Vec<u32>,
 }
 
 /// (dp4-miss) A transition's commits as the display showed them: the last serial seen on screen and the frame it was
@@ -228,6 +247,19 @@ pub struct AppLayer {
     pub size: (usize, usize),
     pub at: (usize, usize),
     pub clean: (usize, usize, usize, usize),
+}
+
+/// (DP5) A video plane: a buffer of an app's `VIDEO_PLANE` set (its chunk handle here and its display id, kept while
+/// the set lives), NV12 or XRGB, the picture `crop` from its first pixel, and where and how big it shows on screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VideoLayer {
+    pub handle: i32,
+    pub id: u32,
+    pub nv12: bool,
+    pub bt709: bool,
+    pub crop: (usize, usize),
+    pub at: (usize, usize),
+    pub size: (usize, usize),
 }
 
 pub struct Screen {
@@ -478,10 +510,60 @@ impl Screen {
 
     /// (1.26) App buffers wait to go back (poll [`Self::take_released`] at the next frame).
     pub fn releasing(&self) -> bool {
+        self.swap.borrow().as_ref().is_some_and(|s| {
+            !s.st.retiring.is_empty() || !s.st.video_retiring.is_empty() || !s.st.doomed.is_empty()
+        })
+    }
+
+    /// (DP5) The display takes an NV12 or scaled video plane.
+    pub fn video(&self) -> bool {
         self.swap
             .borrow()
             .as_ref()
-            .is_some_and(|s| !s.st.retiring.is_empty())
+            .is_some_and(|s| s.planes && s.video)
+    }
+
+    /// (DP5) A video buffer: `w` × `h` (`h` even), NV12 or XRGB, physically contiguous and write-combined (the app's
+    /// CPU writes need no cleaning), lines a multiple of 64 bytes: its display id (kept until [`Self::free_video`]),
+    /// the chunk mapped here, and its bytes per line. `None` without planes (NV12: without [`CAP_VIDEO`]) or memory.
+    pub fn alloc_video(&self, nv12: bool, w: usize, h: usize) -> Option<(u32, Chunk, usize)> {
+        let g = self.swap.borrow();
+        let s = g.as_ref().filter(|s| s.planes && (s.video || !nv12))?;
+        let stride = if nv12 { w } else { w * 4 }.next_multiple_of(64);
+        let mut b = TNeoDisplayBuffer {
+            i_stride: stride as u32,
+            i_format: if nv12 {
+                FORMAT_NV12
+            } else {
+                d::FORMAT_XRGB8888
+            },
+            i_flags: BUFFER_WC,
+            // the kernel's iHeight (DP5) is e32-sys's i_pad
+            i_pad: h as u32,
+            ..TNeoDisplayBuffer::default()
+        };
+        // SAFETY: BUFFER_ALLOC takes a TNeoDisplayBuffer (in/out), alive for the synchronous call.
+        let r = unsafe {
+            s.dev.channel().control(
+                d::control::BUFFER_ALLOC,
+                (&raw mut b).cast(),
+                core::ptr::null_mut(),
+            )
+        };
+        (r >= 0).then(|| (b.i_id, Chunk::from_handle(b.i_chunk), b.i_stride as usize))
+    }
+
+    /// (DP5) Show `layer` over everything else from the next flush on, or no video plane (`None`). `false` if the
+    /// display can't take it.
+    pub fn set_video(&self, layer: Option<VideoLayer>) -> bool {
+        self.with(|s| Ok(s.set_video(layer))).unwrap_or(false)
+    }
+
+    /// (DP5) Video buffers no app uses any more: freed once the display no longer reads them.
+    pub fn free_video(&self, ids: &[u32]) {
+        if let Some(s) = self.swap.borrow_mut().as_mut() {
+            s.st.doomed.extend_from_slice(ids);
+        }
     }
 
     /// (1.26) App buffers no longer on screen (by handle) since the last call.
@@ -503,6 +585,7 @@ impl Swap {
         let (b, _) = alloc(&dev, want)?;
         Ok(Self {
             planes: info.i_caps & CAP_PLANES != 0 && info.i_planes as usize >= MAX_PLANES,
+            video: info.i_caps & CAP_VIDEO != 0,
             clean_first: info.i_caps & CAP_CLEAN_FIRST != 0,
             queue: info.i_caps & CAP_QUEUE != 0,
             dev,
@@ -703,13 +786,13 @@ impl Swap {
         let serial = self
             .dev
             .present(self.bufs[buf].id, rect((x0, y0, x1, y1)))?;
-        self.shown(serial, None);
+        self.shown(serial, None, None);
         Ok(())
     }
 
-    /// A present or commit went out with `live` (the app buffer in it, if any): an app buffer it no longer shows goes
-    /// back once that is on screen.
-    fn shown(&mut self, serial: u32, live: Option<(i32, u32)>) {
+    /// A present or commit went out with `live` (the app buffer in it, if any) and `video` (the video buffer): an app
+    /// or video buffer it no longer shows goes back once that is on screen.
+    fn shown(&mut self, serial: u32, live: Option<(i32, u32)>, video: Option<i32>) {
         self.st.prev = core::mem::replace(&mut self.st.serial, serial);
         if let Some((h, id)) = self.st.live
             && Some((h, id)) != live
@@ -717,6 +800,41 @@ impl Swap {
             self.st.retiring.push((h, id, serial));
         }
         self.st.live = live;
+        if let Some(h) = self.st.video_live
+            && Some(h) != video
+        {
+            self.st.video_retiring.push((h, serial));
+        }
+        self.st.video_live = video;
+    }
+
+    fn set_video(&mut self, layer: Option<VideoLayer>) -> bool {
+        if let Some(v) = layer {
+            let scaled = v.size != v.crop;
+            if !self.planes
+                || self.st.stacked
+                || ((v.nv12 || scaled) && !self.video)
+                || v.crop.0 == 0
+                || v.crop.1 == 0
+                || v.size.0 == 0
+                || v.size.1 == 0
+                || v.at.0 + v.size.0 > self.w
+                || v.at.1 + v.size.1 > self.h
+            {
+                return false;
+            }
+        }
+        if self.st.video != layer {
+            if self.st.video.is_none() != layer.is_none() {
+                dprintln!(
+                    "neoui: video plane {}",
+                    if layer.is_some() { "on" } else { "off" }
+                );
+            }
+            self.st.video = layer;
+            self.st.video_dirty = true;
+        }
+        true
     }
 
     fn drop_app(&mut self) {
@@ -776,12 +894,27 @@ impl Swap {
     }
 
     fn released(&mut self) -> Result<Vec<i32>, i32> {
-        if self.st.retiring.is_empty() {
+        if self.st.retiring.is_empty()
+            && self.st.video_retiring.is_empty()
+            && self.st.doomed.is_empty()
+        {
             return Ok(Vec::new());
         }
         let on_screen = self.dev.frame()?.i_serial;
         let mut out = Vec::new();
         let dev = &self.dev;
+        // (DP5) video buffers keep their display ids: off screen once a later frame is
+        self.st.video_retiring.retain(|&(h, serial)| {
+            let gone = on_screen != 0 && (on_screen.wrapping_sub(serial) as i32) >= 0;
+            if gone {
+                out.push(h);
+            }
+            !gone
+        });
+        // the driver refuses (KErrInUse) to free one still on screen or in flight: tried again at the next frame
+        self.st
+            .doomed
+            .retain(|&id| dev.free(id) == Err(e32::sys::err::KERR_IN_USE));
         self.st.retiring.retain(|&(h, id, serial)| {
             // off screen once a later frame is; freed then (the driver refuses while it still shows it)
             let gone = on_screen != 0
@@ -796,7 +929,8 @@ impl Swap {
     }
 
     fn flush(&mut self) -> Result<(), i32> {
-        let app_changed = core::mem::take(&mut self.st.app_dirty);
+        let app_changed =
+            core::mem::take(&mut self.st.app_dirty) | core::mem::take(&mut self.st.video_dirty);
         let began = core::mem::take(&mut self.st.began);
         if self.st.stacked || (!began && !app_changed) {
             return Ok(());
@@ -812,17 +946,20 @@ impl Swap {
             Some(_) if began => (back, Some(cpu.unwrap_or((0, 0, 1, 1)))),
             _ => (self.st.front, None),
         };
-        match self.st.app {
-            Some((l, id)) => {
-                let shell = TNeoDisplayPlane {
-                    i_buffer: self.bufs[buf].id,
-                    i_format: d::FORMAT_XRGB8888,
-                    i_src: rect((0, 0, w, h)),
-                    i_alpha: 255,
-                    i_clean: clean.map(rect).unwrap_or_default(),
-                    ..TNeoDisplayPlane::default()
-                };
-                let app = TNeoDisplayPlane {
+        if self.st.app.is_none() && self.st.video.is_none() {
+            self.present(buf, clean.unwrap_or((0, 0, w, h)))?;
+        } else {
+            let mut planes = Vec::with_capacity(3);
+            planes.push(TNeoDisplayPlane {
+                i_buffer: self.bufs[buf].id,
+                i_format: d::FORMAT_XRGB8888,
+                i_src: rect((0, 0, w, h)),
+                i_alpha: 255,
+                i_clean: clean.map(rect).unwrap_or_default(),
+                ..TNeoDisplayPlane::default()
+            });
+            if let Some((l, id)) = self.st.app {
+                planes.push(TNeoDisplayPlane {
                     i_buffer: id,
                     i_format: d::FORMAT_XRGB8888,
                     i_src: rect((0, 0, l.size.0, l.size.1)),
@@ -831,15 +968,34 @@ impl Swap {
                     i_alpha: 255,
                     i_clean: rect(l.clean),
                     ..TNeoDisplayPlane::default()
-                };
-                let serial = self.raw_commit(&[shell, app])?;
-                self.shown(serial, Some((l.handle, id)));
-                // later flushes of the same buffer clean nothing more of it
-                if let Some((l, _)) = self.st.app.as_mut() {
-                    l.clean = (0, 0, 0, 0);
-                }
+                });
             }
-            None => self.present(buf, clean.unwrap_or((0, 0, w, h)))?,
+            // (DP5) the video over everything: write-combined, nothing to clean
+            if let Some(v) = self.st.video {
+                planes.push(TNeoDisplayPlane {
+                    i_buffer: v.id,
+                    i_format: if v.nv12 {
+                        FORMAT_NV12
+                    } else {
+                        d::FORMAT_XRGB8888
+                    },
+                    i_src: rect((0, 0, v.crop.0, v.crop.1)),
+                    i_x: v.at.0 as i32,
+                    i_y: v.at.1 as i32,
+                    i_alpha: 255,
+                    i_flags: if v.bt709 { PLANE_BT709 } else { 0 },
+                    i_dst_width: v.size.0 as i32,
+                    i_dst_height: v.size.1 as i32,
+                    ..TNeoDisplayPlane::default()
+                });
+            }
+            let serial = self.raw_commit(&planes)?;
+            let live = self.st.app.map(|(l, id)| (l.handle, id));
+            self.shown(serial, live, self.st.video.map(|v| v.handle));
+            // later flushes of the same buffer clean nothing more of it
+            if let Some((l, _)) = self.st.app.as_mut() {
+                l.clean = (0, 0, 0, 0);
+            }
         }
         if buf == back {
             self.st.front = back;
@@ -855,13 +1011,30 @@ impl Swap {
         };
         c.i_planes[..planes.len().min(MAX_PLANES)]
             .copy_from_slice(&planes[..planes.len().min(MAX_PLANES)]);
-        // SAFETY: COMMIT takes a TNeoDisplayCommit (in/out), alive for the synchronous call.
+        // (DP5) a2 = our plane's size for a kernel that reads it; before DP5 the planes are packed in DP4's layout (it
+        // ends at i_dst_width), which an older kernel reads whatever a2 says
+        let full = core::mem::size_of::<TNeoDisplayPlane>();
+        let (words, a2) = if self.video {
+            (full / 4, full)
+        } else {
+            (core::mem::offset_of!(TNeoDisplayPlane, i_dst_width) / 4, 0)
+        };
+        let mut raw = [0u32; 2 + MAX_PLANES * 16];
+        raw[0] = c.i_count;
+        for (i, p) in c.i_planes.iter().enumerate() {
+            // SAFETY: TNeoDisplayPlane is repr(C), all u32/i32 fields: `full / 4` words, of which the first `words`.
+            let w = unsafe {
+                core::slice::from_raw_parts((p as *const TNeoDisplayPlane).cast::<u32>(), full / 4)
+            };
+            raw[2 + i * words..2 + (i + 1) * words].copy_from_slice(&w[..words]);
+        }
+        // SAFETY: COMMIT takes the TNeoDisplayCommit layout (in/out) with `a2`-byte planes, alive for the call.
         let r = unsafe {
             self.dev
                 .channel()
-                .control(COMMIT, (&raw mut c).cast(), core::ptr::null_mut())
+                .control(COMMIT, raw.as_mut_ptr().cast(), a2 as *mut u8)
         };
-        if r < 0 { Err(r) } else { Ok(c.i_serial) }
+        if r < 0 { Err(r) } else { Ok(raw[1]) }
     }
 
     /// `true`: committed, and the display paces the transition (the driver queues: [`CAP_QUEUE`]).
@@ -904,6 +1077,7 @@ impl Swap {
                 } else {
                     TNeoDisplayRect::default()
                 },
+                ..TNeoDisplayPlane::default()
             };
         }
         let count = c.i_count as usize;
@@ -958,7 +1132,7 @@ impl Swap {
         l.stats.lag_max_us = l.stats.lag_max_us.max(lag);
         l.flying.push((serial, l.seq, lag, cleans));
         l.seq += 1;
-        self.shown(serial, None);
+        self.shown(serial, None, None);
         self.st.clean_top = false;
         Ok(self.queue)
     }

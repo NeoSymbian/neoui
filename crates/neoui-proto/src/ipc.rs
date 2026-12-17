@@ -76,8 +76,9 @@
 //! [`ACTION_UPDATE_RELEASE`]); no new opcodes.
 //! Since 1.26 (display DP4) an app may draw into 2–3 buffers of its own ([`SURFACE_BUFFERS`]) and hand each over with
 //! [`PRESENT`], which doesn't wait: the shell scans the buffer out (a display plane, no copy) or copies it, and gives
-//! it back with [`AppEvent::Released`] (only to 1.26 clients). [`VIDEO_PLANE`] is reserved. Old clients keep
-//! [`SURFACE`] + [`DAMAGE`].
+//! it back with [`AppEvent::Released`] (only to 1.26 clients). Old clients keep [`SURFACE`] + [`DAMAGE`].
+//! [`VIDEO_PLANE`] (display DP5, same version: an older shell answers `KErrNotSupported`) puts a video frame on a
+//! display plane of its own over the app: NV12 the display converts and scales, or XRGB.
 
 use crate::{InputEvent, TouchPhase};
 
@@ -382,8 +383,47 @@ pub const BUFFER_XRGB8888: i32 = 1;
 /// `PRESENT`) → 0 at once: buffer `index` is what the app shows now. The shell owns it until
 /// [`AppEvent::Released`]: the app draws only into the buffers it holds. A buffer stays out while it is on screen.
 pub const PRESENT: i32 = 49;
-/// 1.26: reserved for a video plane (a buffer, its rectangles, a flip; display DP5): `KErrNotSupported` for now.
+/// 1.26 (display DP5): a video plane over the app, by sub-op in arg 0's low byte. `KErrNotSupported` from a service,
+/// an older shell or a display without planes (NV12 or scaling: without a video plane); the app draws its video
+/// itself then.
+/// - [`VIDEO_BUFFERS`] `| format << 8 | index << 16, w | h << 16` → the handle of video buffer `index` (0..
+///   [`VIDEO_COUNT`]): index 0 makes the set (it replaces an earlier one), then ask for 1, 2. Each buffer is a
+///   physically contiguous chunk mapped write-combined (write it in order, never read it), `w` × `h` (`h` even) in
+///   `format` ([`VIDEO_XRGB8888`] or [`VIDEO_NV12`]) with [`video_stride`] bytes per line: NV12's `h` lines of Y,
+///   then `h / 2` lines of interleaved Cb Cr. `KErrArgument` for a bad format, size or index; `KErrNoMemory`.
+/// - [`VIDEO_SHOW`] `| flags << 8 | index << 16, x | y << 16, w | h << 16` → 0: buffer `index` (the whole frame)
+///   shows at `x, y`, `w` × `h` in surface pixels from the next frame on, scaled to it (NV12, or XRGB at another
+///   size: the display's limits, bonito 1/4 to 20 times); `flags` [`VIDEO_BT709`]. The shell owns the buffer until
+///   [`AppEvent::Released`] `{ index: `[`VIDEO_RELEASED`]` | index }`. `KErrNotReady`: the shell can't show it now
+///   (something over the app, a transition, the app not in front; it went off): draw the frame yourself, try
+///   again later. `KErrArgument`: outside the surface, or no such buffer.
+/// - [`VIDEO_OFF`] → 0: no video plane (its buffer comes back with `Released`).
 pub const VIDEO_PLANE: i32 = 50;
+/// [`VIDEO_PLANE`] sub-ops.
+pub const VIDEO_BUFFERS: i32 = 1;
+pub const VIDEO_SHOW: i32 = 2;
+pub const VIDEO_OFF: i32 = 3;
+/// [`VIDEO_BUFFERS`]' formats: XRGB8888 (`0x00RRGGBB`) and NV12 (8-bit 4:2:0, Y then Cb Cr).
+pub const VIDEO_XRGB8888: i32 = 1;
+pub const VIDEO_NV12: i32 = 2;
+/// [`VIDEO_SHOW`]'s flag: NV12 in BT.709 limited range (else BT.601 limited range).
+pub const VIDEO_BT709: i32 = 1;
+/// How many buffers a [`VIDEO_BUFFERS`] set has.
+pub const VIDEO_COUNT: usize = 3;
+/// [`AppEvent::Released`]'s index bit for a video buffer.
+pub const VIDEO_RELEASED: u8 = 0x80;
+
+/// Bytes per line of a [`VIDEO_BUFFERS`] buffer `w` pixels wide in `format`: a multiple of 64.
+pub const fn video_stride(format: i32, w: usize) -> usize {
+    let line = if format == VIDEO_NV12 { w } else { w * 4 };
+    line.next_multiple_of(64)
+}
+
+/// Bytes of a [`VIDEO_BUFFERS`] buffer.
+pub const fn video_bytes(format: i32, w: usize, h: usize) -> usize {
+    let lines = if format == VIDEO_NV12 { h * 3 / 2 } else { h };
+    video_stride(format, w) * lines
+}
 
 /// [`ShellVersion::features`] bit: the shell draws Answer and Reject on a Call-style card and reports them as
 /// `page::CALL_ANSWER`/`CALL_REJECT`. Without it the publisher puts Answer and Reject among its own actions.
@@ -554,6 +594,7 @@ pub enum AppEvent {
     /// 1.22: a tap (`hold` false) or a hold (true: its settings page) on the app's tile `id` (its local id).
     Tile { id: u8, hold: bool },
     /// 1.26: buffer `index` of the app's [`SURFACE_BUFFERS`] is the app's again (the shell no longer reads it).
+    /// DP5: `VIDEO_RELEASED | index`: video buffer `index` of its [`VIDEO_PLANE`] set.
     Released { index: u8 },
 }
 
@@ -713,7 +754,9 @@ impl AppEvent {
             KIND_OWNER_WORK => AppEvent::OwnerWork {
                 ticket: valid_ticket(w(1))?,
             },
-            KIND_RELEASED if w(1) > 2 || w(2) != 0 || w(3) != 0 => return None,
+            KIND_RELEASED if w(1) & !u32::from(VIDEO_RELEASED) > 2 || w(2) != 0 || w(3) != 0 => {
+                return None;
+            }
             KIND_RELEASED => AppEvent::Released { index: w(1) as u8 },
             KIND_NOTIFY_GONE => AppEvent::NotifyGone {
                 id: w(1),
@@ -824,6 +867,9 @@ mod tests {
             AppEvent::NotifyReply { id: u32::MAX },
             AppEvent::Released { index: 0 },
             AppEvent::Released { index: 2 },
+            AppEvent::Released {
+                index: VIDEO_RELEASED | 2,
+            },
             AppEvent::ActivityTap { id: 3, i: 2 },
             AppEvent::ActivityTap {
                 id: 0,
@@ -914,6 +960,12 @@ mod tests {
         }
         assert_eq!(AppEvent::Tile { id: 1, hold: false }.needs_minor(), 22);
         assert_eq!(AppEvent::Released { index: 1 }.needs_minor(), 26);
+        // DP5: NV12 1080p: 1920 is a multiple of 64; XRGB 540 lines round up to 64 bytes
+        assert_eq!(video_stride(VIDEO_NV12, 1920), 1920);
+        assert_eq!(video_bytes(VIDEO_NV12, 1920, 1080), 1920 * 1620);
+        assert_eq!(video_stride(VIDEO_NV12, 1278), 1280);
+        assert_eq!(video_stride(VIDEO_XRGB8888, 1078), 4352);
+        assert_eq!(video_bytes(VIDEO_XRGB8888, 1078, 4), 4352 * 4);
         assert_eq!(AppEvent::NotifyReply { id: 1 }.needs_minor(), 22);
         assert_eq!(AppEvent::Media { cmd: 1, arg: 0 }.needs_minor(), 22);
         assert_eq!(AppEvent::ActivityTap { id: 0, i: 0 }.needs_minor(), 22);

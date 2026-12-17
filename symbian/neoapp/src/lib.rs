@@ -269,6 +269,8 @@ pub struct App {
     full: Cell<bool>,
     /// (O2) The UI language last selected ([`App::language`]).
     lang: Cell<Lang>,
+    /// (DP5) The video buffers the shell holds ([`App::video_show`] until their `Released`), by bit.
+    video_held: Cell<u8>,
 }
 
 impl App {
@@ -317,6 +319,7 @@ impl App {
             rotation: Cell::new(RenderingRotation::NoRotation),
             full: Cell::new(false),
             lang: Cell::new(Lang::En),
+            video_held: Cell::new(0),
         })
     }
 
@@ -414,6 +417,10 @@ impl App {
             AppEvent::Input(t @ InputEvent::Touch { .. }) => self.dispatch_touch(t),
             AppEvent::Area { h } if h > 0 => self.resize(h as usize),
             AppEvent::Visible(v) => self.visible.set(v),
+            AppEvent::Released { index } if index & proto::VIDEO_RELEASED != 0 => {
+                let i = index & !proto::VIDEO_RELEASED;
+                self.video_held.set(self.video_held.get() & !(1u8 << i));
+            }
             AppEvent::Released { index } => {
                 if let Some(b) = self.bufs.borrow_mut().as_mut() {
                     b.held &= !(1 << index);
@@ -667,6 +674,58 @@ impl App {
             }
         });
         result
+    }
+
+    /// (DP5) A video plane's buffers ([`proto::VIDEO_PLANE`]): [`proto::VIDEO_COUNT`] chunks `w` × `h` in NV12 or
+    /// XRGB8888, [`proto::video_stride`] bytes per line, mapped write-combined (write them in order, never read
+    /// them). They replace an earlier set. `KErrNotSupported`: no video plane here (draw the video yourself).
+    pub fn video_buffers(&self, nv12: bool, w: usize, h: usize) -> Result<Vec<Chunk>, i32> {
+        let format = if nv12 {
+            proto::VIDEO_NV12
+        } else {
+            proto::VIDEO_XRGB8888
+        };
+        let mut chunks = Vec::new();
+        for i in 0..proto::VIDEO_COUNT {
+            let mut args = TIpcArgs::new();
+            args.int(0, proto::VIDEO_BUFFERS | format << 8 | (i as i32) << 16)
+                .int(1, (w as u32 & 0xffff | (h as u32) << 16) as i32);
+            chunks.push(Chunk::from_handle(
+                self.server.send_receive(proto::VIDEO_PLANE, &args)?,
+            ));
+        }
+        self.video_held.set(0);
+        Ok(chunks)
+    }
+
+    /// (DP5) A video buffer the shell doesn't hold: write the next frame there.
+    pub fn video_free(&self) -> Option<usize> {
+        (0..proto::VIDEO_COUNT).find(|&i| self.video_held.get() & (1 << i) == 0)
+    }
+
+    /// (DP5) Show video buffer `index` (the whole frame) over `r` (surface pixels), scaled, from the shell's next frame
+    /// on; the shell holds it until it is `Released`. `KErrNotReady`: no plane now (something covers the app): draw
+    /// the frame yourself and try again later.
+    pub fn video_show(&self, index: usize, bt709: bool, r: Rect) -> Result<(), i32> {
+        let mut args = TIpcArgs::new();
+        args.int(
+            0,
+            proto::VIDEO_SHOW | (i32::from(bt709) * proto::VIDEO_BT709) << 8 | (index as i32) << 16,
+        )
+        .int(1, (r.x as u32 & 0xffff | (r.y as u32) << 16) as i32)
+        .int(2, (r.w & 0xffff | r.h << 16) as i32);
+        self.server.send_receive(proto::VIDEO_PLANE, &args)?;
+        self.video_held.set(self.video_held.get() | 1 << index);
+        Ok(())
+    }
+
+    /// (DP5) No video plane (its buffer comes back `Released`).
+    pub fn video_off(&self) -> Result<(), i32> {
+        let mut args = TIpcArgs::new();
+        args.int(0, proto::VIDEO_OFF);
+        self.server
+            .send_receive(proto::VIDEO_PLANE, &args)
+            .map(drop)
     }
 
     /// (1.26) Ask for buffers (once, when first visible); a shell before 1.26 says no: the surface then.
