@@ -151,10 +151,10 @@ impl Perf {
 
     fn flush(&mut self, now: u64) {
         let n = u64::from(self.frames.max(1));
+        // two lines: the debug buffer takes ~256 bytes a line, and the tail of a longer one is lost
         dprintln!(
             "neoui: perf {} frames/{} ms: render avg {} max {} us, copy avg {} max {} us, app avg {} max {} us, {} px, \
-             {} layer frames avg {} max {} us ({} on planes: build+commit avg {} max {} us, vsync wait avg {} max {} us, \
-             {} missed{}, report to commit max {} us), {} shifted, display wait {} max {} us",
+             {} layer frames avg {} max {} us ({} on planes), {} shifted, display wait {} max {} us",
             self.frames,
             now - self.started_ms,
             self.render.sum_us / n,
@@ -168,26 +168,34 @@ impl Perf {
             self.layer.sum_us / u64::from(self.layers.max(1)),
             self.layer.max_us,
             self.planes,
-            self.plane_cpu.sum_us / u64::from(self.planes.max(1)),
-            self.plane_cpu.max_us,
-            self.plane_wait.sum_us / u64::from(self.planes.max(1)),
-            self.plane_wait.max_us,
-            self.stack.missed,
-            self.stack
-                .first_miss
-                .map(|(i, n, lag, cleaned)| alloc::format!(
-                    " (first: frame {} of its transition, {} vsync late, issued {} us after the frame report{})",
-                    i,
-                    n,
-                    lag,
-                    if cleaned { ", cleaned" } else { "" }
-                ))
-                .unwrap_or_default(),
-            self.stack.lag_max_us,
             self.shifts,
             self.wait.sum_us,
             self.wait.max_us
         );
+        if self.planes > 0 || self.stack.missed > 0 {
+            let p = u64::from(self.planes.max(1));
+            dprintln!(
+                "neoui: planes {}: build+commit avg {} max {} us, vsync wait avg {} max {} us, report to commit max {} \
+                 us, {} missed{}",
+                self.planes,
+                self.plane_cpu.sum_us / p,
+                self.plane_cpu.max_us,
+                self.plane_wait.sum_us / p,
+                self.plane_wait.max_us,
+                self.stack.lag_max_us,
+                self.stack.missed,
+                self.stack
+                    .first_miss
+                    .map(|(i, k, lag, cleaned)| alloc::format!(
+                        " (first: frame {} of its transition, {} vsync late, issued {} us after the report{})",
+                        i,
+                        k,
+                        lag,
+                        if cleaned { ", cleaned" } else { "" }
+                    ))
+                    .unwrap_or_default(),
+            );
+        }
         let hz = self.hz;
         *self = Self {
             hz,
