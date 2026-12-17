@@ -9,12 +9,18 @@
 //! up to date with the one on display first (the rectangles the last frame drew, "buffer age"), and [`Screen::flush`]
 //! presents it. With protocol 1.26 the front app's own buffer can be a plane over the shell's ([`Screen::set_app`]):
 //! scanned out with no copy, and given back once a later frame without it is on screen ([`Screen::take_released`]).
+//!
+//! (GX8) Once the GPU is up, it does the catch-up and a scrolled list's shift ([`Screen::shift`]) in the same cached
+//! buffers (imported into it, their lines padded to its 64 bytes): `gx.rs` keeps the CPU's caches out of its way.
 
+use crate::gx::{Gx, Probe, ScreenBo};
 use alloc::vec::Vec;
 use core::cell::RefCell;
+use e32::chunk::Chunk;
 use e32::display::{Display, DisplayBuffer, NeoDisplay};
 use e32::dprintln;
-use e32::sys::display::{self as d, TNeoDisplayRect};
+use e32::sys::display::{self as d, TNeoDisplayBuffer, TNeoDisplayRect};
+use neoui_proto::Rect;
 use neoui_render::layer::Plane;
 
 /// shortcut: the DP4 plane stack (kernel `neo_display.h` ENeoDisplayCommit) mirrored here until e32-sys has it;
@@ -73,15 +79,65 @@ fn covers(outer: Span, inner: Span) -> bool {
     outer.0 <= inner.0 && outer.1 <= inner.1 && outer.2 >= inner.2 && outer.3 >= inner.3
 }
 
+fn span(r: Rect) -> Span {
+    let (x, y) = (r.x.max(0) as usize, r.y.max(0) as usize);
+    (x, y, x + r.w as usize, y + r.h as usize)
+}
+
+fn grect((x0, y0, x1, y1): Span) -> neogpu::Rect {
+    neogpu::Rect {
+        x: x0 as u32,
+        y: y0 as u32,
+        w: (x1 - x0) as u32,
+        h: (y1 - y0) as u32,
+    }
+}
+
+/// A screen buffer: the display's id and our mapping (cached).
+struct Buf {
+    id: u32,
+    chunk: Chunk,
+}
+
+/// BUFFER_ALLOC with `stride` bytes per line (GX8: the 2D engine's 64-byte pitch; a kernel before GX8 gives width *
+/// 4 whatever we ask): the buffer and the stride it got.
+fn alloc(dev: &NeoDisplay, stride: u32) -> Result<(Buf, u32), i32> {
+    let mut b = TNeoDisplayBuffer {
+        i_stride: stride,
+        ..TNeoDisplayBuffer::default()
+    };
+    // SAFETY: BUFFER_ALLOC takes a TNeoDisplayBuffer (in/out), alive for the synchronous call.
+    let r = unsafe {
+        dev.channel().control(
+            d::control::BUFFER_ALLOC,
+            (&raw mut b).cast(),
+            core::ptr::null_mut(),
+        )
+    };
+    if r < 0 {
+        return Err(r);
+    }
+    let buf = Buf {
+        id: b.i_id,
+        chunk: Chunk::from_handle(b.i_chunk),
+    };
+    Ok((buf, b.i_stride))
+}
+
 struct Swap {
     dev: NeoDisplay,
-    bufs: [DisplayBuffer; 2],
-    /// pixels per line of a buffer
+    bufs: [Buf; 2],
+    /// pixels per line of a buffer, and the screen's size
     stride: usize,
+    w: usize,
+    h: usize,
     planes: bool,
     clean_first: bool,
     queue: bool,
     st: State,
+    /// (GX8) looking for the GPU, and the GPU once found with the two buffers imported (`None` again if it failed)
+    probe: Probe,
+    gx: Option<(Gx, [ScreenBo; 2])>,
 }
 
 #[derive(Default)]
@@ -104,6 +160,8 @@ struct State {
     clean_top: bool,
     /// time spent waiting for the display (µs, since the last `take_wait_us`)
     wait_us: u32,
+    /// (GX8) time spent waiting for the GPU's copies (µs, since the last `take_gpu_us`)
+    gpu_us: u32,
     /// (1.26) the front app's buffer to show over the shell's from the next flush (imported: its display id), and
     /// whether that changed since the last flush
     app: Option<(AppLayer, u32)>,
@@ -245,6 +303,33 @@ impl Screen {
             .borrow_mut()
             .as_mut()
             .map_or(0, |s| core::mem::take(&mut s.st.wait_us))
+    }
+
+    /// (GX8) Time the GPU's copies took since the last call (µs; 0: the CPU did them all).
+    pub fn take_gpu_us(&self) -> u32 {
+        self.swap
+            .borrow_mut()
+            .as_mut()
+            .map_or(0, |s| core::mem::take(&mut s.st.gpu_us))
+    }
+
+    /// (GX8) At a frame boundary: look for the GPU (every few seconds until it answers) and give it the screen buffers
+    /// once it does.
+    pub fn poll_gpu(&self, now_ms: u64) {
+        self.with(|s| {
+            s.poll_gpu(now_ms);
+            Ok(())
+        });
+    }
+
+    /// (GX8) A list Slint scrolled by `dy` ([`neoui_render::Renderer::take_shift`]) moves its pixels on the screen too,
+    /// on the GPU: the rectangle it filled, which the CPU need not copy; `None` without the GPU (copy all the damage).
+    pub fn shift(&self, list: Rect, dy: i32) -> Option<Rect> {
+        let screen = Rect::new(0, 0, self.width as u32, self.height as u32);
+        let (from, to) = neoui_proto::shifted_rows(list.intersection(&screen), dy)?;
+        self.with(|s| s.shift(span(from), span(to)))
+            .flatten()
+            .map(|_| to)
     }
 
     /// Run `f` on the swapchain; an error drops it (the channel closes: the boot frame buffer is on screen again).
@@ -408,42 +493,151 @@ impl Swap {
         if (info.i_width as usize, info.i_height as usize) != (fb.width, fb.height) {
             return Err(e32::sys::err::KERR_NOT_SUPPORTED);
         }
-        let bufs = [dev.alloc()?, dev.alloc()?];
-        let stride = bufs[0].stride / 4;
+        // (GX8) lines padded for the GPU from the start: it comes up later, and the buffers are on display by then
+        let want = (fb.width as u32 * 4).next_multiple_of(64);
+        let (a, stride) = alloc(&dev, want)?;
+        let (b, _) = alloc(&dev, want)?;
         Ok(Self {
             planes: info.i_caps & CAP_PLANES != 0 && info.i_planes as usize >= MAX_PLANES,
             clean_first: info.i_caps & CAP_CLEAN_FIRST != 0,
             queue: info.i_caps & CAP_QUEUE != 0,
             dev,
-            bufs,
-            stride,
+            bufs: [a, b],
+            stride: stride as usize / 4,
+            w: fb.width,
+            h: fb.height,
             st: State {
                 front: 1,
                 ..State::default()
             },
+            probe: Probe::new(),
+            gx: None,
         })
     }
 
     fn width(&self) -> usize {
-        self.stride
+        self.w
     }
 
     fn height(&self) -> usize {
-        self.bufs[0].size / self.bufs[0].stride
+        self.h
     }
 
     /// The buffer on display and the one drawn into: two different chunks.
     fn buffers(&mut self) -> (&[u32], &mut [u32]) {
         let (f, b) = (self.st.front, 1 - self.st.front);
-        let n = self.bufs[0].size / 4;
-        // SAFETY: each driver chunk maps `size` bytes from its base, 4-aligned, while `bufs` holds its handle; the two
-        // are distinct chunks, and `&mut self` keeps any other slice of them from living alongside.
+        let n = self.stride * self.h;
+        // SAFETY: each driver chunk maps `stride * h` pixels from its base, 4-aligned, while `bufs` holds its handle;
+        // the two are distinct chunks, and `&mut self` keeps any other slice of them from living alongside.
         unsafe {
             (
-                core::slice::from_raw_parts(self.bufs[f].base().cast::<u32>(), n),
-                core::slice::from_raw_parts_mut(self.bufs[b].base().cast::<u32>(), n),
+                core::slice::from_raw_parts(self.bufs[f].chunk.base().cast::<u32>(), n),
+                core::slice::from_raw_parts_mut(self.bufs[b].chunk.base().cast::<u32>(), n),
             )
         }
+    }
+
+    /// (GX8) Copy each `(from, to)` pair from the front buffer to the back one on the GPU, in one submit; false (and
+    /// nothing copied) without it. An error ends the GPU for this boot: the CPU composes.
+    fn gpu_copies(&mut self, pairs: &[(Span, Span)]) -> bool {
+        let Some((gx, bos)) = self.gx.as_mut() else {
+            return false;
+        };
+        let rects: Vec<_> = pairs.iter().map(|&(a, b)| (grect(a), grect(b))).collect();
+        let (src, dst) = (&bos[self.st.front], &bos[1 - self.st.front]);
+        // the CPU wrote the back buffer this frame: its lines may be dirty
+        match gx.copy(src, dst, &rects, self.st.began) {
+            Ok(us) => {
+                self.st.gpu_us = self.st.gpu_us.saturating_add(us);
+                true
+            }
+            Err(e) => {
+                // shortcut: a copy that timed out may still land in the back buffer later; the next frames redraw
+                // what they change, a stray rectangle stays until then
+                dprintln!("neoui: GPU copy failed ({}): the CPU composes", e);
+                self.gx = None; // shortcut: its channel and imports stay for the boot
+                false
+            }
+        }
+    }
+
+    /// (GX8) See [`Screen::poll_gpu`].
+    fn poll_gpu(&mut self, now: u64) {
+        if self.gx.is_some() {
+            return;
+        }
+        let Some(gx) = self.probe.poll(now) else {
+            return;
+        };
+        let (w, h, pitch) = (self.w as u32, self.h as u32, (self.stride * 4) as u32);
+        let bos = gx
+            .import(self.bufs[0].chunk.handle(), w, h, pitch)
+            .and_then(|a| Ok([a, gx.import(self.bufs[1].chunk.handle(), w, h, pitch)?]));
+        match bos {
+            Ok(bos) => {
+                dprintln!(
+                    "neoui: GPU up: copies and scroll shifts on the GPU, in the display's buffers (stride {})",
+                    pitch
+                );
+                self.gx = Some((gx, bos));
+            }
+            // a kernel before GX8: no 64-byte lines, or GEM_IMPORT takes only GPU buffers
+            Err(e) => dprintln!(
+                "neoui: the GPU can't use the screen buffers ({}, stride {}): the CPU composes",
+                e,
+                pitch
+            ),
+        }
+    }
+
+    /// (GX8) See [`Screen::shift`]: the frame begins as in [`Self::begin`], with the list's kept rows copied on the GPU
+    /// (from the front buffer, where they showed before the scroll) along with the catch-up.
+    fn shift(&mut self, from: Span, to: Span) -> Result<Option<()>, i32> {
+        if self.gx.is_none() {
+            return Ok(None);
+        }
+        if self.st.stacked {
+            self.unstack(true)?;
+        }
+        let mut pairs: Vec<(Span, Span)> = Vec::with_capacity(5);
+        let stale = if self.st.began {
+            None // the catch-up was done
+        } else {
+            self.settle()?;
+            self.st.stale
+        };
+        if let Some(r) = stale {
+            let r = Rect::new(
+                r.0 as i32,
+                r.1 as i32,
+                (r.2 - r.0) as u32,
+                (r.3 - r.1) as u32,
+            );
+            let t = Rect::new(
+                to.0 as i32,
+                to.1 as i32,
+                (to.2 - to.0) as u32,
+                (to.3 - to.1) as u32,
+            );
+            pairs.extend(
+                r.subtract(&t)
+                    .iter()
+                    .filter(|q| !q.is_empty())
+                    .map(|&q| (span(q), span(q))),
+            );
+        }
+        pairs.push((from, to));
+        if !self.gpu_copies(&pairs) {
+            return Ok(None);
+        }
+        if let Some(r) = stale {
+            self.st.stale = None;
+            self.st.dirty = Some(union(self.st.dirty, r));
+        }
+        self.st.began = true;
+        self.st.drawn = Some(union(self.st.drawn, to));
+        self.st.dirty = Some(union(self.st.dirty, to));
+        Ok(Some(()))
     }
 
     fn back(&mut self) -> &mut [u32] {
@@ -486,11 +680,13 @@ impl Swap {
         if let Some(r) = self.st.stale.take()
             && !covers(cover, r)
         {
-            let stride = self.stride;
-            let (front, back) = self.buffers();
-            for y in r.1..r.3 {
-                let at = y * stride;
-                back[at + r.0..at + r.2].copy_from_slice(&front[at + r.0..at + r.2]);
+            if !self.gpu_copies(&[(r, r)]) {
+                let stride = self.stride;
+                let (front, back) = self.buffers();
+                for y in r.1..r.3 {
+                    let at = y * stride;
+                    back[at + r.0..at + r.2].copy_from_slice(&front[at + r.0..at + r.2]);
+                }
             }
             self.st.dirty = Some(r);
         }
@@ -556,7 +752,8 @@ impl Swap {
         let id = match self.st.app {
             Some((old, id)) if old.handle == l.handle => id,
             _ => {
-                let Ok(id) = self.dev.import(l.handle, 0, (self.stride * 4) as u32) else {
+                // an app buffer's lines are its width (protocol 1.26), not our padded stride
+                let Ok(id) = self.dev.import(l.handle, 0, (self.w * 4) as u32) else {
                     return Ok(false);
                 };
                 self.forget_app();
