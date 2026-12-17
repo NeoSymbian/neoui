@@ -13,7 +13,7 @@
 //! (GX8) Once the GPU is up, it does the catch-up and a scrolled list's shift ([`Screen::shift`]) in the same cached
 //! buffers (imported into it, their lines padded to its 64 bytes): `gx.rs` keeps the CPU's caches out of its way.
 
-use crate::gx::{Gx, Probe, ScreenBo};
+use crate::gx::{GpuTimes, Gx, Probe, ScreenBo};
 use alloc::vec::Vec;
 use core::cell::RefCell;
 use e32::chunk::Chunk;
@@ -152,6 +152,8 @@ struct State {
     /// what this frame changed in the back buffer: its own drawing, and with the catch-up (cleaned at the present)
     drawn: Option<Span>,
     dirty: Option<Span>,
+    /// (GX8) what the CPU wrote of `dirty`: the present cleans only that (the GPU's rows are in memory already)
+    cpu: Option<Span>,
     /// what the back buffer lacks of the front one: the last frame's drawing
     stale: Option<Span>,
     /// a transition's stack is on display: the back buffer is its top layer (the incoming screen)
@@ -160,8 +162,8 @@ struct State {
     clean_top: bool,
     /// time spent waiting for the display (µs, since the last `take_wait_us`)
     wait_us: u32,
-    /// (GX8) time spent waiting for the GPU's copies (µs, since the last `take_gpu_us`)
-    gpu_us: u32,
+    /// (GX8) the GPU copies' CPU time, by part (µs, since the last `take_gpu`)
+    gpu: GpuTimes,
     /// (1.26) the front app's buffer to show over the shell's from the next flush (imported: its display id), and
     /// whether that changed since the last flush
     app: Option<(AppLayer, u32)>,
@@ -305,12 +307,12 @@ impl Screen {
             .map_or(0, |s| core::mem::take(&mut s.st.wait_us))
     }
 
-    /// (GX8) Time the GPU's copies took since the last call (µs; 0: the CPU did them all).
-    pub fn take_gpu_us(&self) -> u32 {
+    /// (GX8) Where the GPU's copies spent the CPU's time since the last call (all 0: the CPU did them all).
+    pub fn take_gpu(&self) -> GpuTimes {
         self.swap
             .borrow_mut()
             .as_mut()
-            .map_or(0, |s| core::mem::take(&mut s.st.gpu_us))
+            .map_or_else(GpuTimes::default, |s| core::mem::take(&mut s.st.gpu))
     }
 
     /// (GX8) At a frame boundary: look for the GPU (every few seconds until it answers) and give it the screen buffers
@@ -383,6 +385,7 @@ impl Screen {
             }
             s.st.drawn = Some(union(s.st.drawn, (dx, dy, dx + w, dy + h)));
             s.st.dirty = Some(union(s.st.dirty, (dx, dy, dx + w, dy + h)));
+            s.st.cpu = Some(union(s.st.cpu, (dx, dy, dx + w, dy + h)));
             Ok(())
         });
         if drawn.is_none() {
@@ -410,6 +413,7 @@ impl Screen {
                     s.st.began = false; // presented by the stack, not by flush
                     s.st.drawn = None;
                     s.st.dirty = None;
+                    s.st.cpu = None;
                     s.st.stacked = true;
                     s.st.clean_top = true;
                     s.st.stack = StackLatch {
@@ -547,8 +551,8 @@ impl Swap {
         let (src, dst) = (&bos[self.st.front], &bos[1 - self.st.front]);
         // the CPU wrote the back buffer this frame: its lines may be dirty
         match gx.copy(src, dst, &rects, self.st.began) {
-            Ok(us) => {
-                self.st.gpu_us = self.st.gpu_us.saturating_add(us);
+            Ok(t) => {
+                self.st.gpu.add(t);
                 true
             }
             Err(e) => {
@@ -687,6 +691,7 @@ impl Swap {
                     let at = y * stride;
                     back[at + r.0..at + r.2].copy_from_slice(&front[at + r.0..at + r.2]);
                 }
+                self.st.cpu = Some(r);
             }
             self.st.dirty = Some(r);
         }
@@ -801,8 +806,10 @@ impl Swap {
         }
         let (w, h) = (self.width(), self.height());
         let back = 1 - self.st.front;
+        let cpu = self.st.cpu.take();
         let (buf, clean) = match self.st.dirty.take() {
-            Some(r) if began => (back, Some(r)),
+            // (GX8) only what the CPU wrote is cleaned (all of it without the GPU); 1 px for none (0 means all)
+            Some(_) if began => (back, Some(cpu.unwrap_or((0, 0, 1, 1)))),
             _ => (self.st.front, None),
         };
         match self.st.app {
@@ -973,6 +980,7 @@ impl Swap {
         self.st.began = false;
         self.st.drawn = None;
         self.st.dirty = None;
+        self.st.cpu = None;
         Ok(())
     }
 }

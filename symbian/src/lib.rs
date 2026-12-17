@@ -267,10 +267,12 @@ fn main() -> i32 {
         let mut hw = neoui_proto::hwkeys::State::default();
         loop {
             // the last frame's drawing goes on screen at the next frame boundary (NeoDisplay; else it is already)
+            let m = perf.mark();
             display.flush();
-            perf.wait(display.take_wait_us());
+            let (flush_us, wait_us) = (perf.since(&m), display.take_wait_us());
+            perf.wait(wait_us);
             perf.stack(display.take_stack_stats());
-            perf.gpu(display.take_gpu_us());
+            perf.gpu(display.take_gpu(), flush_us, wait_us);
             // (GX8) the GPU once it is up (GPUINIT runs after us), and back to the CPU if it failed
             display.poll_gpu(time::millis());
             // (1.26) app buffers the display no longer shows go back to their apps
@@ -1963,7 +1965,7 @@ fn present(
     gpu_shift: bool,
 ) -> (usize, Damage, u32, u32) {
     let m = perf.mark();
-    let damage: Damage = ui.render(frame, display.width);
+    let damage: Damage = ui.render_with(frame, display.width, || perf.plan(perf.since(&m)));
     let render_us = perf.since(&m);
     let m = perf.mark();
     let moved = ui
