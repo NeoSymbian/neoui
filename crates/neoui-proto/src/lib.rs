@@ -95,6 +95,22 @@ impl Rect {
         }
         Rect::new(x, y, (r - x as i64) as u32, (b - y as i64) as u32)
     }
+
+    /// `self` less `cut`: the bands above and below it, then left and right of it (empty ones are empty rects).
+    pub fn subtract(&self, cut: &Rect) -> [Rect; 4] {
+        let c = self.intersection(cut);
+        if c.is_empty() {
+            return [*self, Rect::default(), Rect::default(), Rect::default()];
+        }
+        let band = |y: i64, b: i64| Rect::new(self.x, y as i32, self.w, (b - y) as u32);
+        let side = |x: i64, r: i64| Rect::new(x as i32, c.y, (r - x) as u32, c.h);
+        [
+            band(self.y as i64, c.y as i64),
+            band(c.bottom(), self.bottom()),
+            side(self.x as i64, c.x as i64),
+            side(c.right(), self.right()),
+        ]
+    }
 }
 
 /// Dirty region of a frame: up to `Damage::CAP` rects. Overlapping rects are
@@ -247,6 +263,22 @@ pub fn shift_rows<T: Copy>(buf: &mut [T], stride: usize, list: Rect, dy: i32) {
     }
 }
 
+/// (GX8) [`shift_rows`] as one copy from the screen before the scroll to the screen after it: `(from, to)`, the rows
+/// of `list` that keep their pixels; `None` when the move is the list's height or more.
+pub fn shifted_rows(list: Rect, dy: i32) -> Option<(Rect, Rect)> {
+    let n = dy.unsigned_abs();
+    if n >= list.h || list.w == 0 {
+        return None;
+    }
+    let keep = |y: i32| Rect::new(list.x, y, list.w, list.h - n);
+    let (from, to) = if dy < 0 {
+        (list.y + n as i32, list.y)
+    } else {
+        (list.y, list.y + n as i32)
+    };
+    Some((keep(from), keep(to)))
+}
+
 /// The rows of `list` (screen y) a scroll by `dy` uncovers, which [`shift_rows`] could not fill.
 pub fn exposed(list: Rect, dy: i32) -> core::ops::Range<i32> {
     let n = (dy.unsigned_abs() as i32).min(list.h as i32);
@@ -356,6 +388,54 @@ mod tests {
         assert_eq!(buf, before);
         assert_eq!(exposed(list, -3), 1..4);
         assert_eq!(exposed(list, 0), 1..1);
+    }
+
+    #[test]
+    fn shifted_rows_is_shift_rows_as_one_copy_and_leaves_exposed_rows() {
+        let list = Rect::new(1, 2, 3, 5);
+        for dy in [-4, -2, -1, 1, 3, 4] {
+            let before: [u32; 40] = core::array::from_fn(|i| i as u32 * 7 + 1);
+            let mut want = before;
+            shift_rows(&mut want, 5, list, dy);
+            let (from, to) = shifted_rows(list, dy).unwrap();
+            let mut got = before;
+            for r in 0..to.h as usize {
+                for c in 0..to.w as usize {
+                    let at = |q: Rect| (q.y as usize + r) * 5 + q.x as usize + c;
+                    got[at(to)] = before[at(from)];
+                }
+            }
+            assert_eq!(got, want, "dy {dy}");
+            // the copy and the exposed rows tile the list
+            let e = exposed(list, dy);
+            assert_eq!(to.h as i32 + (e.end - e.start), list.h as i32);
+            assert!(!e.contains(&to.y) && !e.contains(&(to.y + to.h as i32 - 1)));
+        }
+        assert_eq!(shifted_rows(list, 5), None);
+        assert_eq!(shifted_rows(list, -9), None);
+    }
+
+    #[test]
+    fn subtract_tiles_the_rest_exactly() {
+        let r = Rect::new(0, 0, 10, 10);
+        let area = |rs: &[Rect]| rs.iter().map(|q| q.w * q.h).sum::<u32>();
+        // a hole in the middle: four bands around it, no overlaps
+        let parts = r.subtract(&Rect::new(2, 3, 4, 5));
+        assert_eq!(area(&parts), 100 - 20);
+        for (i, a) in parts.iter().enumerate() {
+            assert!(a.intersection(&Rect::new(2, 3, 4, 5)).is_empty());
+            for b in &parts[i + 1..] {
+                assert!(a.intersection(b).is_empty());
+            }
+        }
+        // a cut across the full width leaves the bands above and below
+        let parts = r.subtract(&Rect::new(-5, 4, 30, 2));
+        assert_eq!(parts[0], Rect::new(0, 0, 10, 4));
+        assert_eq!(parts[1], Rect::new(0, 6, 10, 4));
+        assert!(parts[2].is_empty() && parts[3].is_empty());
+        // no overlap: all of it; covered: nothing
+        assert_eq!(r.subtract(&Rect::new(20, 0, 5, 5))[0], r);
+        assert_eq!(area(&r.subtract(&Rect::new(-1, -1, 12, 12))), 0);
     }
 
     #[test]
