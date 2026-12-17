@@ -3,13 +3,11 @@
 //! second of activity and logged once as `neoui: perf ...`, so the phone's speed can be measured without flooding the
 //! log. Idle seconds log nothing.
 
+use crate::scanout::StackStats;
 use e32::{dprintln, time};
 
 /// One second's worth of frames.
 const WINDOW_MS: u64 = 1000;
-/// A transition frame committed later than this after the one before missed a vsync (1.5 frames at 60 Hz).
-// shortcut: assumes a 60 Hz panel; take the period from NeoDisplay's info when a panel runs at another rate
-const MISSED_US: u32 = 25_000;
 
 #[derive(Default, Clone, Copy)]
 struct Stat {
@@ -42,11 +40,10 @@ pub struct Perf {
     planes: u32,
     wait: Stat,
     // of the plane frames: the CPU time to build and commit the stack, the wait for the last commit to land (vsync),
-    // and how many came more than a vsync after the transition's frame before (missed frames)
+    // and how the commits landed (vsyncs missed, by the display's frame count)
     plane_cpu: Stat,
     plane_wait: Stat,
-    missed: u32,
-    last_commit: Option<u32>,
+    stack: StackStats,
 }
 
 /// A point in time on the fast counter.
@@ -71,8 +68,7 @@ impl Perf {
             wait: Stat::default(),
             plane_cpu: Stat::default(),
             plane_wait: Stat::default(),
-            missed: 0,
-            last_commit: None,
+            stack: StackStats::default(),
         }
     }
 
@@ -118,20 +114,19 @@ impl Perf {
     }
 
     /// Count a layer frame the display processor composed (DP4): `cpu_us` to build and commit its plane stack,
-    /// `wait_us` waiting for the last commit to land; `first`: a transition's first frame (no frame before it).
-    pub fn plane(&mut self, cpu_us: u32, wait_us: u32, first: bool) {
-        let now = time::fast_counter();
-        if !first
-            && let Some(last) = self.last_commit
-            && time::counter_us(last, now, self.hz) > MISSED_US
-        {
-            self.missed += 1;
-        }
-        self.last_commit = Some(now);
+    /// `wait_us` waiting for the last commit to land.
+    pub fn plane(&mut self, cpu_us: u32, wait_us: u32) {
         self.planes += 1;
         self.plane_cpu.add(cpu_us);
         self.plane_wait.add(wait_us);
         self.layer(cpu_us.saturating_add(wait_us));
+    }
+
+    /// (dp4-miss) How the transitions' commits landed (`Screen::take_stack_stats`); call once per loop turn.
+    pub fn stack(&mut self, s: StackStats) {
+        self.stack.missed += s.missed;
+        self.stack.first_miss = self.stack.first_miss.or(s.first_miss);
+        self.stack.lag_max_us = self.stack.lag_max_us.max(s.lag_max_us);
     }
 
     /// Time this frame waited for the display (NeoDisplay's vsync pacing).
@@ -156,10 +151,10 @@ impl Perf {
 
     fn flush(&mut self, now: u64) {
         let n = u64::from(self.frames.max(1));
+        // two lines: the debug buffer takes ~256 bytes a line, and the tail of a longer one is lost
         dprintln!(
             "neoui: perf {} frames/{} ms: render avg {} max {} us, copy avg {} max {} us, app avg {} max {} us, {} px, \
-             {} layer frames avg {} max {} us ({} on planes: build+commit avg {} max {} us, vsync wait avg {} max {} us, \
-             {} missed), {} shifted, display wait {} max {} us",
+             {} layer frames avg {} max {} us ({} on planes), {} shifted, display wait {} max {} us",
             self.frames,
             now - self.started_ms,
             self.render.sum_us / n,
@@ -173,16 +168,35 @@ impl Perf {
             self.layer.sum_us / u64::from(self.layers.max(1)),
             self.layer.max_us,
             self.planes,
-            self.plane_cpu.sum_us / u64::from(self.planes.max(1)),
-            self.plane_cpu.max_us,
-            self.plane_wait.sum_us / u64::from(self.planes.max(1)),
-            self.plane_wait.max_us,
-            self.missed,
             self.shifts,
             self.wait.sum_us,
             self.wait.max_us
         );
-        let (hz, last_commit) = (self.hz, self.last_commit);
+        if self.planes > 0 || self.stack.missed > 0 {
+            let p = u64::from(self.planes.max(1));
+            dprintln!(
+                "neoui: planes {}: build+commit avg {} max {} us, vsync wait avg {} max {} us, report to commit max {} \
+                 us, {} missed{}",
+                self.planes,
+                self.plane_cpu.sum_us / p,
+                self.plane_cpu.max_us,
+                self.plane_wait.sum_us / p,
+                self.plane_wait.max_us,
+                self.stack.lag_max_us,
+                self.stack.missed,
+                self.stack
+                    .first_miss
+                    .map(|(i, k, lag, cleaned)| alloc::format!(
+                        " (first: frame {} of its transition, {} vsync late, issued {} us after the report{})",
+                        i,
+                        k,
+                        lag,
+                        if cleaned { ", cleaned" } else { "" }
+                    ))
+                    .unwrap_or_default(),
+            );
+        }
+        let hz = self.hz;
         *self = Self {
             hz,
             started_ms: 0,
@@ -198,8 +212,7 @@ impl Perf {
             wait: Stat::default(),
             plane_cpu: Stat::default(),
             plane_wait: Stat::default(),
-            missed: 0,
-            last_commit, // a transition goes on across windows
+            stack: StackStats::default(),
         };
     }
 }
