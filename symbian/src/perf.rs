@@ -47,6 +47,12 @@ pub struct Perf {
     plane_wait: Stat,
     missed: u32,
     last_commit: Option<u32>,
+    // (GX8) frames whose copies ran on the GPU: the GPU's time (submit to fence, the CPU waits) and the CPU's (render +
+    // copy + app less that wait); `last_cpu` is the last frame's render + copy + app
+    gpu_frames: u32,
+    gpu: Stat,
+    gpu_cpu: Stat,
+    last_cpu: u32,
 }
 
 /// A point in time on the fast counter.
@@ -73,6 +79,10 @@ impl Perf {
             plane_wait: Stat::default(),
             missed: 0,
             last_commit: None,
+            gpu_frames: 0,
+            gpu: Stat::default(),
+            gpu_cpu: Stat::default(),
+            last_cpu: 0,
         }
     }
 
@@ -95,6 +105,7 @@ impl Perf {
             self.started_ms = now;
         }
         self.frames += 1;
+        self.last_cpu = render_us.saturating_add(copy_us).saturating_add(app_us);
         self.render.add(render_us);
         self.copy.add(copy_us);
         self.app.add(app_us);
@@ -141,6 +152,16 @@ impl Perf {
         }
     }
 
+    /// (GX8) The last frame's GPU time (µs; 0: the CPU did all its copies). Call once per frame, after it.
+    pub fn gpu(&mut self, us: u32) {
+        let cpu = core::mem::take(&mut self.last_cpu);
+        if us > 0 {
+            self.gpu_frames += 1;
+            self.gpu.add(us);
+            self.gpu_cpu.add(cpu.saturating_sub(us));
+        }
+    }
+
     /// Count frames whose render scrolled a list by shifting it (smooth-ui S2d).
     pub fn shifts(&mut self, n: u32) {
         self.shifts += n;
@@ -182,6 +203,18 @@ impl Perf {
             self.wait.sum_us,
             self.wait.max_us
         );
+        // its own line: the one above is cut at the debug port's 256 bytes
+        if self.gpu_frames > 0 {
+            let g = u64::from(self.gpu_frames);
+            dprintln!(
+                "neoui: perf gpu {} frames: gpu avg {} max {} us, cpu avg {} max {} us (render+copy+app less the gpu wait)",
+                self.gpu_frames,
+                self.gpu.sum_us / g,
+                self.gpu.max_us,
+                self.gpu_cpu.sum_us / g,
+                self.gpu_cpu.max_us
+            );
+        }
         let (hz, last_commit) = (self.hz, self.last_commit);
         *self = Self {
             hz,
@@ -200,6 +233,10 @@ impl Perf {
             plane_wait: Stat::default(),
             missed: 0,
             last_commit, // a transition goes on across windows
+            gpu_frames: 0,
+            gpu: Stat::default(),
+            gpu_cpu: Stat::default(),
+            last_cpu: 0,
         };
     }
 }

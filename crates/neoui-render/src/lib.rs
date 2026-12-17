@@ -373,6 +373,8 @@ pub struct Renderer {
     /// lists scrolled by shifting pixels (smooth-ui S2d), and how many frames did so
     scrolling: Scrolling,
     shifts: u32,
+    /// (GX8) the last render's shift: the list (on screen) and how far it moved
+    shift: Option<(Rect, i32)>,
     /// (D10) home's saved layout and the editor's draft
     home: Rc<RefCell<home::State>>,
     /// (G3) the switcher's thumbnails, by app key
@@ -585,6 +587,7 @@ impl Renderer {
             status_keys: Vec::new(),
             scrolling: Scrolling::default(),
             shifts: 0,
+            shift: None,
             home,
             thumbs: Vec::new(),
             tiles,
@@ -1492,6 +1495,10 @@ impl Renderer {
         } else if plan != ScrollPlan::Normal {
             self.shifts += 1;
         }
+        self.shift = match &plan {
+            ScrollPlan::Shift { list, .. } => Some((*list, dy)),
+            _ => None,
+        };
         // SAFETY: Xrgb8888 is repr(transparent) over u32, same size/alignment.
         let px = unsafe {
             core::slice::from_raw_parts_mut(buf.as_mut_ptr().cast::<Xrgb8888>(), buf.len())
@@ -1617,6 +1624,12 @@ impl Renderer {
     /// Frames that scrolled a list by shifting its pixels since the last call (smooth-ui S2d).
     pub fn take_shifts(&mut self) -> u32 {
         core::mem::take(&mut self.shifts)
+    }
+
+    /// (GX8) Whether the last [`Renderer::render`] shifted a list in the buffer: the list's rectangle (on screen) and
+    /// by how much (> 0: its content moved down), as [`neoui_proto::shift_rows`] did it.
+    pub fn take_shift(&mut self) -> Option<(Rect, i32)> {
+        self.shift.take()
     }
 
     /// True while an animation runs, so the caller should keep rendering.

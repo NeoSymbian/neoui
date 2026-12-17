@@ -16,6 +16,7 @@ mod battery;
 mod caps;
 mod clock;
 mod clockwork;
+mod gx;
 mod host;
 mod keyboard;
 mod netclock;
@@ -130,7 +131,7 @@ fn main() -> i32 {
 
     let t0 = time::millis();
     let mut perf = perf::Perf::new();
-    let (px, _, render_us, copy_us) = present(&mut ui, &mut frame, &display, &perf, true);
+    let (px, _, render_us, copy_us) = present(&mut ui, &mut frame, &display, &perf, true, false);
     dprintln!(
         "neoui: launcher shown ({} px drawn in {} ms: render {} us, copy {} us)",
         px,
@@ -268,6 +269,9 @@ fn main() -> i32 {
             // the last frame's drawing goes on screen at the next frame boundary (NeoDisplay; else it is already)
             display.flush();
             perf.wait(display.take_wait_us());
+            perf.gpu(display.take_gpu_us());
+            // (GX8) the GPU once it is up (GPUINIT runs after us), and back to the CPU if it failed
+            display.poll_gpu(time::millis());
             // (1.26) app buffers the display no longer shows go back to their apps
             for h in display.take_released() {
                 host.released(h);
@@ -1282,8 +1286,11 @@ fn main() -> i32 {
                 display.set_app(None); // (DP4b) the shell animates the app's pixels itself, then copies them whole
                 host.refresh = true;
             }
+            // (GX8) a scrolled list's pixels move on the GPU only where the screen shows the frame as it is (no rings
+            // or hint drawn over it, which the move would carry along)
+            let gpu_shift = !fading && touches_drawn.is_empty() && hint_drawn.is_none();
             let (px, damage, render_us, mut copy_us) =
-                present(&mut ui, &mut frame, &display, &perf, !fading);
+                present(&mut ui, &mut frame, &display, &perf, !fading, gpu_shift);
             keyboard::after_frame(&mut ui, &mut host);
             // touches the render replayed (Renderer::cancel_touch) may have asked for these
             for n in ui.take_nav() {
@@ -1376,7 +1383,7 @@ fn main() -> i32 {
                             display.unstack(false);
                         }
                         ui.set_home_page(*from);
-                        present(&mut ui, &mut frame, &display, &perf, false);
+                        present(&mut ui, &mut frame, &display, &perf, false, false);
                     }
                     dprintln!("neoui: home page {}", ui.home_page());
                     swipe = None;
@@ -1933,25 +1940,41 @@ fn compose(host: &mut Host, shell_damage: &Damage, display: &Screen, scan: bool)
 }
 
 /// Render what changed and copy it to the screen (unless a transition composes the screen); returns the pixels
-/// rendered, the damage, and the render and copy times (µs).
+/// rendered, the damage, and the render and copy times (µs). (GX8) With `gpu_shift`, a list the render scrolled moves
+/// its pixels on screen on the GPU, and the CPU copies only the rest of the damage.
 fn present(
     ui: &mut Renderer,
     frame: &mut [u32],
     display: &Screen,
     perf: &perf::Perf,
     to_screen: bool,
+    gpu_shift: bool,
 ) -> (usize, Damage, u32, u32) {
     let m = perf.mark();
     let damage: Damage = ui.render(frame, display.width);
     let render_us = perf.since(&m);
     let m = perf.mark();
+    let moved = ui
+        .take_shift()
+        .filter(|_| to_screen && gpu_shift)
+        .and_then(|(list, dy)| display.shift(list, dy));
+    let blit = |r: &Rect| {
+        let (x, y) = (r.x.max(0) as usize, r.y.max(0) as usize);
+        display.blit(frame, display.width, x, y, r.w as usize, r.h as usize);
+    };
     let px = damage
         .rects()
         .iter()
         .map(|r| {
-            let (x, y) = (r.x.max(0) as usize, r.y.max(0) as usize);
             if to_screen {
-                display.blit(frame, display.width, x, y, r.w as usize, r.h as usize);
+                match moved {
+                    Some(m) => r
+                        .subtract(&m)
+                        .iter()
+                        .filter(|q| !q.is_empty())
+                        .for_each(blit),
+                    None => blit(r),
+                }
             }
             r.w as usize * r.h as usize
         })
