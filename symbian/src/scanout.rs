@@ -20,6 +20,7 @@ use neoui_render::layer::Plane;
 /// shortcut: the DP4 plane stack (kernel `neo_display.h` ENeoDisplayCommit) mirrored here until e32-sys has it;
 /// move it there at the next e32 bump (one e32 rev across SYSSTART's pins).
 const COMMIT: i32 = 7;
+const KERR_NOT_READY: i32 = -18;
 const CAP_PLANES: u32 = 0x8;
 const MAX_PLANES: usize = 4;
 
@@ -101,6 +102,30 @@ struct State {
     /// the app buffer in the last present or commit, and those it replaced, with the serial that replaced them
     live: Option<(i32, u32)>,
     retiring: Vec<(i32, u32, u32)>,
+    /// (dp4-miss) the running transition's commits: how they landed ([`StackStats`])
+    stack: StackLatch,
+}
+
+/// (dp4-miss) A transition's commits as the display showed them: the frame the last one landed at, and the one in
+/// flight (its index in the transition, how long after the frame report it was issued, whether it cleaned).
+#[derive(Default)]
+struct StackLatch {
+    seq: u32,
+    landed: Option<u64>,
+    report_ticks: u32,
+    flying: Option<(u32, u32, bool)>,
+    stats: StackStats,
+}
+
+/// (dp4-miss) What the transitions' commits did since the last [`Screen::take_stack_stats`]: vsyncs that showed the
+/// same stack again (a commit landed more than one frame after the one before it: a missed frame), the first such
+/// commit (its index in its transition, the vsyncs it missed, how long after the frame report it was issued (µs),
+/// whether it cleaned), and the longest time from a frame report to the next commit (µs).
+#[derive(Default, Clone, Copy, Debug)]
+pub struct StackStats {
+    pub missed: u32,
+    pub first_miss: Option<(u32, u32, u32, bool)>,
+    pub lag_max_us: u32,
 }
 
 /// (1.26) The front app's buffer as a plane: its chunk (a handle in this process, a screen-sized display buffer), the
@@ -170,6 +195,16 @@ impl Screen {
     /// The display went back to the boot frame buffer since the last call: everything must be drawn again.
     pub fn take_lost(&self) -> bool {
         self.lost.take()
+    }
+
+    /// (dp4-miss) How the transitions' commits landed since the last call.
+    pub fn take_stack_stats(&self) -> StackStats {
+        self.swap
+            .borrow_mut()
+            .as_mut()
+            .map_or_else(StackStats::default, |s| {
+                core::mem::take(&mut s.st.stack.stats)
+            })
     }
 
     /// Time spent waiting for the display since the last call (µs).
@@ -260,6 +295,10 @@ impl Screen {
                     s.st.dirty = None;
                     s.st.stacked = true;
                     s.st.clean_top = true;
+                    s.st.stack = StackLatch {
+                        stats: s.st.stack.stats,
+                        ..StackLatch::default()
+                    };
                     Ok(())
                 })
                 .is_some()
@@ -382,9 +421,25 @@ impl Swap {
         }
         let t0 = e32::time::fast_counter();
         let r = self.dev.wait_presented(self.st.serial);
-        let us = e32::time::counter_us(t0, e32::time::fast_counter(), e32::time::fast_counter_hz());
+        let hz = e32::time::fast_counter_hz();
+        let us = e32::time::counter_us(t0, e32::time::fast_counter(), hz);
         self.st.wait_us = self.st.wait_us.saturating_add(us);
-        r.map(|_| ())
+        let f = r?;
+        let l = &mut self.st.stack;
+        // the frame report as a fast-counter value (the same clock, in ns; µs first so it can't overflow)
+        l.report_ticks = (f.i_time_ns / 1000 * u64::from(hz) / 1_000_000) as u32;
+        if let Some((seq, lag, cleaned)) = l.flying.take() {
+            // f.i_frame: the frame that reported it (a later one if we came after that frame had passed)
+            if let Some(prev) = l.landed {
+                let extra = f.i_frame.saturating_sub(prev).saturating_sub(1) as u32;
+                if extra > 0 {
+                    l.stats.missed += extra;
+                    l.stats.first_miss.get_or_insert((seq, extra, lag, cleaned));
+                }
+            }
+            l.landed = Some(f.i_frame);
+        }
+        Ok(())
     }
 
     /// Before this frame's first pixel: the back buffer free and as the front one (less `cover`, about to be drawn).
@@ -577,7 +632,6 @@ impl Swap {
         if !self.st.stacked {
             return Ok(());
         }
-        self.settle()?;
         let mut c = TNeoDisplayCommit {
             i_count: planes.len().min(MAX_PLANES) as u32,
             ..TNeoDisplayCommit::default()
@@ -616,7 +670,33 @@ impl Swap {
             };
         }
         let count = c.i_count as usize;
-        let serial = self.raw_commit(&c.i_planes[..count])?;
+        let cleans = c.i_planes[..count].iter().any(|p| p.i_clean.i_width > 0);
+        // (dp4-miss) a clean costs ms: done while the last commit is still in flight (the driver cleans, then answers
+        // KErrNotReady), so the commit after the frame report only writes registers before the next latch
+        let serial = match cleans.then(|| self.raw_commit(&c.i_planes[..count])) {
+            Some(Ok(serial)) => {
+                self.settle()?; // nothing was in flight: the last commit's landing is counted (no wait)
+                serial
+            }
+            Some(Err(e)) if e != KERR_NOT_READY => return Err(e),
+            _ => {
+                for p in &mut c.i_planes[..count] {
+                    p.i_clean = TNeoDisplayRect::default();
+                }
+                self.settle()?;
+                self.raw_commit(&c.i_planes[..count])?
+            }
+        };
+        let hz = e32::time::fast_counter_hz();
+        let l = &mut self.st.stack;
+        let lag = if l.landed.is_some() {
+            e32::time::counter_us(l.report_ticks, e32::time::fast_counter(), hz)
+        } else {
+            0 // the transition's first commit: no frame report to be late after
+        };
+        l.stats.lag_max_us = l.stats.lag_max_us.max(lag);
+        l.flying = Some((l.seq, lag, cleans));
+        l.seq += 1;
         self.shown(serial, None);
         self.st.clean_top = false;
         Ok(())

@@ -268,6 +268,7 @@ fn main() -> i32 {
             // the last frame's drawing goes on screen at the next frame boundary (NeoDisplay; else it is already)
             display.flush();
             perf.wait(display.take_wait_us());
+            perf.stack(display.take_stack_stats());
             // (1.26) app buffers the display no longer shows go back to their apps
             for h in display.take_released() {
                 host.released(h);
@@ -1343,7 +1344,6 @@ fn main() -> i32 {
                 perf.frame(render_us, 0, 0, px);
                 let m = perf.mark();
                 let live = s.step(time::millis());
-                let first = !swipe_on_planes;
                 // (DP4) the neighbour (in the frame now) goes into a display buffer once; then each frame is a stack
                 swipe_on_planes = swipe_on_planes
                     || display
@@ -1352,7 +1352,7 @@ fn main() -> i32 {
                     display.stack(layer::slide_planes(w, h, ui.home_strip(), s.offset).as_slice());
                     let waited = display.take_wait_us();
                     perf.wait(waited);
-                    perf.plane(perf.since(&m).saturating_sub(waited), waited, first);
+                    perf.plane(perf.since(&m).saturating_sub(waited), waited);
                 } else {
                     slide(
                         &old,
@@ -1411,7 +1411,13 @@ fn main() -> i32 {
                         display.stack(layer::fade_planes(w, h, band, e).as_slice());
                         let waited = display.take_wait_us();
                         perf.wait(waited);
-                        perf.plane(perf.since(&m).saturating_sub(waited), waited, first);
+                        perf.plane(perf.since(&m).saturating_sub(waited), waited);
+                        if first {
+                            // (dp4-miss) the fade's clock starts at its first frame on display, not when the screen
+                            // changed: drawing the new screen and its first commit cost a frame or two, which
+                            // otherwise show as a jump at the start
+                            transition = Some(Transition::new(time::millis(), TRANSITION_MS));
+                        }
                     } else {
                         fade((&old, &frame), app, band, e, (w, h), &mut rows, &display);
                         perf.layer(perf.since(&m));
