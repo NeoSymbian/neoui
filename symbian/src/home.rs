@@ -56,7 +56,7 @@ impl Host {
         if app.keyboard != 0 {
             return;
         }
-        let Some(surface) = app.surface.as_ref() else {
+        let Some(surface) = app.pixels() else {
             return;
         };
         let (key, stride) = (app.key, self.body.w as usize);

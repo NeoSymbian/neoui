@@ -7,8 +7,10 @@
 //!
 //! The rest of the shell draws as it always did, by rectangles (`blit`, `blit_to`); the buffer it draws into is brought
 //! up to date with the one on display first (the rectangles the last frame drew, "buffer age"), and [`Screen::flush`]
-//! presents it.
+//! presents it. With protocol 1.26 the front app's own buffer can be a plane over the shell's ([`Screen::set_app`]):
+//! scanned out with no copy, and given back once a later frame without it is on screen ([`Screen::take_released`]).
 
+use alloc::vec::Vec;
 use core::cell::RefCell;
 use e32::display::{Display, DisplayBuffer, NeoDisplay};
 use e32::dprintln;
@@ -19,7 +21,6 @@ use neoui_render::layer::Plane;
 /// move it there at the next e32 bump (one e32 rev across SYSSTART's pins).
 const COMMIT: i32 = 7;
 const CAP_PLANES: u32 = 0x8;
-const PLANE_CLEAN: u32 = 0x2;
 const MAX_PLANES: usize = 4;
 
 #[repr(C)]
@@ -32,6 +33,7 @@ struct TNeoDisplayPlane {
     i_y: i32,
     i_alpha: u32,
     i_flags: u32,
+    i_clean: TNeoDisplayRect,
 }
 
 #[repr(C)]
@@ -49,6 +51,15 @@ fn union(a: Option<Span>, b: Span) -> Span {
     a.map_or(b, |a| {
         (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3))
     })
+}
+
+fn rect((x0, y0, x1, y1): Span) -> TNeoDisplayRect {
+    TNeoDisplayRect {
+        i_x: x0 as i32,
+        i_y: y0 as i32,
+        i_width: (x1 - x0) as i32,
+        i_height: (y1 - y0) as i32,
+    }
 }
 
 fn covers(outer: Span, inner: Span) -> bool {
@@ -83,6 +94,23 @@ struct State {
     clean_top: bool,
     /// time spent waiting for the display (µs, since the last `take_wait_us`)
     wait_us: u32,
+    /// (1.26) the front app's buffer to show over the shell's from the next flush (imported: its display id), and
+    /// whether that changed since the last flush
+    app: Option<(AppLayer, u32)>,
+    app_dirty: bool,
+    /// the app buffer in the last present or commit, and those it replaced, with the serial that replaced them
+    live: Option<(i32, u32)>,
+    retiring: Vec<(i32, u32, u32)>,
+}
+
+/// (1.26) The front app's buffer as a plane: its chunk (a handle in this process, a screen-sized display buffer), the
+/// crop `(w, h)` from its first pixel, where it goes, and what the app wrote into it since it was last shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AppLayer {
+    pub handle: i32,
+    pub size: (usize, usize),
+    pub at: (usize, usize),
+    pub clean: (usize, usize, usize, usize),
 }
 
 pub struct Screen {
@@ -223,6 +251,7 @@ impl Screen {
             && self
                 .with(|s| {
                     s.unstack(true)?;
+                    s.drop_app();
                     s.begin((0, 0, s.width(), s.height()))?;
                     let stride = s.stride;
                     fill(s.back(), stride);
@@ -258,6 +287,44 @@ impl Screen {
     /// The transition is over: the incoming screen alone (`keep`), or the one that was on display.
     pub fn unstack(&self, keep: bool) {
         self.with(|s| s.unstack(keep));
+    }
+
+    /// A buffer the display can scan out (screen-sized, physically contiguous, cached) for an app: the chunk, mapped
+    /// here. The driver forgets it at once; [`Self::set_app`] imports it while it is shown. `None` without NeoDisplay
+    /// or its memory.
+    pub fn alloc_shared(&self) -> Option<DisplayBuffer> {
+        let mut g = self.swap.borrow_mut();
+        let s = g.as_mut().filter(|s| s.planes)?;
+        let b = s.dev.alloc().ok()?;
+        let _ = s.dev.free(b.id); // the chunk stays: our handle (and the app's) keep it
+        Some(b)
+    }
+
+    /// (1.26) Show `layer` over the shell's buffer from the next flush on, or nothing (`None`). `false` if the display
+    /// can't take it (the caller copies the app's pixels instead).
+    pub fn set_app(&self, layer: Option<AppLayer>) -> bool {
+        self.with(|s| s.set_app(layer)).unwrap_or(false)
+    }
+
+    /// The app buffer shown over the shell's (or about to be), by handle.
+    pub fn app_handle(&self) -> Option<i32> {
+        self.swap
+            .borrow()
+            .as_ref()
+            .and_then(|s| s.st.app.map(|(l, _)| l.handle))
+    }
+
+    /// (1.26) App buffers wait to go back (poll [`Self::take_released`] at the next frame).
+    pub fn releasing(&self) -> bool {
+        self.swap
+            .borrow()
+            .as_ref()
+            .is_some_and(|s| !s.st.retiring.is_empty())
+    }
+
+    /// (1.26) App buffers no longer on screen (by handle) since the last call.
+    pub fn take_released(&self) -> Vec<i32> {
+        self.with(|s| s.released()).unwrap_or_default()
     }
 }
 
@@ -345,27 +412,165 @@ impl Swap {
     }
 
     fn present(&mut self, buf: usize, (x0, y0, x1, y1): Span) -> Result<(), i32> {
-        let damage = TNeoDisplayRect {
-            i_x: x0 as i32,
-            i_y: y0 as i32,
-            i_width: (x1 - x0) as i32,
-            i_height: (y1 - y0) as i32,
-        };
-        self.st.serial = self.dev.present(self.bufs[buf].id, damage)?;
+        let serial = self
+            .dev
+            .present(self.bufs[buf].id, rect((x0, y0, x1, y1)))?;
+        self.shown(serial, None);
         Ok(())
     }
 
+    /// A present or commit went out with `live` (the app buffer in it, if any): an app buffer it no longer shows goes
+    /// back once that is on screen.
+    fn shown(&mut self, serial: u32, live: Option<(i32, u32)>) {
+        self.st.serial = serial;
+        if let Some((h, id)) = self.st.live
+            && Some((h, id)) != live
+        {
+            self.st.retiring.push((h, id, serial));
+        }
+        self.st.live = live;
+    }
+
+    fn drop_app(&mut self) {
+        if self.st.app.is_some() {
+            dprintln!("neoui: app plane off");
+        }
+        self.forget_app();
+    }
+
+    /// The app layer goes; its import with it unless a frame on display still shows it (retired then).
+    fn forget_app(&mut self) {
+        if let Some((_, id)) = self.st.app.take()
+            && self.st.live.is_none_or(|(_, live)| live != id)
+        {
+            let _ = self.dev.free(id); // imported, never shown
+        }
+        self.st.app_dirty = true;
+    }
+
+    fn set_app(&mut self, layer: Option<AppLayer>) -> Result<bool, i32> {
+        let Some(l) = layer else {
+            if self.st.app.is_some() {
+                self.drop_app();
+            }
+            return Ok(true);
+        };
+        let (w, h) = (self.width(), self.height());
+        if !self.planes
+            || self.st.stacked
+            || l.size.0 == 0
+            || l.size.1 == 0
+            || l.at.0 + l.size.0 > w
+            || l.at.1 + l.size.1 > h
+        {
+            return Ok(false);
+        }
+        // the same buffer again (a new crop or damage): its id stands
+        let id = match self.st.app {
+            Some((old, id)) if old.handle == l.handle => id,
+            _ => {
+                let Ok(id) = self.dev.import(l.handle, 0, (self.stride * 4) as u32) else {
+                    return Ok(false);
+                };
+                self.forget_app();
+                id
+            }
+        };
+        if self.st.app.map(|(old, _)| old) != Some(l) {
+            if self.st.app.is_none() {
+                dprintln!("neoui: app buffer on a plane (no copy)");
+            }
+            self.st.app = Some((l, id));
+            self.st.app_dirty = true;
+        }
+        Ok(true)
+    }
+
+    fn released(&mut self) -> Result<Vec<i32>, i32> {
+        if self.st.retiring.is_empty() {
+            return Ok(Vec::new());
+        }
+        let on_screen = self.dev.frame()?.i_serial;
+        let mut out = Vec::new();
+        let dev = &self.dev;
+        self.st.retiring.retain(|&(h, id, serial)| {
+            // off screen once a later frame is; freed then (the driver refuses while it still shows it)
+            let gone = on_screen != 0
+                && (on_screen.wrapping_sub(serial) as i32) >= 0
+                && dev.free(id).is_ok();
+            if gone {
+                out.push(h);
+            }
+            !gone
+        });
+        Ok(out)
+    }
+
     fn flush(&mut self) -> Result<(), i32> {
-        if !core::mem::take(&mut self.st.began) {
+        let app_changed = core::mem::take(&mut self.st.app_dirty);
+        let began = core::mem::take(&mut self.st.began);
+        if self.st.stacked || (!began && !app_changed) {
             return Ok(());
         }
-        let back = 1 - self.st.front;
-        if let Some(r) = self.st.dirty.take() {
-            self.present(back, r)?;
-            self.st.front = back;
+        if !began {
+            self.settle()?; // only the app's plane changed: the shell's buffer on display again
         }
-        self.st.stale = self.st.drawn.take();
+        let (w, h) = (self.width(), self.height());
+        let back = 1 - self.st.front;
+        let (buf, clean) = match self.st.dirty.take() {
+            Some(r) if began => (back, Some(r)),
+            _ => (self.st.front, None),
+        };
+        match self.st.app {
+            Some((l, id)) => {
+                let shell = TNeoDisplayPlane {
+                    i_buffer: self.bufs[buf].id,
+                    i_format: d::FORMAT_XRGB8888,
+                    i_src: rect((0, 0, w, h)),
+                    i_alpha: 255,
+                    i_clean: clean.map(rect).unwrap_or_default(),
+                    ..TNeoDisplayPlane::default()
+                };
+                let app = TNeoDisplayPlane {
+                    i_buffer: id,
+                    i_format: d::FORMAT_XRGB8888,
+                    i_src: rect((0, 0, l.size.0, l.size.1)),
+                    i_x: l.at.0 as i32,
+                    i_y: l.at.1 as i32,
+                    i_alpha: 255,
+                    i_clean: rect(l.clean),
+                    ..TNeoDisplayPlane::default()
+                };
+                let serial = self.raw_commit(&[shell, app])?;
+                self.shown(serial, Some((l.handle, id)));
+                // later flushes of the same buffer clean nothing more of it
+                if let Some((l, _)) = self.st.app.as_mut() {
+                    l.clean = (0, 0, 0, 0);
+                }
+            }
+            None => self.present(buf, clean.unwrap_or((0, 0, w, h)))?,
+        }
+        if buf == back {
+            self.st.front = back;
+            self.st.stale = self.st.drawn.take();
+        }
         Ok(())
+    }
+
+    fn raw_commit(&mut self, planes: &[TNeoDisplayPlane]) -> Result<u32, i32> {
+        let mut c = TNeoDisplayCommit {
+            i_count: planes.len().min(MAX_PLANES) as u32,
+            ..TNeoDisplayCommit::default()
+        };
+        c.i_planes[..planes.len().min(MAX_PLANES)]
+            .copy_from_slice(&planes[..planes.len().min(MAX_PLANES)]);
+        // SAFETY: COMMIT takes a TNeoDisplayCommit (in/out), alive for the synchronous call.
+        let r = unsafe {
+            self.dev
+                .channel()
+                .control(COMMIT, (&raw mut c).cast(), core::ptr::null_mut())
+        };
+        if r < 0 { Err(r) } else { Ok(c.i_serial) }
     }
 
     fn commit(&mut self, planes: &[Plane]) -> Result<(), i32> {
@@ -395,24 +600,24 @@ impl Swap {
                 i_x: p.x,
                 i_y: p.y,
                 i_alpha: u32::from(p.alpha),
-                i_flags: if p.top && self.st.clean_top {
-                    PLANE_CLEAN
+                i_flags: 0,
+                // the crops shown are what the CPU wrote (stack_begin/stack_redraw); the rest is cleaned when the
+                // top is presented alone
+                i_clean: if p.top && self.st.clean_top {
+                    rect((
+                        p.src.x as usize,
+                        p.src.y as usize,
+                        p.src.x as usize + p.src.w as usize,
+                        p.src.y as usize + p.src.h as usize,
+                    ))
                 } else {
-                    0
+                    TNeoDisplayRect::default()
                 },
             };
         }
-        // SAFETY: COMMIT takes a TNeoDisplayCommit (in/out), alive for the synchronous call.
-        let r = unsafe {
-            self.dev
-                .channel()
-                .control(COMMIT, (&raw mut c).cast(), core::ptr::null_mut())
-        };
-        if r < 0 {
-            return Err(r);
-        }
-        self.st.serial = c.i_serial;
-        // the crops shown are clean; the rest of the top layer is cleaned when it is presented alone
+        let count = c.i_count as usize;
+        let serial = self.raw_commit(&c.i_planes[..count])?;
+        self.shown(serial, None);
         self.st.clean_top = false;
         Ok(())
     }

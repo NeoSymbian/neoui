@@ -30,6 +30,7 @@ mod sound;
 mod usb_debug;
 mod wifi;
 
+use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -84,13 +85,13 @@ fn now_ms() -> u64 {
 }
 
 fn main() -> i32 {
-    let display = match Screen::open() {
+    let display = Rc::new(match Screen::open() {
         Ok(d) => d,
         Err(e) => {
             dprintln!("neoui: no 32-bit display ({})", e);
             return e;
         }
-    };
+    });
     dprintln!(
         "neoui: display {}x{}, stride {}",
         display.width,
@@ -160,6 +161,7 @@ fn main() -> i32 {
     // the shell's design unit (theme.slint: min(w, h) / 360), in 1/256 px
     let dp256 = (w.min(h) * 256 / 360) as u32;
     let mut host = Host::new(
+        display.clone(),
         ui.app_body(),
         h as u32,
         dp256,
@@ -266,6 +268,10 @@ fn main() -> i32 {
             // the last frame's drawing goes on screen at the next frame boundary (NeoDisplay; else it is already)
             display.flush();
             perf.wait(display.take_wait_us());
+            // (1.26) app buffers the display no longer shows go back to their apps
+            for h in display.take_released() {
+                host.released(h);
+            }
             // a dark screen draws nothing: no frame pacing for animations or a pending draw
             let wait = if scr.is_on()
                 && (due
@@ -294,6 +300,8 @@ fn main() -> i32 {
                 (banner_until != 0).then(|| banner_until.saturating_sub(time::millis()) * 1000),
                 host.media_wake_us(time::millis()),
                 host.island_wake_us(time::millis()),
+                // (1.26) an app buffer goes back once the frame without it is on screen
+                display.releasing().then_some(FRAME_US),
             ]
             .into_iter()
             .flatten()
@@ -1267,8 +1275,13 @@ fn main() -> i32 {
                     ms,
                 );
             }
+            host.take_present(); // (1.26) the front app's newest buffer is its picture now
             let fading =
                 transition.is_some() || swipe.is_some() || close_drag.is_some() || peek.is_some();
+            if fading && display.app_handle().is_some() {
+                display.set_app(None); // (DP4b) the shell animates the app's pixels itself, then copies them whole
+                host.refresh = true;
+            }
             let (px, damage, render_us, mut copy_us) =
                 present(&mut ui, &mut frame, &display, &perf, !fading);
             keyboard::after_frame(&mut ui, &mut host);
@@ -1412,11 +1425,26 @@ fn main() -> i32 {
                     }
                     let m = perf.mark();
                     let covered = power_menu || phone_modal || ui.overlay_open();
+                    // (DP4b) the app's buffer is a plane over the shell's only with nothing of the shell's over it
+                    let over_app = ui.toast_rect().is_some()
+                        || ui.banner_rect().is_some()
+                        || ui.hud_rect().is_some()
+                        || ui.island_rect().is_some()
+                        || hint.is_some()
+                        || hint_drawn.is_some()
+                        || !touches.is_empty()
+                        || !touches_drawn.is_empty();
                     let app_px = if covered {
                         host.blits.clear(); // the overlay covers the app; it is copied whole when it closes
+                        if display.app_handle().is_some() {
+                            // the app's plane goes: the shell's buffer under it is stale (never copied into)
+                            display.set_app(None);
+                            display.blit(&frame, w, 0, 0, w, h);
+                            host.refresh = true;
+                        }
                         0
                     } else {
-                        compose(&mut host, &damage, &display)
+                        compose(&mut host, &damage, &display, !over_app)
                     };
                     // the toast lies over the app's body: put it back over what was composed; it's on screen now
                     if !covered && let Some(r) = ui.toast_rect() {
@@ -1517,7 +1545,7 @@ fn poll_now<F: Future>(mut f: Pin<&mut F>) -> Option<F::Output> {
 /// The front app's surface: its pixels (`body.w` per row) and the screen rectangle they show in.
 fn front_surface(host: &Host) -> Option<(&[u32], usize, Rect)> {
     let body = host.body;
-    let surface = host.front()?.surface.as_ref()?;
+    let surface = host.front()?.pixels()?;
     // SAFETY: the chunk is `body.w * surface_rows * 4` bytes, committed at creation and mapped here; the app only
     // writes pixels.
     let src = unsafe {
@@ -1851,16 +1879,24 @@ fn contains(r: &Rect, x: i32, y: i32) -> bool {
 }
 
 /// Put the foreground app's surface over the shell's body (less the open keyboard): all of it when the shell drew
-/// under it, else the rectangles the app reported.
-fn compose(host: &mut Host, shell_damage: &Damage, display: &Screen) -> usize {
+/// under it, else the rectangles the app reported. (DP4b) With `scan` (nothing of the shell's over the app), an app
+/// buffer the display can scan out becomes a plane over the shell's instead: nothing is copied.
+fn compose(host: &mut Host, shell_damage: &Damage, display: &Screen, scan: bool) -> usize {
     let blits = core::mem::take(&mut host.blits);
     let body = host.surface_rect();
     let rows = host.surface_rows();
     let area = host.app_area();
     // the visible part of the surface, in surface coordinates
     let shown = Rect::new(0, 0, area.w, area.h);
-    let refresh = core::mem::take(&mut host.refresh);
-    let Some(surface) = host.front().and_then(|a| a.surface.as_ref()) else {
+    let mut refresh = core::mem::take(&mut host.refresh);
+    if scan && host.scan_front(area) {
+        return 0;
+    }
+    if display.app_handle().is_some() {
+        display.set_app(None); // the shell's buffer never got the app's pixels: all of them now
+        refresh = true;
+    }
+    let Some(surface) = host.front().and_then(|a| a.pixels()) else {
         return 0;
     };
     let bw = body.w as usize;

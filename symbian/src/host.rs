@@ -12,12 +12,15 @@
 //! Launcher apps start hidden behind the shell grid; ENTRY data outlives their process, and FRONT switches
 //! between that grid and their surface. A tile tap queues Entry even before the restarted app connects.
 
+use crate::scanout::{AppLayer, Screen};
 use crate::settings::{self, Settings};
 use alloc::collections::VecDeque;
+use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::ops::ControlFlow;
 use e32::chunk::Chunk;
+use e32::display::DisplayBuffer;
 use e32::dprintln;
 use e32::fs::SharedFile;
 use e32::process::Process;
@@ -139,6 +142,13 @@ pub struct App {
     minor: u8,
     pub process: Process,
     pub surface: Option<Chunk>,
+    /// (1.26) Its buffers (`SURFACE_BUFFERS`; empty: it draws into `surface`), the one that is its picture now, the
+    /// one it presented that no frame showed yet (with its damage), and what it wrote into each since the display
+    /// last scanned it out (cleaned then).
+    bufs: Vec<Buf>,
+    shown_buf: Option<u8>,
+    presented: Option<(u8, Rect)>,
+    unclean: [Option<Rect>; 3],
     /// The app's outstanding `NEXT_EVENT`, if any.
     waiting: Option<Message>,
     queue: VecDeque<AppEvent>,
@@ -167,7 +177,61 @@ pub struct App {
     result: Option<SharedFile>,
 }
 
+/// (1.26) An app buffer: scanned out from where it is (a display buffer), or only copied.
+enum Buf {
+    Plain(Chunk),
+    Scan(DisplayBuffer),
+}
+
+impl Buf {
+    fn chunk(&self) -> &Chunk {
+        match self {
+            Buf::Plain(c) => c,
+            Buf::Scan(b) => b.chunk(),
+        }
+    }
+}
+
+fn union(a: Option<Rect>, b: Rect) -> Rect {
+    a.map_or(b, |a| a.union(&b))
+}
+
 impl App {
+    /// Its picture now: the buffer it last presented (1.26), or its surface.
+    pub fn pixels(&self) -> Option<&Chunk> {
+        match self.shown_buf {
+            Some(i) => self.bufs.get(usize::from(i)).map(Buf::chunk),
+            None => self.surface.as_ref(),
+        }
+    }
+
+    /// (1.26) Its picture as a plane: the handle of the shown buffer when the display can scan it out.
+    fn scanout(&self) -> Option<i32> {
+        match self.bufs.get(usize::from(self.shown_buf?))? {
+            Buf::Scan(b) => Some(b.chunk().handle()),
+            Buf::Plain(_) => None,
+        }
+    }
+
+    /// (1.26) Buffer `i` is its picture now: the one it replaces goes back, unless the display still scans it out
+    /// (`scanned`, the plane's handle; it goes back once off screen, [`Host::released`]).
+    fn show(&mut self, i: u8, scanned: Option<i32>) {
+        if let Some(prev) = self.shown_buf.replace(i)
+            && prev != i
+            && self.bufs.get(usize::from(prev)).map(|b| b.chunk().handle()) != scanned
+        {
+            self.send(AppEvent::Released { index: prev });
+        }
+    }
+
+    /// Back to the surface (or nothing): its buffers go.
+    fn drop_buffers(&mut self) {
+        self.bufs.clear();
+        self.shown_buf = None;
+        self.presented = None;
+        self.unclean = [None; 3];
+    }
+
     fn send(&mut self, e: AppEvent) {
         // an older decoder refuses a newer event, and its app ends
         if self.minor < e.needs_minor() {
@@ -245,6 +309,8 @@ impl App {
 }
 
 pub struct Host {
+    /// The screen (1.26: app buffers the display scans out).
+    display: Rc<Screen>,
     /// Where app surfaces go on the screen (the shell's body on an app screen).
     pub body: Rect,
     /// The whole screen's height: a full-screen page's surface (surfaces are allocated this tall).
@@ -351,6 +417,7 @@ pub struct Host {
 
 impl Host {
     pub fn new(
+        display: Rc<Screen>,
         body: Rect,
         screen_h: u32,
         dp256: u32,
@@ -358,6 +425,7 @@ impl Host {
         settings: Settings,
     ) -> Self {
         Self {
+            display,
             body,
             screen_h,
             peek: false,
@@ -775,6 +843,82 @@ impl Host {
         }
     }
 
+    /// (1.26) The front app's newest `PRESENT` becomes its picture: its damage is shown like `DAMAGE`'s. Call once
+    /// per server frame, before drawing.
+    pub fn take_present(&mut self) {
+        let scanned = self.display.app_handle();
+        let Some(key) = self.front else { return };
+        let Some(app) = self.apps.find_mut(|a| a.key == key && a.quit_at.is_none()) else {
+            return;
+        };
+        let Some((i, damage)) = app.presented.take() else {
+            return;
+        };
+        let first = app.shown_buf.is_none();
+        app.show(i, scanned);
+        self.blits.push(damage);
+        self.refresh |= first;
+    }
+
+    /// (1.26) The display no longer shows the app buffer `handle` (`Screen::take_released`): it goes back to its
+    /// app unless it is that app's picture again.
+    pub fn released(&mut self, handle: i32) {
+        let Some(app) = self
+            .apps
+            .find_mut(|a| a.bufs.iter().any(|b| b.chunk().handle() == handle))
+        else {
+            return; // its app went
+        };
+        let Some(i) = app.bufs.iter().position(|b| b.chunk().handle() == handle) else {
+            return;
+        };
+        let i = i as u8;
+        if app.shown_buf != Some(i) && app.presented.map(|(p, _)| p) != Some(i) {
+            app.send(AppEvent::Released { index: i });
+        }
+    }
+
+    /// (1.26) The front app's picture as a plane over `area` (screen coordinates; its buffer's row 0 shows at
+    /// `area.y`), if it has one the display can scan out: on the display from the next flush, with no copy. `false`:
+    /// copy it.
+    pub fn scan_front(&mut self, area: Rect) -> bool {
+        let Some(key) = self.front else { return false };
+        let Some(app) = self.apps.find_mut(|a| a.key == key && a.quit_at.is_none()) else {
+            return false;
+        };
+        let (Some(handle), Some(i)) = (app.scanout(), app.shown_buf) else {
+            return false;
+        };
+        let full = Rect::new(0, 0, area.w, area.h);
+        let clean =
+            app.unclean[usize::from(i)].map_or(Rect::new(0, 0, 0, 0), |r| r.intersection(&full));
+        let span = |r: Rect| {
+            (
+                r.x.max(0) as usize,
+                r.y.max(0) as usize,
+                (r.x.max(0) as usize + r.w as usize),
+                (r.y.max(0) as usize + r.h as usize),
+            )
+        };
+        let layer = AppLayer {
+            handle,
+            size: (area.w as usize, area.h as usize),
+            at: (area.x.max(0) as usize, area.y.max(0) as usize),
+            clean: if clean.is_empty() {
+                (0, 0, 0, 0)
+            } else {
+                span(clean)
+            },
+        };
+        if !self.display.set_app(Some(layer)) {
+            return false;
+        }
+        // shortcut: the rows below `area` (the keyboard's) stay unclean until shown; they are cleaned with the next
+        // damage that reaches them, or by the copy path (the CPU reads them coherently)
+        app.unclean[usize::from(i)] = None;
+        true
+    }
+
     /// Tells each app watching a changed setting (`AppEvent::Settings`). Call once per frame.
     pub fn deliver_settings(&mut self) {
         let (sessions, seq) = self.settings.take_notifications();
@@ -789,7 +933,7 @@ impl Host {
     pub fn front(&self) -> Option<&App> {
         let key = self.front?;
         self.apps
-            .find(|a| a.key == key && a.quit_at.is_none() && a.surface.is_some())
+            .find(|a| a.key == key && a.quit_at.is_none() && a.pixels().is_some())
     }
 
     /// Whether the front app asks for the screen to stay on (a video playing).
@@ -886,9 +1030,13 @@ impl Host {
             return;
         }
         self.take_thumb(); // (G3) before its frame is released below
+        let scanned = self.display.app_handle();
         if let Some(old) = self.front.take()
             && let Some(app) = self.apps.find_mut(|a| a.key == old && a.quit_at.is_none())
         {
+            if let Some((i, _)) = app.presented.take() {
+                app.show(i, scanned);
+            }
             app.send(AppEvent::Visible(false));
         }
         self.blits.clear();
@@ -988,6 +1136,10 @@ impl Host {
                     minor: 0,
                     process,
                     surface: None,
+                    bufs: Vec::new(),
+                    shown_buf: None,
+                    presented: None,
+                    unclean: [None; 3],
                     waiting: None,
                     // A launcher (like a resident) starts hidden, even if its grid is selected.
                     queue: VecDeque::from([AppEvent::Visible(self.front == Some(key))]),
@@ -1560,6 +1712,7 @@ impl Service for Host {
             return m.complete(err::KERR_NOT_SUPPORTED);
         }
         let (body, dp256, keyboard_h, front) = (self.body, self.dp256, self.keyboard_h, self.front);
+        let display = self.display.clone();
         let header = self.compat_header();
         let screen_h = self.screen_h;
         let Some(app) = self.apps.find_mut(|a| a.session == Some(*id)) else {
@@ -1589,9 +1742,104 @@ impl Service for Host {
                     }
                     dprintln!("neoui: app {} surface {}x{}", app.key, body.w, body.h);
                 }
+                if !app.bufs.is_empty() {
+                    app.drop_buffers(); // back from 1.26 buffers: the app draws whole again
+                    self.refresh = true;
+                }
                 let h = app.surface.as_ref().map_or(0, Chunk::handle);
                 m.complete_with_handle(h);
             }
+            proto::SURFACE_BUFFERS => {
+                let (count, format, index) = (m.int(0), m.int(1), m.int(2));
+                if !(2..=3).contains(&count)
+                    || format != proto::BUFFER_XRGB8888
+                    || !(0..count).contains(&index)
+                {
+                    return m.complete(kerr::ARGUMENT);
+                }
+                if app.bufs.len() != count as usize {
+                    if index != 0 {
+                        return m.complete(kerr::ARGUMENT); // buffer 0 first: it makes them
+                    }
+                    app.drop_buffers();
+                    let size = body.w as usize * screen_h as usize * 4;
+                    // the display scans out only whole screen-wide rows
+                    let scan = body.w as usize == display.width;
+                    // shortcut: all display buffers or none (~9 MB of contiguous RAM each on the phone); share a
+                    // pool when apps run out of it
+                    let mut bufs: Vec<Buf> = Vec::new();
+                    if scan {
+                        for _ in 0..count {
+                            match display.alloc_shared() {
+                                Some(b) if b.stride == body.w as usize * 4 && b.size >= size => {
+                                    bufs.push(Buf::Scan(b));
+                                }
+                                _ => break,
+                            }
+                        }
+                    }
+                    if bufs.len() != count as usize {
+                        bufs.clear();
+                        for _ in 0..count {
+                            match Chunk::create_global(size) {
+                                Ok(c) => bufs.push(Buf::Plain(c)),
+                                Err(e) => return m.complete(e),
+                            }
+                        }
+                    }
+                    let scanned = matches!(bufs[0], Buf::Scan(_));
+                    dprintln!(
+                        "neoui: app {} {} buffers {}x{} ({})",
+                        app.key,
+                        count,
+                        body.w,
+                        body.h,
+                        if scanned { "scanned out" } else { "copied" }
+                    );
+                    app.bufs = bufs;
+                    app.surface = None; // the buffers are its pixels now
+                }
+                let h = app.bufs[index as usize].chunk().handle();
+                m.complete_with_handle(h);
+            }
+            proto::PRESENT => {
+                let i = m.int(0);
+                if !(0..app.bufs.len() as i32).contains(&i)
+                    || app.shown_buf == Some(i as u8)
+                    || app.presented.map(|(p, _)| i32::from(p)) == Some(i)
+                {
+                    return m.complete(kerr::ARGUMENT); // not one of its buffers, or one the server holds
+                }
+                let i = i as u8;
+                let (xy, wh) = (m.int(1) as u32, m.int(2) as u32);
+                let all = Rect::new(0, 0, body.w, screen_h);
+                let damage = Rect::new(
+                    (xy & 0xffff) as i32,
+                    (xy >> 16) as i32,
+                    wh & 0xffff,
+                    wh >> 16,
+                )
+                .intersection(&all);
+                if !damage.is_empty() {
+                    app.unclean[usize::from(i)] = Some(union(app.unclean[usize::from(i)], damage));
+                }
+                if front == Some(app.key) {
+                    // shown at the next frame; one presented since (and never shown) goes back at once
+                    let d = match app.presented.take() {
+                        Some((j, d)) => {
+                            app.send(AppEvent::Released { index: j });
+                            union(Some(d), damage)
+                        }
+                        None => damage,
+                    };
+                    app.presented = Some((i, d));
+                } else {
+                    // a background app's picture shows (whole) when it comes back
+                    app.show(i, display.app_handle());
+                }
+                m.complete(0);
+            }
+            proto::VIDEO_PLANE => m.complete(err::KERR_NOT_SUPPORTED), // reserved (1.26)
             proto::DAMAGE => {
                 // a background app's drawing shows when it comes back (the whole surface is shown then)
                 if front == Some(app.key) {

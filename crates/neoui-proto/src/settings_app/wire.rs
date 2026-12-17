@@ -769,8 +769,8 @@ impl Features {
             ipc::ACTION_UPDATE_HOLD,       // store ST13
             ipc::ACTION_UPDATE_RELEASE,
         ]),
-        // every built opcode: 1–10, 13–30, 32, 33 (TP3), 34, 37 (TP7), 40–46 (11/12 are retired, 31, 35, 36, 38, 39
-        // reserved)
+        // every built opcode: 1–10, 13–30, 32, 33 (TP3), 34, 37 (TP7), 40–46, 48–49 (DP4) (11/12 are retired, 31,
+        // 35, 36, 38, 39, 50 reserved)
         opcodes: (((1u64 << 31) - 1) & !1 & !(1 << 11) & !(1 << 12))
             | bits(&[
                 ipc::NOTIFY_CLEAR,
@@ -784,6 +784,8 @@ impl Features {
                 ipc::MEDIA,
                 ipc::TILE,
                 ipc::WIDGET,
+                ipc::SURFACE_BUFFERS,
+                ipc::PRESENT,
             ]),
     };
 
