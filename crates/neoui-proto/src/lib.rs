@@ -252,6 +252,16 @@ pub fn shift_rows<T: Copy>(buf: &mut [T], stride: usize, list: Rect, dy: i32) {
         return;
     }
     let row = |y: usize| (y0 + y) * stride + x;
+    if w == stride {
+        // (GX8 round 3) whole lines are one block: one memmove instead of one per row
+        let (from, to) = if dy < 0 {
+            (row(n), row(0))
+        } else {
+            (row(0), row(n))
+        };
+        buf.copy_within(from..from + (h - n) * stride, to);
+        return;
+    }
     if dy < 0 {
         for y in 0..h - n {
             buf.copy_within(row(y + n)..row(y + n) + w, row(y));
@@ -388,6 +398,29 @@ mod tests {
         assert_eq!(buf, before);
         assert_eq!(exposed(list, -3), 1..4);
         assert_eq!(exposed(list, 0), 1..1);
+    }
+
+    #[test]
+    fn a_full_width_shift_moves_the_same_rows_as_row_by_row() {
+        // the list as wide as the buffer (one block move) against the same rows moved one by one
+        let list = Rect::new(0, 1, 3, 4);
+        for dy in [-3, -1, 1, 2, 4] {
+            let before: [u32; 18] = core::array::from_fn(|i| i as u32 * 5 + 1);
+            let mut got = before;
+            shift_rows(&mut got, 3, list, dy);
+            let mut want = before;
+            for (x, w) in [(0, 2), (2, 1)] {
+                let part = Rect::new(x, 1, w, 4);
+                let mut b = before;
+                shift_rows(&mut b, 3, part, dy);
+                for y in 0..6 {
+                    for c in x as usize..(x + w as i32) as usize {
+                        want[y * 3 + c] = b[y * 3 + c];
+                    }
+                }
+            }
+            assert_eq!(got, want, "dy {dy}");
+        }
     }
 
     #[test]

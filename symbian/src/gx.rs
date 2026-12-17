@@ -43,6 +43,36 @@ struct TNeoGpuGemSync {
     i_rows: u32,
 }
 
+/// (GX8) Where a frame's GPU copies spent the CPU's time (µs): cleaning the rows first, building and submitting the
+/// commands, waiting for the fence, cleaning and invalidating the rows after.
+#[derive(Default, Clone, Copy)]
+pub struct GpuTimes {
+    pub clean: u32,
+    pub submit: u32,
+    pub wait: u32,
+    pub inval: u32,
+}
+
+impl GpuTimes {
+    pub fn add(&mut self, o: GpuTimes) {
+        self.clean = self.clean.saturating_add(o.clean);
+        self.submit = self.submit.saturating_add(o.submit);
+        self.wait = self.wait.saturating_add(o.wait);
+        self.inval = self.inval.saturating_add(o.inval);
+    }
+}
+
+fn bound(a: Rect, b: Rect) -> Rect {
+    let (x0, y0) = (a.x.min(b.x), a.y.min(b.y));
+    let (x1, y1) = ((a.x + a.w).max(b.x + b.w), (a.y + a.h).max(b.y + b.h));
+    Rect {
+        x: x0,
+        y: y0,
+        w: x1 - x0,
+        h: y1 - y0,
+    }
+}
+
 /// The probe's fill: 16 pixels at this offset of the scratch buffer.
 const TEST_AT: usize = 64;
 const TEST_ARGB: u32 = 0x0012_3456;
@@ -98,34 +128,53 @@ impl Gx {
         Ok(ScreenBo { handle, surface })
     }
 
-    /// Cache maintenance of the rows of `r` in `b` (one of [`SYNC_CLEAN`], [`SYNC_FLUSH`]).
+    /// Cache maintenance of the rows of `r` in `b` (one of [`SYNC_CLEAN`], [`SYNC_FLUSH`]), one kernel call; a
+    /// rectangle the buffer's width wide takes whole lines (with their padding): one range for the kernel.
     fn sync(&self, b: &ScreenBo, r: Rect, op: u32) -> Result<(), i32> {
+        let s = &b.surface;
+        let bytes = if r.x == 0 && r.w == s.w {
+            s.pitch
+        } else {
+            r.w * 4
+        };
         let mut y = TNeoGpuGemSync {
             i_handle: b.handle,
             i_op: op,
-            i_offset: r.y * b.surface.pitch + r.x * 4,
-            i_stride: b.surface.pitch,
-            i_bytes: r.w * 4,
+            i_offset: r.y * s.pitch + r.x * 4,
+            i_stride: s.pitch,
+            i_bytes: bytes,
             i_rows: r.h,
         };
         // SAFETY: GEM_SYNC takes a TNeoGpuGemSync (in), alive for the synchronous call.
         unsafe { self.gpu.control(GEM_SYNC, &mut y) }.map(|_| ())
     }
 
-    /// Copy each `(from, to)` rectangle pair (same size) of `src` to `dst`, in order, in one submit, and wait for it:
-    /// the time it took on the GPU (µs, submit to fence). `drawn`: the CPU wrote into `dst` since its last present.
+    /// Copy each `(from, to)` rectangle pair (same size) of `src` to `dst`, in order, in one submit, and wait for it.
+    /// `drawn`: the CPU wrote into `dst` since its last present. Cache maintenance covers the box around every `to`
+    /// once (more than the GPU wrote is safe: a clean or clean+invalidate never loses the CPU's writes).
     pub fn copy(
         &mut self,
         src: &ScreenBo,
         dst: &ScreenBo,
         pairs: &[(Rect, Rect)],
         drawn: bool,
-    ) -> Result<u32, i32> {
+    ) -> Result<GpuTimes, i32> {
+        let Some(bound) = pairs.iter().map(|p| p.1).reduce(bound) else {
+            return Ok(GpuTimes::default());
+        };
+        let hz = e32::time::fast_counter_hz();
+        let mut t = GpuTimes::default();
+        let mut at = e32::time::fast_counter();
+        let mut lap = |us: &mut u32| {
+            let now = e32::time::fast_counter();
+            *us = us.saturating_add(e32::time::counter_us(at, now, hz));
+            at = now;
+        };
         if drawn {
-            for &(_, to) in pairs {
-                self.sync(dst, to, SYNC_CLEAN)?;
-            }
+            // the CPU's dirty lines there would be written back over the GPU's pixels later
+            self.sync(dst, bound, SYNC_CLEAN)?;
         }
+        lap(&mut t.clean);
         self.cb.clear();
         for &(from, to) in pairs {
             self.blit
@@ -149,14 +198,14 @@ impl Gx {
                 write: true,
             },
         ];
-        let t0 = e32::time::fast_counter();
         let f = self.sub.submit(self.cb.as_slice(), &bos).map_err(|e| e.0)?;
+        lap(&mut t.submit);
         self.gpu.wait_fence(0, f.0, WAIT_NS)?;
-        let us = e32::time::counter_us(t0, e32::time::fast_counter(), e32::time::fast_counter_hz());
-        for &(_, to) in pairs {
-            self.sync(dst, to, SYNC_FLUSH)?;
-        }
-        Ok(us)
+        lap(&mut t.wait);
+        // after the fence, not before the submit: a line the CPU fetched (or prefetched) meanwhile would be stale
+        self.sync(dst, bound, SYNC_FLUSH)?;
+        lap(&mut t.inval);
+        Ok(t)
     }
 
     /// The probe's fill into the scratch buffer.

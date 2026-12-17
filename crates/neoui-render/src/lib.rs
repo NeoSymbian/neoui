@@ -1463,6 +1463,17 @@ impl Renderer {
     }
 
     pub fn render(&mut self, buf: &mut [u32], stride_px: usize) -> Damage {
+        self.render_with(buf, stride_px, || {})
+    }
+
+    /// [`Self::render`], calling `planned` once the frame's scroll plan is made (a list's pixels shifted in `buf`)
+    /// and before Slint draws: (GX8) the UI server times the two apart.
+    pub fn render_with(
+        &mut self,
+        buf: &mut [u32],
+        stride_px: usize,
+        planned: impl FnOnce(),
+    ) -> Damage {
         slint::platform::update_timers_and_animations();
         self.finish_cancel();
         self.type_into_shell();
@@ -1499,6 +1510,7 @@ impl Renderer {
             ScrollPlan::Shift { list, .. } => Some((*list, dy)),
             _ => None,
         };
+        planned();
         // SAFETY: Xrgb8888 is repr(transparent) over u32, same size/alignment.
         let px = unsafe {
             core::slice::from_raw_parts_mut(buf.as_mut_ptr().cast::<Xrgb8888>(), buf.len())

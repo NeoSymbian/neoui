@@ -3,7 +3,9 @@
 //! second of activity and logged once as `neoui: perf ...`, so the phone's speed can be measured without flooding the
 //! log. Idle seconds log nothing.
 
+use crate::gx::GpuTimes;
 use crate::scanout::StackStats;
+use core::cell::Cell;
 use e32::{dprintln, time};
 
 /// One second's worth of frames.
@@ -44,12 +46,29 @@ pub struct Perf {
     plane_cpu: Stat,
     plane_wait: Stat,
     stack: StackStats,
-    // (GX8) frames whose copies ran on the GPU: the GPU's time (submit to fence, the CPU waits) and the CPU's (render +
-    // copy + app less that wait); `last_cpu` is the last frame's render + copy + app
-    gpu_frames: u32,
-    gpu: Stat,
-    gpu_cpu: Stat,
+    gpu: GpuPerf,
+    // (GX8) the last frame's render + copy + app, the part of its render before Slint drew (the scroll plan: a list's
+    // pixels shifted in the frame), and whether it shifted; they outlive a window's log
     last_cpu: u32,
+    last_plan: Cell<u32>,
+    last_shift: bool,
+}
+
+/// (GX8) Frames whose copies ran on the GPU: its wait, the CPU's parts of the copies ([`GpuTimes`]), the flush (the
+/// present and the driver's clean of what the CPU drew), the render's plan, and the CPU's time per frame (render +
+/// copy + app + flush less the GPU's and the display's waits), over all of them and over the scroll shifts.
+#[derive(Default)]
+struct GpuPerf {
+    frames: u32,
+    shifts: u32,
+    wait: Stat,
+    clean: Stat,
+    submit: Stat,
+    inval: Stat,
+    flush: Stat,
+    plan: Stat,
+    cpu: Stat,
+    shift_cpu: Stat,
 }
 
 /// A point in time on the fast counter.
@@ -75,10 +94,10 @@ impl Perf {
             plane_cpu: Stat::default(),
             plane_wait: Stat::default(),
             stack: StackStats::default(),
-            gpu_frames: 0,
-            gpu: Stat::default(),
-            gpu_cpu: Stat::default(),
+            gpu: GpuPerf::default(),
             last_cpu: 0,
+            last_plan: Cell::new(0),
+            last_shift: false,
         }
     }
 
@@ -147,19 +166,41 @@ impl Perf {
         }
     }
 
-    /// (GX8) The last frame's GPU time (µs; 0: the CPU did all its copies). Call once per frame, after it.
-    pub fn gpu(&mut self, us: u32) {
-        let cpu = core::mem::take(&mut self.last_cpu);
-        if us > 0 {
-            self.gpu_frames += 1;
-            self.gpu.add(us);
-            self.gpu_cpu.add(cpu.saturating_sub(us));
+    /// (GX8) The time from the start of a render to its plan (µs), for [`Self::gpu`].
+    pub fn plan(&self, us: u32) {
+        self.last_plan.set(us);
+    }
+
+    /// (GX8) The last frame's GPU copies (all 0: the CPU did them), its flush and its wait for the display (µs). Call
+    /// once per frame, after it.
+    pub fn gpu(&mut self, t: GpuTimes, flush_us: u32, wait_us: u32) {
+        let cpu = core::mem::take(&mut self.last_cpu)
+            .saturating_add(flush_us)
+            .saturating_sub(t.wait.saturating_add(wait_us));
+        let plan = self.last_plan.take();
+        let shifted = core::mem::take(&mut self.last_shift);
+        if t.wait == 0 {
+            return;
+        }
+        let g = &mut self.gpu;
+        g.frames += 1;
+        g.wait.add(t.wait);
+        g.clean.add(t.clean);
+        g.submit.add(t.submit);
+        g.inval.add(t.inval);
+        g.flush.add(flush_us);
+        g.plan.add(plan);
+        g.cpu.add(cpu);
+        if shifted {
+            g.shifts += 1;
+            g.shift_cpu.add(cpu);
         }
     }
 
     /// Count frames whose render scrolled a list by shifting it (smooth-ui S2d).
     pub fn shifts(&mut self, n: u32) {
         self.shifts += n;
+        self.last_shift = n > 0;
     }
 
     /// Log a window that activity stopped in the middle of (call on every wake-up).
@@ -218,18 +259,43 @@ impl Perf {
             );
         }
         // its own line: the one above is cut at the debug port's 256 bytes
-        if self.gpu_frames > 0 {
-            let g = u64::from(self.gpu_frames);
+        let g = &self.gpu;
+        if g.frames > 0 {
+            let n = u64::from(g.frames);
+            let s = u64::from(g.shifts.max(1));
             dprintln!(
-                "neoui: perf gpu {} frames: gpu avg {} max {} us, cpu avg {} max {} us (render+copy+app less the gpu wait)",
-                self.gpu_frames,
-                self.gpu.sum_us / g,
-                self.gpu.max_us,
-                self.gpu_cpu.sum_us / g,
-                self.gpu_cpu.max_us
+                "neoui: perf gpu {} frames: cpu avg {} max {} us, {} shifted: cpu avg {} max {} us (render+copy+app+flush \
+                 less the gpu and display waits); gpu wait avg {} max {} us",
+                g.frames,
+                g.cpu.sum_us / n,
+                g.cpu.max_us,
+                g.shifts,
+                g.shift_cpu.sum_us / s,
+                g.shift_cpu.max_us,
+                g.wait.sum_us / n,
+                g.wait.max_us
+            );
+            dprintln!(
+                "neoui: perf gpu cpu avg/max us: clean {}/{}, submit {}/{}, inval {}/{}, flush {}/{}, plan {}/{} (the \
+                 list shifted in the frame)",
+                g.clean.sum_us / n,
+                g.clean.max_us,
+                g.submit.sum_us / n,
+                g.submit.max_us,
+                g.inval.sum_us / n,
+                g.inval.max_us,
+                g.flush.sum_us / n,
+                g.flush.max_us,
+                g.plan.sum_us / n,
+                g.plan.max_us
             );
         }
-        let hz = self.hz;
+        let (hz, last_cpu, last_plan, last_shift) = (
+            self.hz,
+            self.last_cpu,
+            self.last_plan.get(),
+            self.last_shift,
+        );
         *self = Self {
             hz,
             started_ms: 0,
@@ -246,10 +312,11 @@ impl Perf {
             plane_cpu: Stat::default(),
             plane_wait: Stat::default(),
             stack: StackStats::default(),
-            gpu_frames: 0,
-            gpu: Stat::default(),
-            gpu_cpu: Stat::default(),
-            last_cpu: 0,
+            gpu: GpuPerf::default(),
+            // the frame that closed the window is counted by the next `gpu`
+            last_cpu,
+            last_plan: Cell::new(last_plan),
+            last_shift,
         };
     }
 }
