@@ -25,6 +25,7 @@ pub mod sys;
 use alloc::boxed::Box;
 use alloc::rc::Rc;
 use alloc::vec;
+use alloc::vec::Vec;
 use core::cell::{Cell, RefCell};
 use core::time::Duration;
 use e32::chunk::Chunk;
@@ -208,6 +209,39 @@ impl RawTarget {
 
 type Scrolled = dyn Fn() -> ((i32, i32), Rect);
 
+/// (1.26) How many buffers an app draws into in turn: one on screen, one waiting for the next frame, one to draw.
+// shortcut: three screen-sized buffers per app (~27 MB on the phone, contiguous when the display scans them out); ask
+// for two when the shell says memory is short
+const BUFFERS: usize = 3;
+
+/// How the app hands its pixels to the server.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    /// Not asked yet (the app wasn't visible).
+    Untried,
+    /// (1.26) Buffers in turn, `PRESENT`ed (the display may scan them out with no copy).
+    Buffers,
+    /// One surface, `DAMAGE`d (a shell before 1.26, or the app writes pixels itself: [`App::raw_target`]).
+    Surface,
+}
+
+/// (1.26) The app's buffers: which the server holds (presented, not released), the newest picture, and per buffer
+/// the rectangle the frames presented since it was last drawn changed (copied over from the newest before drawing)
+/// and what was written into it that no `PRESENT` reported yet.
+struct Buffers {
+    chunks: Vec<Chunk>,
+    held: u8,
+    last: Option<usize>,
+    behind: [Option<Rect>; BUFFERS],
+    unsent: [Option<Rect>; BUFFERS],
+}
+
+fn grow(a: &mut Option<Rect>, r: Rect) {
+    if !r.is_empty() {
+        *a = Some(a.map_or(r, |a| a.union(&r)));
+    }
+}
+
 /// A connected app: its session with `NeoUi`, its surface and the Slint window that draws into it.
 pub struct App {
     pub server: Rc<Session>,
@@ -220,6 +254,8 @@ pub struct App {
     /// Asked for on the first frame drawn while the app is on screen: a resident app started hidden (Phone,
     /// Messages) costs no surface (~7 MB on the phone) until it is first shown.
     surface: RefCell<Option<Chunk>>,
+    mode: Cell<Mode>,
+    bufs: RefCell<Option<Buffers>>,
     /// The server's last `Visible`.
     visible: Cell<bool>,
     scrolling: RefCell<Scrolling>,
@@ -272,6 +308,8 @@ impl App {
             dp,
             window,
             surface: RefCell::new(None),
+            mode: Cell::new(Mode::Untried),
+            bufs: RefCell::new(None),
             visible: Cell::new(false),
             scrolling: RefCell::default(),
             scrolled: RefCell::default(),
@@ -301,52 +339,58 @@ impl App {
     /// ([`App::handle`]) and what changed is drawn before it is returned; after acting on it, call
     /// [`App::redraw`].
     pub async fn next_event(&self, mut tick: Option<Ticker<'_>>) -> Result<AppEvent, i32> {
-        let mut ev = [0u8; proto::EVENT_LEN];
-        let got = {
-            let mut des = TPtr8::new(&mut ev);
-            let mut args = TIpcArgs::new();
-            args.des8(0, &mut des);
-            let mut next = core::pin::pin!(self.server.send(proto::NEXT_EVENT, &args));
-            let mut tick_at = time::millis();
-            loop {
-                let now = time::millis();
-                if let Some(t) = tick.as_mut()
-                    && now >= tick_at
-                {
-                    (t.f)()?;
-                    tick_at = now + u64::from(t.every_us / 1000).max(1);
-                }
-                let animating = self.window.has_active_animations();
-                // the soonest of: a frame (16 ms) while animating, a Slint timer, the ticker
-                let mut wait_us: u64 = if animating { 16_000 } else { 1_000_000 };
-                if let Some(d) = slint::platform::duration_until_next_timer_update() {
-                    wait_us = wait_us.min(d.as_micros() as u64);
-                }
-                if tick.is_some() {
-                    wait_us = wait_us.min(tick_at.saturating_sub(now) * 1000);
-                }
-                let idle = !animating
-                    && tick.is_none()
-                    && slint::platform::duration_until_next_timer_update().is_none();
-                let r = if idle {
-                    next.as_mut().await
-                } else {
-                    match rt::select(next.as_mut(), time::delay(wait_us.max(1000) as i32)).await {
-                        Either::Left(r) => r,
-                        Either::Right(()) => {
-                            self.redraw()?;
-                            continue;
-                        }
+        loop {
+            let mut ev = [0u8; proto::EVENT_LEN];
+            let got = {
+                let mut des = TPtr8::new(&mut ev);
+                let mut args = TIpcArgs::new();
+                args.des8(0, &mut des);
+                let mut next = core::pin::pin!(self.server.send(proto::NEXT_EVENT, &args));
+                let mut tick_at = time::millis();
+                loop {
+                    let now = time::millis();
+                    if let Some(t) = tick.as_mut()
+                        && now >= tick_at
+                    {
+                        (t.f)()?;
+                        tick_at = now + u64::from(t.every_us / 1000).max(1);
                     }
-                };
-                break r;
+                    let animating = self.window.has_active_animations();
+                    // the soonest of: a frame (16 ms) while animating, a Slint timer, the ticker
+                    let mut wait_us: u64 = if animating { 16_000 } else { 1_000_000 };
+                    if let Some(d) = slint::platform::duration_until_next_timer_update() {
+                        wait_us = wait_us.min(d.as_micros() as u64);
+                    }
+                    if tick.is_some() {
+                        wait_us = wait_us.min(tick_at.saturating_sub(now) * 1000);
+                    }
+                    let idle = !animating
+                        && tick.is_none()
+                        && slint::platform::duration_until_next_timer_update().is_none();
+                    let r = if idle {
+                        next.as_mut().await
+                    } else {
+                        match rt::select(next.as_mut(), time::delay(wait_us.max(1000) as i32)).await
+                        {
+                            Either::Left(r) => r,
+                            Either::Right(()) => {
+                                self.redraw()?;
+                                continue;
+                            }
+                        }
+                    };
+                    break r;
+                }
+            };
+            got?;
+            let e = AppEvent::decode(&ev).ok_or(kerr::ARGUMENT)?;
+            self.handle(&e);
+            self.redraw()?;
+            // (1.26) neoapp's own: a buffer to draw into again; the app waits on
+            if !matches!(e, AppEvent::Released { .. }) {
+                return Ok(e);
             }
-        };
-        got?;
-        let e = AppEvent::decode(&ev).ok_or(kerr::ARGUMENT)?;
-        self.handle(&e);
-        self.redraw()?;
-        Ok(e)
+        }
     }
 
     /// How long an app's own loop may sleep before Slint needs it: the next Slint timer (a long-press, a toast's
@@ -370,6 +414,11 @@ impl App {
             AppEvent::Input(t @ InputEvent::Touch { .. }) => self.dispatch_touch(t),
             AppEvent::Area { h } if h > 0 => self.resize(h as usize),
             AppEvent::Visible(v) => self.visible.set(v),
+            AppEvent::Released { index } => {
+                if let Some(b) = self.bufs.borrow_mut().as_mut() {
+                    b.held &= !(1 << index);
+                }
+            }
             _ => {}
         }
     }
@@ -496,6 +545,12 @@ impl App {
             if !self.visible.get() {
                 return None;
             }
+            // the app writes pixels itself (raw_target): one surface from now on, drawn whole once
+            if self.mode.replace(Mode::Surface) == Mode::Buffers {
+                *self.bufs.borrow_mut() = None;
+                self.full.set(true);
+                self.window.request_redraw();
+            }
             let h = self
                 .server
                 .send_receive(proto::SURFACE, &TIpcArgs::new())
@@ -530,9 +585,20 @@ impl App {
     /// clears its `Scroll` global (px moved, lists moved, the list's place) once the change handlers have run.
     pub fn draw_scrolled(&self, scrolled: impl FnOnce() -> ((i32, i32), Rect)) -> Result<(), i32> {
         slint::platform::update_timers_and_animations();
+        if self.mode.get() == Mode::Untried && self.visible.get() {
+            self.try_buffers();
+        }
+        // (1.26) the buffer to draw: brought up to date with the newest picture first
+        let buffer = match self.mode.get() {
+            Mode::Buffers => match self.next_buffer() {
+                Some(b) => Some(b),
+                None => return Ok(()), // all with the server: drawn at its Released
+            },
+            _ => None,
+        };
         let (moved, list) = scrolled();
         // nothing to show yet: what changed stays dirty until the app is shown
-        let Some(base) = self.surface() else {
+        let Some(base) = buffer.map(|(p, _)| p).or_else(|| self.surface()) else {
             return Ok(());
         };
         // SAFETY: the server made the chunk `width * screen height * 4` bytes, committed, and never frees it while
@@ -555,6 +621,10 @@ impl App {
         if plan == ScrollPlan::Full {
             self.window.request_redraw();
         }
+        let shifted = match &plan {
+            ScrollPlan::Shift { list, .. } => Some(*list),
+            _ => None,
+        };
         let mut result = Ok(());
         self.window.draw_if_needed(|r| {
             r.set_rendering_rotation(self.rotation.get());
@@ -579,6 +649,12 @@ impl App {
                 let r = Rect::new(o.x, o.y, s.width, s.height);
                 Some(acc.map_or(r, |a| a.union(&r)))
             });
+            if let Some((_, i)) = buffer {
+                if let Err(e) = self.present(i, damage, shifted) {
+                    result = Err(e);
+                }
+                return;
+            }
             if let Some(d) = damage {
                 let mut args = TIpcArgs::new();
                 args.int(0, d.x)
@@ -591,6 +667,92 @@ impl App {
             }
         });
         result
+    }
+
+    /// (1.26) Ask for buffers (once, when first visible); a shell before 1.26 says no: the surface then.
+    fn try_buffers(&self) {
+        let mut chunks = Vec::new();
+        for i in 0..BUFFERS {
+            let mut args = TIpcArgs::new();
+            args.int(0, BUFFERS as i32)
+                .int(1, proto::BUFFER_XRGB8888)
+                .int(2, i as i32);
+            match self.server.send_receive(proto::SURFACE_BUFFERS, &args) {
+                Ok(h) => chunks.push(Chunk::from_handle(h)),
+                Err(_) => {
+                    self.mode.set(Mode::Surface);
+                    return;
+                }
+            }
+        }
+        *self.bufs.borrow_mut() = Some(Buffers {
+            chunks,
+            held: 0,
+            last: None,
+            behind: [None; BUFFERS],
+            unsent: [None; BUFFERS],
+        });
+        self.mode.set(Mode::Buffers);
+        self.full.set(true); // the first frame draws all of it
+    }
+
+    /// (1.26) A free buffer, brought up to date with the newest picture; `None` while the server holds them all.
+    fn next_buffer(&self) -> Option<(*mut Xrgb8888, usize)> {
+        let mut g = self.bufs.borrow_mut();
+        let b = g.as_mut()?;
+        let i = (0..b.chunks.len()).find(|&i| b.held & (1 << i) == 0 && Some(i) != b.last)?;
+        let stride = self.width;
+        let rows = Rect::new(0, 0, self.width as u32, self.height.get() as u32);
+        if let (Some(r), Some(last)) = (b.behind[i].take().map(|r| r.intersection(&rows)), b.last)
+            && !r.is_empty()
+        {
+            let (src, dst) = (
+                b.chunks[last].base().cast::<u32>(),
+                b.chunks[i].base().cast::<u32>(),
+            );
+            let (x, w) = (r.x.max(0) as usize, r.w as usize);
+            for y in r.y.max(0) as usize..r.y.max(0) as usize + r.h as usize {
+                // SAFETY: both chunks are `width * screen rows * 4` bytes (the server's), `r` lies inside them (the
+                // damage the server took), and the two are different buffers.
+                unsafe {
+                    core::ptr::copy_nonoverlapping(
+                        src.add(y * stride + x),
+                        dst.add(y * stride + x),
+                        w,
+                    )
+                };
+            }
+            grow(&mut b.unsent[i], r);
+        }
+        Some((b.chunks[i].base().cast::<Xrgb8888>(), i))
+    }
+
+    /// (1.26) Hand the buffer just drawn to the server with what changed in it; the next frame shows it.
+    fn present(&self, i: usize, damage: Option<Rect>, shifted: Option<Rect>) -> Result<(), i32> {
+        let mut g = self.bufs.borrow_mut();
+        let Some(b) = g.as_mut() else { return Ok(()) };
+        if let Some(d) = damage {
+            grow(&mut b.unsent[i], d);
+        }
+        if let Some(l) = shifted {
+            grow(&mut b.unsent[i], l); // the moved rows
+        }
+        let Some(d) = b.unsent[i].take() else {
+            return Ok(()); // nothing changed: the buffer stays the app's
+        };
+        let mut args = TIpcArgs::new();
+        args.int(0, i as i32)
+            .int(1, (d.x as u32 & 0xffff | (d.y as u32) << 16) as i32)
+            .int(2, (d.w & 0xffff | d.h << 16) as i32);
+        self.server.send_receive(proto::PRESENT, &args)?;
+        b.held |= 1 << i;
+        b.last = Some(i);
+        for (k, behind) in b.behind.iter_mut().enumerate() {
+            if k != i {
+                grow(behind, d);
+            }
+        }
+        Ok(())
     }
 
     /// Show the system keyboard in `mode` (`proto::KEYBOARD_TEXT`, `KEYBOARD_TERMINAL`) or hide it

@@ -2,7 +2,8 @@
 //! The neoui launcher on the 2010 Symbian user side (NeoSymbian R5), started by estart as `SYSSTART.EXE` in place of
 //! the window server. It owns the screen and the input:
 //! - draws with `neoui-render` (Slint's software renderer) into a RAM frame, then copies the damaged rectangles to
-//!   the frame buffer (`e32::display`; video RAM is uncached, and the renderer reads back the previous frame);
+//!   the screen ([`scanout`]: NeoDisplay's cacheable buffers, presented on vsync, transitions on display planes; or
+//!   the boot frame buffer without the driver);
 //! - registers as the window server and takes raw pointer/key events from the kernel (`e32::event`);
 //! - runs apps as separate processes (R6, [`host`]): the `NeoUi` IPC server, a shared surface per app shown in the
 //!   shell's body, input routed to the app, `Visible` as the shell's screen changes and `Quit` when one is closed;
@@ -22,19 +23,20 @@ mod peek;
 mod perf;
 mod phone;
 mod power_sheet;
+mod scanout;
 mod screen;
 mod settings;
 mod sound;
 mod usb_debug;
 mod wifi;
 
+use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::future::Future;
 use core::pin::{Pin, pin};
 use core::task::{Context, Poll, Waker};
-use e32::display::Display;
 use e32::event::{EventHook, TRawEvent, raw};
 use e32::rt::{self, Either};
 use e32::server::{self, Server};
@@ -48,6 +50,7 @@ use neoui_proto::sound_profile;
 use neoui_proto::{Damage, InputEvent, Rect, TouchPhase, coalesce_moves, next_deadline};
 use neoui_render::Renderer;
 use neoui_render::layer::{self, Slide, Transition};
+use scanout::Screen;
 
 e32::main!(main);
 
@@ -82,18 +85,18 @@ fn now_ms() -> u64 {
 }
 
 fn main() -> i32 {
-    let display = match Display::current() {
+    let display = Rc::new(match Screen::open() {
         Ok(d) => d,
         Err(e) => {
             dprintln!("neoui: no 32-bit display ({})", e);
             return e;
         }
-    };
+    });
     dprintln!(
         "neoui: display {}x{}, stride {}",
         display.width,
         display.height,
-        display.stride
+        display.stride()
     );
     let hook = EventHook::capture();
     let (w, h) = (display.width, display.height);
@@ -158,6 +161,7 @@ fn main() -> i32 {
     // the shell's design unit (theme.slint: min(w, h) / 360), in 1/256 px
     let dp256 = (w.min(h) * 256 / 360) as u32;
     let mut host = Host::new(
+        display.clone(),
         ui.app_body(),
         h as u32,
         dp256,
@@ -222,6 +226,9 @@ fn main() -> i32 {
         let mut next_frame = 0u64;
         let mut due = false;
         let mut transition: Option<Transition> = None;
+        // (DP4) the running transition or home swipe is a plane stack (NeoDisplay), not composed by the CPU
+        let mut fade_on_planes = false;
+        let mut swipe_on_planes = false;
         // smooth-ui S2c: a press on the home pages (where it went down), the server's page slide once it moves
         // sideways (with the page it started from), and a touch that comes while the slide settles (ignored)
         let mut home_press: Option<i32> = None;
@@ -258,6 +265,13 @@ fn main() -> i32 {
         // a hardware keyboard's Shift, Caps Lock and Ctrl
         let mut hw = neoui_proto::hwkeys::State::default();
         loop {
+            // the last frame's drawing goes on screen at the next frame boundary (NeoDisplay; else it is already)
+            display.flush();
+            perf.wait(display.take_wait_us());
+            // (1.26) app buffers the display no longer shows go back to their apps
+            for h in display.take_released() {
+                host.released(h);
+            }
             // a dark screen draws nothing: no frame pacing for animations or a pending draw
             let wait = if scr.is_on()
                 && (due
@@ -286,6 +300,8 @@ fn main() -> i32 {
                 (banner_until != 0).then(|| banner_until.saturating_sub(time::millis()) * 1000),
                 host.media_wake_us(time::millis()),
                 host.island_wake_us(time::millis()),
+                // (1.26) an app buffer goes back once the frame without it is on screen
+                display.releasing().then_some(FRAME_US),
             ]
             .into_iter()
             .flatten()
@@ -681,6 +697,7 @@ fn main() -> i32 {
                                         let mut s = Slide::start(dir, w as i32, x0, 0);
                                         s.drag(x);
                                         swipe = Some((s, page));
+                                        swipe_on_planes = false;
                                         continue;
                                     }
                                     home_press = None; // no neighbour, or no memory: Slint's own swipe
@@ -783,6 +800,7 @@ fn main() -> i32 {
 
             // App lifecycle: the shell's screen decides which app is in front; the others keep running (R10).
             let mut repaint_all = modal_changed
+                | display.take_lost()
                 | core::mem::take(&mut host.repaint)
                 | core::mem::take(&mut close_restore);
             if repaint_all {
@@ -859,6 +877,7 @@ fn main() -> i32 {
                         snapshot(&host, &frame, &mut old, w);
                     }
                     transition = Some(Transition::new(ms, TRANSITION_MS));
+                    fade_on_planes = false;
                     rise = changed;
                 } else {
                     dprintln!(
@@ -1256,8 +1275,13 @@ fn main() -> i32 {
                     ms,
                 );
             }
+            host.take_present(); // (1.26) the front app's newest buffer is its picture now
             let fading =
                 transition.is_some() || swipe.is_some() || close_drag.is_some() || peek.is_some();
+            if fading && display.app_handle().is_some() {
+                display.set_app(None); // (DP4b) the shell animates the app's pixels itself, then copies them whole
+                host.refresh = true;
+            }
             let (px, damage, render_us, mut copy_us) =
                 present(&mut ui, &mut frame, &display, &perf, !fading);
             keyboard::after_frame(&mut ui, &mut host);
@@ -1319,16 +1343,28 @@ fn main() -> i32 {
                 perf.frame(render_us, 0, 0, px);
                 let m = perf.mark();
                 let live = s.step(time::millis());
-                slide(
-                    &old,
-                    &frame,
-                    ui.home_strip(),
-                    s.offset,
-                    w,
-                    &mut rows.1,
-                    &display,
-                );
-                perf.layer(perf.since(&m));
+                let first = !swipe_on_planes;
+                // (DP4) the neighbour (in the frame now) goes into a display buffer once; then each frame is a stack
+                swipe_on_planes = swipe_on_planes
+                    || display
+                        .stack_begin(|buf, stride| screen_into(&frame, None, buf, stride, (w, h)));
+                if swipe_on_planes {
+                    display.stack(layer::slide_planes(w, h, ui.home_strip(), s.offset).as_slice());
+                    let waited = display.take_wait_us();
+                    perf.wait(waited);
+                    perf.plane(perf.since(&m).saturating_sub(waited), waited, first);
+                } else {
+                    slide(
+                        &old,
+                        &frame,
+                        ui.home_strip(),
+                        s.offset,
+                        w,
+                        &mut rows.1,
+                        &display,
+                    );
+                    perf.layer(perf.since(&m));
+                }
                 if !live {
                     if s.committed() {
                         // the frame holds the new page (and its dots) already
@@ -1336,6 +1372,9 @@ fn main() -> i32 {
                         peek::pulse(&host);
                     } else {
                         // the screen shows the old page again; Slint goes back to it unseen
+                        if swipe_on_planes {
+                            display.unstack(false);
+                        }
                         ui.set_home_page(*from);
                         present(&mut ui, &mut frame, &display, &perf, false);
                     }
@@ -1355,10 +1394,28 @@ fn main() -> i32 {
                     touches_drawn.clear(); // and the rings with it: none while it runs
                     // under the shade or a dialog the app isn't on screen
                     let covered = power_menu || phone_modal || ui.overlay_open();
+                    let app_drew = !core::mem::take(&mut host.blits).is_empty();
                     let app = if covered { None } else { front_surface(&host) };
                     let band = rise.then_some((host.body.y.max(0) as usize, host.body.h as usize));
-                    fade((&old, &frame), app, band, e, (w, h), &mut rows, &display);
-                    perf.layer(perf.since(&m));
+                    // (DP4) the new screen goes into a display buffer at the first frame, and again only when it
+                    // changes; the display processor fades and lifts it over the old one, which stays on display
+                    let new =
+                        |buf: &mut [u32], stride| screen_into(&frame, app, buf, stride, (w, h));
+                    let first = !fade_on_planes;
+                    if !fade_on_planes {
+                        fade_on_planes = display.stack_begin(new);
+                    } else if px > 0 || app_drew {
+                        display.stack_redraw(new);
+                    }
+                    if fade_on_planes {
+                        display.stack(layer::fade_planes(w, h, band, e).as_slice());
+                        let waited = display.take_wait_us();
+                        perf.wait(waited);
+                        perf.plane(perf.since(&m).saturating_sub(waited), waited, first);
+                    } else {
+                        fade((&old, &frame), app, band, e, (w, h), &mut rows, &display);
+                        perf.layer(perf.since(&m));
+                    }
                 }
                 None => {
                     if transition.take().is_some() {
@@ -1374,11 +1431,26 @@ fn main() -> i32 {
                     }
                     let m = perf.mark();
                     let covered = power_menu || phone_modal || ui.overlay_open();
+                    // (DP4b) the app's buffer is a plane over the shell's only with nothing of the shell's over it
+                    let over_app = ui.toast_rect().is_some()
+                        || ui.banner_rect().is_some()
+                        || ui.hud_rect().is_some()
+                        || ui.island_rect().is_some()
+                        || hint.is_some()
+                        || hint_drawn.is_some()
+                        || !touches.is_empty()
+                        || !touches_drawn.is_empty();
                     let app_px = if covered {
                         host.blits.clear(); // the overlay covers the app; it is copied whole when it closes
+                        if display.app_handle().is_some() {
+                            // the app's plane goes: the shell's buffer under it is stale (never copied into)
+                            display.set_app(None);
+                            display.blit(&frame, w, 0, 0, w, h);
+                            host.refresh = true;
+                        }
                         0
                     } else {
-                        compose(&mut host, &damage, &display)
+                        compose(&mut host, &damage, &display, !over_app)
                     };
                     // the toast lies over the app's body: put it back over what was composed; it's on screen now
                     if !covered && let Some(r) = ui.toast_rect() {
@@ -1479,7 +1551,7 @@ fn poll_now<F: Future>(mut f: Pin<&mut F>) -> Option<F::Output> {
 /// The front app's surface: its pixels (`body.w` per row) and the screen rectangle they show in.
 fn front_surface(host: &Host) -> Option<(&[u32], usize, Rect)> {
     let body = host.body;
-    let surface = host.front()?.surface.as_ref()?;
+    let surface = host.front()?.pixels()?;
     // SAFETY: the chunk is `body.w * surface_rows * 4` bytes, committed at creation and mapped here; the app only
     // writes pixels.
     let src = unsafe {
@@ -1512,6 +1584,21 @@ fn snapshot(host: &Host, frame: &[u32], old: &mut [u32], w: usize) {
     }
 }
 
+/// A whole screen into a display buffer (`stride` pixels per line): the shell frame with the front `app` over its body.
+fn screen_into(
+    frame: &[u32],
+    app: Option<(&[u32], usize, Rect)>,
+    out: &mut [u32],
+    stride: usize,
+    (w, h): (usize, usize),
+) {
+    for y in 0..h {
+        let row = &mut out[y * stride..][..w];
+        row.copy_from_slice(&frame[y * w..][..w]);
+        app_row(app, y, row);
+    }
+}
+
 /// One frame of a screen change (smooth-ui S2b), written to the screen row by row: the old screen fades out while
 /// the new one (the shell frame with the front `app` over its body) fades in, the body (`rise`: its rows) rising
 /// 16 dp into place, as the shell's `Slot` did; the shade only fades. `e` is the eased progress, 0..=256.
@@ -1522,7 +1609,7 @@ fn fade(
     e: u32,
     (w, h): (usize, usize),
     (new, out): &mut (Vec<u32>, Vec<u32>),
-    display: &Display,
+    display: &Screen,
 ) {
     let (by, bh) = rise.unwrap_or((0, 0));
     let lift = w.min(h) * 16 / 360 * (256 - e as usize) / 256;
@@ -1547,7 +1634,7 @@ fn drag_down(
     dy: i32,
     (w, h): (usize, usize),
     out: &mut [u32],
-    display: &Display,
+    display: &Screen,
 ) {
     let app = front_surface(host);
     let Some((_, _, area)) = app else { return };
@@ -1573,7 +1660,7 @@ fn slide(
     offset: i32,
     w: usize,
     out: &mut [u32],
-    display: &Display,
+    display: &Screen,
 ) {
     let y0 = strip.y.max(0) as usize;
     for y in y0..(y0 + strip.h as usize).min(frame.len() / w) {
@@ -1657,7 +1744,7 @@ fn draw_hint(
     host: &Host,
     w: usize,
     row: &mut [u32],
-    display: &Display,
+    display: &Screen,
 ) {
     let rows = |r: Rect| r.y.max(0) as usize..r.y.max(0) as usize + r.h as usize;
     let app = front_surface(host);
@@ -1738,7 +1825,7 @@ fn restore_touches(
     app: Option<(&[u32], usize, Rect)>,
     w: usize,
     row: &mut [u32],
-    display: &Display,
+    display: &Screen,
 ) {
     for r in drawn.drain(..) {
         let (x0, x1) = (r.x as usize, r.x as usize + r.w as usize);
@@ -1761,7 +1848,7 @@ fn draw_touches(
     (w, h): (usize, usize),
     dp256: u32,
     row: &mut [u32],
-    display: &Display,
+    display: &Screen,
 ) {
     let d = (24 * dp256 / 256) as i32;
     for &(_, cx, cy) in touches {
@@ -1798,16 +1885,24 @@ fn contains(r: &Rect, x: i32, y: i32) -> bool {
 }
 
 /// Put the foreground app's surface over the shell's body (less the open keyboard): all of it when the shell drew
-/// under it, else the rectangles the app reported.
-fn compose(host: &mut Host, shell_damage: &Damage, display: &Display) -> usize {
+/// under it, else the rectangles the app reported. (DP4b) With `scan` (nothing of the shell's over the app), an app
+/// buffer the display can scan out becomes a plane over the shell's instead: nothing is copied.
+fn compose(host: &mut Host, shell_damage: &Damage, display: &Screen, scan: bool) -> usize {
     let blits = core::mem::take(&mut host.blits);
     let body = host.surface_rect();
     let rows = host.surface_rows();
     let area = host.app_area();
     // the visible part of the surface, in surface coordinates
     let shown = Rect::new(0, 0, area.w, area.h);
-    let refresh = core::mem::take(&mut host.refresh);
-    let Some(surface) = host.front().and_then(|a| a.surface.as_ref()) else {
+    let mut refresh = core::mem::take(&mut host.refresh);
+    if scan && host.scan_front(area) {
+        return 0;
+    }
+    if display.app_handle().is_some() {
+        display.set_app(None); // the shell's buffer never got the app's pixels: all of them now
+        refresh = true;
+    }
+    let Some(surface) = host.front().and_then(|a| a.pixels()) else {
         return 0;
     };
     let bw = body.w as usize;
@@ -1842,7 +1937,7 @@ fn compose(host: &mut Host, shell_damage: &Damage, display: &Display) -> usize {
 fn present(
     ui: &mut Renderer,
     frame: &mut [u32],
-    display: &Display,
+    display: &Screen,
     perf: &perf::Perf,
     to_screen: bool,
 ) -> (usize, Damage, u32, u32) {

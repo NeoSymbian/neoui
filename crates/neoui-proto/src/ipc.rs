@@ -74,13 +74,17 @@
 //! cellular addresses and the monthly usage); no new opcodes.
 //! Since 1.25 (store ST13) NEOINST holds an app while it swaps the app's files ([`ACTION_UPDATE_HOLD`],
 //! [`ACTION_UPDATE_RELEASE`]); no new opcodes.
+//! Since 1.26 (display DP4) an app may draw into 2–3 buffers of its own ([`SURFACE_BUFFERS`]) and hand each over with
+//! [`PRESENT`], which doesn't wait: the shell scans the buffer out (a display plane, no copy) or copies it, and gives
+//! it back with [`AppEvent::Released`] (only to 1.26 clients). [`VIDEO_PLANE`] is reserved. Old clients keep
+//! [`SURFACE`] + [`DAMAGE`].
 
 use crate::{InputEvent, TouchPhase};
 
 /// The server's name (no leading `!`: that needs ProtServ).
 pub const SERVER: &str = "NeoUi";
 /// Protocol version (major, minor); a connect with another major is refused.
-pub const VERSION: (u8, u8) = (1, 25);
+pub const VERSION: (u8, u8) = (1, 26);
 
 /// `[Des8 out: GEOMETRY_LEN bytes = width, height, dp × 256 (u32 LE)]` → 0. `dp` is the shell's design unit in
 /// pixels (`min(screen w, h) / 360`), so apps size things like the shell does.
@@ -366,6 +370,21 @@ pub const WIDGET: i32 = 46;
 /// learns whether the shell reads 1.22's records (`page::NOTIFY_STICKY`) and what it draws ([`SHELL_CALL_KEYS`]). An
 /// older shell answers `KErrNotSupported`: treat it as before 1.22, with no features.
 pub const SHELL_VERSION: i32 = 47;
+/// 1.26 (display DP4): `[count, format, index]` → the handle (in the app's thread) of buffer `index` of the app's set
+/// of `count` (2 or 3) [`BUFFER_XRGB8888`] buffers, each laid out as the [`SURFACE`] chunk (`GEOMETRY` width ×
+/// the screen's height, stride = width). Index 0 makes the set (it replaces an earlier one); then ask for 1, 2. An app
+/// that sends [`DAMAGE`] again is back on its surface. `KErrArgument` for a bad count, format or index,
+/// `KErrNotSupported` from a service or an older shell (keep `SURFACE`).
+pub const SURFACE_BUFFERS: i32 = 48;
+/// [`SURFACE_BUFFERS`]' format: XRGB8888 (`0x00RRGGBB`), the only one.
+pub const BUFFER_XRGB8888: i32 = 1;
+/// 1.26: `[index, x | y << 16, w | h << 16]` (the damage, in surface pixels: what changed since the app's last
+/// `PRESENT`) → 0 at once: buffer `index` is what the app shows now. The shell owns it until
+/// [`AppEvent::Released`]: the app draws only into the buffers it holds. A buffer stays out while it is on screen.
+pub const PRESENT: i32 = 49;
+/// 1.26: reserved for a video plane (a buffer, its rectangles, a flip; display DP5): `KErrNotSupported` for now.
+pub const VIDEO_PLANE: i32 = 50;
+
 /// [`ShellVersion::features`] bit: the shell draws Answer and Reject on a Call-style card and reports them as
 /// `page::CALL_ANSWER`/`CALL_REJECT`. Without it the publisher puts Answer and Reject among its own actions.
 pub const SHELL_CALL_KEYS: u16 = 1;
@@ -534,6 +553,8 @@ pub enum AppEvent {
     ActivityTap { id: u8, i: u8 },
     /// 1.22: a tap (`hold` false) or a hold (true: its settings page) on the app's tile `id` (its local id).
     Tile { id: u8, hold: bool },
+    /// 1.26: buffer `index` of the app's [`SURFACE_BUFFERS`] is the app's again (the shell no longer reads it).
+    Released { index: u8 },
 }
 
 const KIND_TOUCH: u32 = 1;
@@ -562,6 +583,7 @@ const KIND_TILE: u32 = 26;
 const KIND_SETTINGS_INFO: u32 = 27;
 const KIND_CLEAR_DATA: u32 = 28;
 const KIND_OWNER_WORK: u32 = 29;
+const KIND_RELEASED: u32 = 30;
 
 impl AppEvent {
     /// The protocol minor a client must have connected with to get this event (an older decoder refuses it and its
@@ -577,6 +599,7 @@ impl AppEvent {
             | AppEvent::NotifyReply { .. }
             | AppEvent::ActivityTap { .. }
             | AppEvent::Tile { .. } => 22,
+            AppEvent::Released { .. } => 26,
             // a Call card's Answer and Reject (O1): an older Phone would take them for actions it doesn't have
             AppEvent::Notified { action, .. }
                 if *action == crate::page::CALL_ANSWER || *action == crate::page::CALL_REJECT =>
@@ -622,6 +645,7 @@ impl AppEvent {
             AppEvent::NotifyReply { id } => [KIND_NOTIFY_REPLY, id, 0, 0],
             AppEvent::ActivityTap { id, i } => [KIND_ACTIVITY_TAP, u32::from(id), u32::from(i), 0],
             AppEvent::Tile { id, hold } => [KIND_TILE, u32::from(id), u32::from(hold), 0],
+            AppEvent::Released { index } => [KIND_RELEASED, u32::from(index), 0, 0],
         };
         let mut out = [0u8; EVENT_LEN];
         for (i, v) in w.iter().enumerate() {
@@ -689,6 +713,8 @@ impl AppEvent {
             KIND_OWNER_WORK => AppEvent::OwnerWork {
                 ticket: valid_ticket(w(1))?,
             },
+            KIND_RELEASED if w(1) > 2 || w(2) != 0 || w(3) != 0 => return None,
+            KIND_RELEASED => AppEvent::Released { index: w(1) as u8 },
             KIND_NOTIFY_GONE => AppEvent::NotifyGone {
                 id: w(1),
                 why: u8::try_from(w(2)).ok()?,
@@ -796,6 +822,8 @@ mod tests {
                 arg: 1,
             },
             AppEvent::NotifyReply { id: u32::MAX },
+            AppEvent::Released { index: 0 },
+            AppEvent::Released { index: 2 },
             AppEvent::ActivityTap { id: 3, i: 2 },
             AppEvent::ActivityTap {
                 id: 0,
@@ -827,8 +855,8 @@ mod tests {
         let this = ShellVersion::THIS;
         assert_eq!(
             this.encode(),
-            0x3_0119,
-            "1.25 with SHELL_CALL_KEYS and SHELL_HISTORY"
+            0x3_011a,
+            "1.26 with SHELL_CALL_KEYS and SHELL_HISTORY"
         );
         assert!(
             this.has(SHELL_CALL_KEYS),
@@ -840,7 +868,7 @@ mod tests {
             features: SHELL_CALL_KEYS,
             ..this
         };
-        assert_eq!(keys.encode(), 0x1_0119);
+        assert_eq!(keys.encode(), 0x1_011a);
         assert!(
             ShellVersion::decode(keys.encode())
                 .unwrap()
@@ -885,6 +913,7 @@ mod tests {
             assert_eq!(ev(bad), None, "{bad:?}");
         }
         assert_eq!(AppEvent::Tile { id: 1, hold: false }.needs_minor(), 22);
+        assert_eq!(AppEvent::Released { index: 1 }.needs_minor(), 26);
         assert_eq!(AppEvent::NotifyReply { id: 1 }.needs_minor(), 22);
         assert_eq!(AppEvent::Media { cmd: 1, arg: 0 }.needs_minor(), 22);
         assert_eq!(AppEvent::ActivityTap { id: 0, i: 0 }.needs_minor(), 22);
