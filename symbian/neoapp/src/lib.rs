@@ -234,6 +234,29 @@ struct Buffers {
     last: Option<usize>,
     behind: [Option<Rect>; BUFFERS],
     unsent: [Option<Rect>; BUFFERS],
+    /// (GL3) the [`Foreign`] picture each buffer holds (its generation; 0: none)
+    filled: [u32; BUFFERS],
+}
+
+/// (1.26, GL3) Rows of the app's buffers another process of the app draws (the browser's engine on the GPU): neoapp
+/// never copies them between buffers, and a buffer whose rows are older than the newest picture
+/// ([`App::foreign_changed`]) gets them from `fill` before it is drawn into or presented. Slint must draw nothing
+/// there meanwhile.
+pub struct Foreign {
+    /// The first row and how many. Keep both even: two rows of a screen-wide XRGB8888 buffer are whole 64-byte cache
+    /// lines, so the CPU's lines (Slint's rows) and the other drawer's never share one.
+    pub rows: (usize, usize),
+    /// Draw the rows into buffer `index` ([`App::buffer_handles`]`[index]`) and return once they are in memory.
+    pub fill: Box<dyn FnMut(usize) -> Result<(), i32>>,
+}
+
+/// `r` without the rows `top..top + n`: what lies above them and what lies below.
+fn without_rows(r: Rect, (top, n): (usize, usize)) -> [Rect; 2] {
+    let (t, b) = (top as i32, (top + n) as i32);
+    let above = Rect::new(r.x, r.y, r.w, (t.min(r.y + r.h as i32) - r.y).max(0) as u32);
+    let y = r.y.max(b);
+    let below = Rect::new(r.x, y, r.w, (r.y + r.h as i32 - y).max(0) as u32);
+    [above, below]
 }
 
 fn grow(a: &mut Option<Rect>, r: Rect) {
@@ -273,6 +296,10 @@ pub struct App {
     video_held: Cell<u8>,
     /// (DP5) The video buffers are pictures of ours ([`App::video_share`]), not a set the shell made.
     video_sharing: Cell<bool>,
+    /// (GL3) Rows another process draws ([`App::set_foreign`]), the newest picture's generation, and the one shown.
+    foreign: RefCell<Option<Foreign>>,
+    foreign_gen: Cell<u32>,
+    foreign_shown: Cell<u32>,
 }
 
 impl App {
@@ -323,6 +350,9 @@ impl App {
             lang: Cell::new(Lang::En),
             video_held: Cell::new(0),
             video_sharing: Cell::new(false),
+            foreign: RefCell::new(None),
+            foreign_gen: Cell::new(0),
+            foreign_shown: Cell::new(0),
         })
     }
 
@@ -558,6 +588,7 @@ impl App {
             // the app writes pixels itself (raw_target): one surface from now on, drawn whole once
             if self.mode.replace(Mode::Surface) == Mode::Buffers {
                 *self.bufs.borrow_mut() = None;
+                *self.foreign.borrow_mut() = None; // the other drawer's rows were the buffers'
                 self.full.set(true);
                 self.window.request_redraw();
             }
@@ -636,7 +667,15 @@ impl App {
             _ => None,
         };
         let mut result = Ok(());
+        let mut presented = false;
         self.window.draw_if_needed(|r| {
+            // (GL3) the other drawer's rows first, if this buffer lacks the newest picture
+            if let Some((_, i)) = buffer
+                && let Err(e) = self.fill(i)
+            {
+                result = Err(e);
+                return;
+            }
             r.set_rendering_rotation(self.rotation.get());
             let region = match plan {
                 ScrollPlan::Shift { list, draw } => r.render_by_line(ScrollLines {
@@ -660,6 +699,21 @@ impl App {
                 Some(acc.map_or(r, |a| a.union(&r)))
             });
             if let Some((_, i)) = buffer {
+                // (GL3) Slint drew over the other drawer's rows: they come again at this buffer's next fill
+                if let (Some(d), Some(f)) = (damage, self.foreign.borrow().as_ref())
+                    && !d
+                        .intersection(&Rect::new(
+                            0,
+                            f.rows.0 as i32,
+                            self.width as u32,
+                            f.rows.1 as u32,
+                        ))
+                        .is_empty()
+                    && let Some(b) = self.bufs.borrow_mut().as_mut()
+                {
+                    b.filled[i] = 0;
+                }
+                presented = true;
                 if let Err(e) = self.present(i, damage, shifted) {
                     result = Err(e);
                 }
@@ -676,6 +730,15 @@ impl App {
                 }
             }
         });
+        // (GL3) a newer picture of the other drawer's and nothing of Slint's to draw: present it alone
+        if result.is_ok()
+            && !presented
+            && let Some((_, i)) = buffer
+            && self.foreign_due()
+        {
+            self.fill(i)?;
+            self.present(i, None, None)?;
+        }
         result
     }
 
@@ -755,6 +818,69 @@ impl App {
             .map(drop)
     }
 
+    /// (1.26) The chunk handles of the app's buffers, in index order, once the app draws into buffers (the first frame
+    /// shown on a 1.26 shell); `None` while it draws into one surface. For another process of the app that draws part
+    /// of each picture ([`App::set_foreign`]); neoapp keeps owning them.
+    pub fn buffer_handles(&self) -> Option<Vec<i32>> {
+        let g = self.bufs.borrow();
+        let b = g.as_ref().filter(|_| self.mode.get() == Mode::Buffers)?;
+        Some(b.chunks.iter().map(Chunk::handle).collect())
+    }
+
+    /// (GL3) Rows of every buffer another process draws ([`Foreign`]), or `None`: all of them the app's again (drawn
+    /// whole at the next frame). False when the app draws into one surface (or turned), the rows then not taken.
+    pub fn set_foreign(&self, f: Option<Foreign>) -> bool {
+        match f {
+            Some(f) => {
+                if self.mode.get() != Mode::Buffers || self.landscape() {
+                    return false;
+                }
+                *self.foreign.borrow_mut() = Some(f);
+                self.foreign_changed();
+            }
+            None => {
+                if self.foreign.borrow_mut().take().is_some() {
+                    self.full.set(true);
+                    self.window.request_redraw();
+                }
+            }
+        }
+        true
+    }
+
+    /// (GL3) The other drawer has a newer picture: the next draw fills a buffer with it and presents that.
+    pub fn foreign_changed(&self) {
+        self.foreign_gen
+            .set(self.foreign_gen.get().wrapping_add(1).max(1));
+    }
+
+    /// (GL3) A picture of the other drawer's newer than the one on screen.
+    fn foreign_due(&self) -> bool {
+        self.foreign.borrow().is_some() && self.foreign_shown.get() != self.foreign_gen.get()
+    }
+
+    /// (GL3) The other drawer's rows into buffer `i`, unless it holds the newest picture already.
+    fn fill(&self, i: usize) -> Result<(), i32> {
+        let newest = self.foreign_gen.get();
+        let mut f = self.foreign.borrow_mut();
+        let Some(f) = f.as_mut() else { return Ok(()) };
+        if self
+            .bufs
+            .borrow()
+            .as_ref()
+            .is_none_or(|b| b.filled[i] == newest)
+        {
+            return Ok(());
+        }
+        (f.fill)(i)?;
+        if let Some(b) = self.bufs.borrow_mut().as_mut() {
+            b.filled[i] = newest;
+            let rows = Rect::new(0, f.rows.0 as i32, self.width as u32, f.rows.1 as u32);
+            grow(&mut b.unsent[i], rows);
+        }
+        Ok(())
+    }
+
     /// (1.26) Ask for buffers (once, when first visible); a shell before 1.26 says no: the surface then.
     fn try_buffers(&self) {
         let mut chunks = Vec::new();
@@ -777,6 +903,7 @@ impl App {
             last: None,
             behind: [None; BUFFERS],
             unsent: [None; BUFFERS],
+            filled: [0; BUFFERS],
         });
         self.mode.set(Mode::Buffers);
         self.full.set(true); // the first frame draws all of it
@@ -789,26 +916,34 @@ impl App {
         let i = (0..b.chunks.len()).find(|&i| b.held & (1 << i) == 0 && Some(i) != b.last)?;
         let stride = self.width;
         let rows = Rect::new(0, 0, self.width as u32, self.height.get() as u32);
-        if let (Some(r), Some(last)) = (b.behind[i].take().map(|r| r.intersection(&rows)), b.last)
-            && !r.is_empty()
+        if let (Some(whole), Some(last)) =
+            (b.behind[i].take().map(|r| r.intersection(&rows)), b.last)
+            && !whole.is_empty()
         {
+            // (GL3) the other drawer's rows are never the CPU's: neither read (its writes bypass the caches) nor written
+            let parts = match self.foreign.borrow().as_ref() {
+                Some(f) => without_rows(whole, f.rows),
+                None => [whole, Rect::default()],
+            };
             let (src, dst) = (
                 b.chunks[last].base().cast::<u32>(),
                 b.chunks[i].base().cast::<u32>(),
             );
-            let (x, w) = (r.x.max(0) as usize, r.w as usize);
-            for y in r.y.max(0) as usize..r.y.max(0) as usize + r.h as usize {
-                // SAFETY: both chunks are `width * screen rows * 4` bytes (the server's), `r` lies inside them (the
-                // damage the server took), and the two are different buffers.
-                unsafe {
-                    core::ptr::copy_nonoverlapping(
-                        src.add(y * stride + x),
-                        dst.add(y * stride + x),
-                        w,
-                    )
-                };
+            for r in parts.into_iter().filter(|r| !r.is_empty()) {
+                let (x, w) = (r.x.max(0) as usize, r.w as usize);
+                for y in r.y.max(0) as usize..r.y.max(0) as usize + r.h as usize {
+                    // SAFETY: both chunks are `width * screen rows * 4` bytes (the server's), `r` lies inside them (the
+                    // damage the server took), and the two are different buffers.
+                    unsafe {
+                        core::ptr::copy_nonoverlapping(
+                            src.add(y * stride + x),
+                            dst.add(y * stride + x),
+                            w,
+                        )
+                    };
+                }
+                grow(&mut b.unsent[i], r);
             }
-            grow(&mut b.unsent[i], r);
         }
         Some((b.chunks[i].base().cast::<Xrgb8888>(), i))
     }
@@ -833,6 +968,9 @@ impl App {
         self.server.send_receive(proto::PRESENT, &args)?;
         b.held |= 1 << i;
         b.last = Some(i);
+        if self.foreign.borrow().is_some() {
+            self.foreign_shown.set(b.filled[i]);
+        }
         for (k, behind) in b.behind.iter_mut().enumerate() {
             if k != i {
                 grow(behind, d);
