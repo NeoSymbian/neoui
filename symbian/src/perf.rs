@@ -7,6 +7,9 @@ use e32::{dprintln, time};
 
 /// One second's worth of frames.
 const WINDOW_MS: u64 = 1000;
+/// A transition frame committed later than this after the one before missed a vsync (1.5 frames at 60 Hz).
+// shortcut: assumes a 60 Hz panel; take the period from NeoDisplay's info when a panel runs at another rate
+const MISSED_US: u32 = 25_000;
 
 #[derive(Default, Clone, Copy)]
 struct Stat {
@@ -38,6 +41,12 @@ pub struct Perf {
     // the display (a present or commit on screen) over all frames
     planes: u32,
     wait: Stat,
+    // of the plane frames: the CPU time to build and commit the stack, the wait for the last commit to land (vsync),
+    // and how many came more than a vsync after the transition's frame before (missed frames)
+    plane_cpu: Stat,
+    plane_wait: Stat,
+    missed: u32,
+    last_commit: Option<u32>,
 }
 
 /// A point in time on the fast counter.
@@ -60,6 +69,10 @@ impl Perf {
             shifts: 0,
             planes: 0,
             wait: Stat::default(),
+            plane_cpu: Stat::default(),
+            plane_wait: Stat::default(),
+            missed: 0,
+            last_commit: None,
         }
     }
 
@@ -104,10 +117,21 @@ impl Perf {
         }
     }
 
-    /// Count a layer frame the display processor composed (DP4): `us` to commit its plane stack.
-    pub fn plane(&mut self, us: u32) {
+    /// Count a layer frame the display processor composed (DP4): `cpu_us` to build and commit its plane stack,
+    /// `wait_us` waiting for the last commit to land; `first`: a transition's first frame (no frame before it).
+    pub fn plane(&mut self, cpu_us: u32, wait_us: u32, first: bool) {
+        let now = time::fast_counter();
+        if !first
+            && let Some(last) = self.last_commit
+            && time::counter_us(last, now, self.hz) > MISSED_US
+        {
+            self.missed += 1;
+        }
+        self.last_commit = Some(now);
         self.planes += 1;
-        self.layer(us);
+        self.plane_cpu.add(cpu_us);
+        self.plane_wait.add(wait_us);
+        self.layer(cpu_us.saturating_add(wait_us));
     }
 
     /// Time this frame waited for the display (NeoDisplay's vsync pacing).
@@ -134,7 +158,8 @@ impl Perf {
         let n = u64::from(self.frames.max(1));
         dprintln!(
             "neoui: perf {} frames/{} ms: render avg {} max {} us, copy avg {} max {} us, app avg {} max {} us, {} px, \
-             {} layer frames avg {} max {} us ({} on planes), {} shifted, display wait {} max {} us",
+             {} layer frames avg {} max {} us ({} on planes: build+commit avg {} max {} us, vsync wait avg {} max {} us, \
+             {} missed), {} shifted, display wait {} max {} us",
             self.frames,
             now - self.started_ms,
             self.render.sum_us / n,
@@ -148,11 +173,16 @@ impl Perf {
             self.layer.sum_us / u64::from(self.layers.max(1)),
             self.layer.max_us,
             self.planes,
+            self.plane_cpu.sum_us / u64::from(self.planes.max(1)),
+            self.plane_cpu.max_us,
+            self.plane_wait.sum_us / u64::from(self.planes.max(1)),
+            self.plane_wait.max_us,
+            self.missed,
             self.shifts,
             self.wait.sum_us,
             self.wait.max_us
         );
-        let hz = self.hz;
+        let (hz, last_commit) = (self.hz, self.last_commit);
         *self = Self {
             hz,
             started_ms: 0,
@@ -166,6 +196,10 @@ impl Perf {
             shifts: 0,
             planes: 0,
             wait: Stat::default(),
+            plane_cpu: Stat::default(),
+            plane_wait: Stat::default(),
+            missed: 0,
+            last_commit, // a transition goes on across windows
         };
     }
 }

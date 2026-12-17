@@ -1343,13 +1343,16 @@ fn main() -> i32 {
                 perf.frame(render_us, 0, 0, px);
                 let m = perf.mark();
                 let live = s.step(time::millis());
+                let first = !swipe_on_planes;
                 // (DP4) the neighbour (in the frame now) goes into a display buffer once; then each frame is a stack
                 swipe_on_planes = swipe_on_planes
                     || display
                         .stack_begin(|buf, stride| screen_into(&frame, None, buf, stride, (w, h)));
                 if swipe_on_planes {
                     display.stack(layer::slide_planes(w, h, ui.home_strip(), s.offset).as_slice());
-                    perf.plane(perf.since(&m));
+                    let waited = display.take_wait_us();
+                    perf.wait(waited);
+                    perf.plane(perf.since(&m).saturating_sub(waited), waited, first);
                 } else {
                     slide(
                         &old,
@@ -1398,6 +1401,7 @@ fn main() -> i32 {
                     // changes; the display processor fades and lifts it over the old one, which stays on display
                     let new =
                         |buf: &mut [u32], stride| screen_into(&frame, app, buf, stride, (w, h));
+                    let first = !fade_on_planes;
                     if !fade_on_planes {
                         fade_on_planes = display.stack_begin(new);
                     } else if px > 0 || app_drew {
@@ -1405,7 +1409,9 @@ fn main() -> i32 {
                     }
                     if fade_on_planes {
                         display.stack(layer::fade_planes(w, h, band, e).as_slice());
-                        perf.plane(perf.since(&m));
+                        let waited = display.take_wait_us();
+                        perf.wait(waited);
+                        perf.plane(perf.since(&m).saturating_sub(waited), waited, first);
                     } else {
                         fade((&old, &frame), app, band, e, (w, h), &mut rows, &display);
                         perf.layer(perf.since(&m));
