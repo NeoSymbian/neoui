@@ -22,6 +22,8 @@ use neoui_render::layer::Plane;
 const COMMIT: i32 = 7;
 const KERR_NOT_READY: i32 = -18;
 const CAP_PLANES: u32 = 0x8;
+/// (dp4-miss, kernel `dp4-miss`) a Commit's KErrNotReady has cleaned its iClean already
+const CAP_CLEAN_FIRST: u32 = 0x10;
 const MAX_PLANES: usize = 4;
 
 #[repr(C)]
@@ -73,6 +75,7 @@ struct Swap {
     /// pixels per line of a buffer
     stride: usize,
     planes: bool,
+    clean_first: bool,
     st: State,
 }
 
@@ -378,6 +381,7 @@ impl Swap {
         let stride = bufs[0].stride / 4;
         Ok(Self {
             planes: info.i_caps & CAP_PLANES != 0 && info.i_planes as usize >= MAX_PLANES,
+            clean_first: info.i_caps & CAP_CLEAN_FIRST != 0,
             dev,
             bufs,
             stride,
@@ -673,15 +677,19 @@ impl Swap {
         let cleans = c.i_planes[..count].iter().any(|p| p.i_clean.i_width > 0);
         // (dp4-miss) a clean costs ms: done while the last commit is still in flight (the driver cleans, then answers
         // KErrNotReady), so the commit after the frame report only writes registers before the next latch
-        let serial = match cleans.then(|| self.raw_commit(&c.i_planes[..count])) {
+        // an older driver answers KErrNotReady before it cleans: there, settle first and clean in the commit
+        let early = cleans && self.clean_first;
+        let serial = match early.then(|| self.raw_commit(&c.i_planes[..count])) {
             Some(Ok(serial)) => {
                 self.settle()?; // nothing was in flight: the last commit's landing is counted (no wait)
                 serial
             }
             Some(Err(e)) if e != KERR_NOT_READY => return Err(e),
-            _ => {
-                for p in &mut c.i_planes[..count] {
-                    p.i_clean = TNeoDisplayRect::default();
+            tried => {
+                if tried.is_some() {
+                    for p in &mut c.i_planes[..count] {
+                        p.i_clean = TNeoDisplayRect::default(); // cleaned by the try
+                    }
                 }
                 self.settle()?;
                 self.raw_commit(&c.i_planes[..count])?
