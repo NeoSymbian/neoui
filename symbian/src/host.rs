@@ -1788,12 +1788,13 @@ impl Service for Host {
                         }
                     }
                     let scanned = matches!(bufs[0], Buf::Scan(_));
+                    // "app <key> surface" as for SURFACE: virt-taps waits for it
                     dprintln!(
-                        "neoui: app {} {} buffers {}x{} ({})",
+                        "neoui: app {} surface {}x{} ({} buffers, {})",
                         app.key,
-                        count,
                         body.w,
                         body.h,
+                        count,
                         if scanned { "scanned out" } else { "copied" }
                     );
                     app.bufs = bufs;
