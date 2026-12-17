@@ -58,7 +58,7 @@ struct TNeoDisplayCommit {
 }
 
 /// A rectangle as `(x0, y0, x1, y1)`, ends exclusive.
-type Span = (usize, usize, usize, usize);
+pub type Span = (usize, usize, usize, usize);
 
 fn union(a: Option<Span>, b: Span) -> Span {
     a.map_or(b, |a| {
@@ -334,6 +334,20 @@ impl Screen {
             .map(|_| to)
     }
 
+    /// (GX8) A Card peek's frame on the GPU ([`Gx::card`]): the whole screen from `target` and the page's rows `src`
+    /// scaled into `card` (`x0, y0, x1, y1`), then `fix` draws over it on the CPU (the card's corners, the hint) and
+    /// says where. False without the GPU, or if it failed: the caller composes the frame itself.
+    pub fn gpu_card(
+        &self,
+        layers: (Option<&[u32]>, Option<&[u32]>),
+        src: (usize, usize),
+        card: Span,
+        fix: impl FnOnce(&mut [u32], usize) -> Option<Span>,
+    ) -> bool {
+        self.with(|s| s.gpu_card(layers, src, card, fix))
+            .unwrap_or(false)
+    }
+
     /// Run `f` on the swapchain; an error drops it (the channel closes: the boot frame buffer is on screen again).
     fn with<R>(&self, f: impl FnOnce(&mut Swap) -> Result<R, i32>) -> Option<R> {
         let mut g = self.swap.borrow_mut();
@@ -592,6 +606,48 @@ impl Swap {
                 pitch
             ),
         }
+    }
+
+    /// (GX8) See [`Screen::gpu_card`]. The frame covers the whole screen: no catch-up.
+    fn gpu_card(
+        &mut self,
+        layers: (Option<&[u32]>, Option<&[u32]>),
+        src: (usize, usize),
+        card: Span,
+        fix: impl FnOnce(&mut [u32], usize) -> Option<Span>,
+    ) -> Result<bool, i32> {
+        if self.gx.is_none() {
+            return Ok(false);
+        }
+        if self.st.stacked {
+            self.unstack(true)?;
+        }
+        if !self.st.began {
+            self.settle()?;
+        }
+        let (back, drawn) = (1 - self.st.front, self.st.began);
+        let Some((gx, bos)) = self.gx.as_mut() else {
+            return Ok(false);
+        };
+        let src = (src.0 as u32, src.1 as u32);
+        match gx.card(&bos[back], layers, src, grect(card), drawn) {
+            Ok(t) => self.st.gpu.add(t),
+            Err(e) => {
+                dprintln!("neoui: GPU card failed ({}): the CPU composes", e);
+                self.gx = None; // shortcut: its channel and imports stay for the boot
+                return Ok(false);
+            }
+        }
+        let all = (0, 0, self.w, self.h);
+        self.st.stale = None;
+        self.st.began = true;
+        self.st.drawn = Some(all);
+        self.st.dirty = Some(all);
+        let stride = self.stride;
+        if let Some(r) = fix(self.back(), stride) {
+            self.st.cpu = Some(union(self.st.cpu, r));
+        }
+        Ok(true)
     }
 
     /// (GX8) See [`Screen::shift`]: the frame begins as in [`Self::begin`], with the list's kept rows copied on the GPU

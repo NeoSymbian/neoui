@@ -1322,6 +1322,7 @@ fn main() -> i32 {
                     shown,
                     &mut rows,
                     &display,
+                    px > 0,
                 ) {
                     if let Some(g) = peek.take().and_then(|p| peek::finish(p, &mut ui)) {
                         ui.gesture(g);

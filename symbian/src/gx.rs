@@ -14,6 +14,7 @@
 //! composing. Any GPU error ends it for this boot: the CPU composes again (`scanout.rs` moves back to display buffers).
 
 use alloc::boxed::Box;
+use alloc::vec::Vec;
 use e32::dprintln;
 use e32::gpu::Gpu;
 use e32::sys::err;
@@ -47,6 +48,8 @@ struct TNeoGpuGemSync {
 /// commands, waiting for the fence, cleaning and invalidating the rows after.
 #[derive(Default, Clone, Copy)]
 pub struct GpuTimes {
+    /// (Card peeks) writing the layer buffers
+    pub upload: u32,
     pub clean: u32,
     pub submit: u32,
     pub wait: u32,
@@ -55,6 +58,7 @@ pub struct GpuTimes {
 
 impl GpuTimes {
     pub fn add(&mut self, o: GpuTimes) {
+        self.upload = self.upload.saturating_add(o.upload);
         self.clean = self.clean.saturating_add(o.clean);
         self.submit = self.submit.saturating_add(o.submit);
         self.wait = self.wait.saturating_add(o.wait);
@@ -85,6 +89,8 @@ pub struct Gx {
     /// the cache-flush events' timestamps, and the probe's fill
     scratch: Bo,
     cb: CmdBuf,
+    /// (GX8) a Card peek's layers: the target, and the page it scales (write-combined, made at the first peek)
+    layers: Option<[(Surface, Bo); 2]>,
 }
 
 /// A display buffer the GPU imported, and the surface the 2D engine sees.
@@ -102,6 +108,7 @@ impl Gx {
             blit: Blitter::new(Chip::A615, scratch.iova),
             scratch,
             cb: CmdBuf::new(),
+            layers: None,
         })
     }
 
@@ -150,8 +157,7 @@ impl Gx {
     }
 
     /// Copy each `(from, to)` rectangle pair (same size) of `src` to `dst`, in order, in one submit, and wait for it.
-    /// `drawn`: the CPU wrote into `dst` since its last present. Cache maintenance covers the box around every `to`
-    /// once (more than the GPU wrote is safe: a clean or clean+invalidate never loses the CPU's writes).
+    /// `drawn`: the CPU wrote into `dst` since its last present.
     pub fn copy(
         &mut self,
         src: &ScreenBo,
@@ -162,6 +168,89 @@ impl Gx {
         let Some(bound) = pairs.iter().map(|p| p.1).reduce(bound) else {
             return Ok(GpuTimes::default());
         };
+        self.exec(dst, bound, drawn, &[src.handle], |blit, cb| {
+            for &(from, to) in pairs {
+                blit.scaled_copy(cb, &src.surface, from, &dst.surface, to)
+                    .inspect_err(|e| {
+                        dprintln!("neoui: GPU copy {:?} -> {:?} refused: {}", from, to, e)
+                    })?;
+            }
+            Ok(())
+        })
+    }
+
+    /// (GX8) A Card peek's frame into `dst` (the whole screen): `target` whole, then the page's rows `src` scaled
+    /// (bilinear) into `card` (none if empty). The two come from the layer buffers, written first if given: `target`
+    /// when Slint drew it again, `page` once per peek (both `w` pixels per line, the screen's size).
+    pub fn card(
+        &mut self,
+        dst: &ScreenBo,
+        (target, page): (Option<&[u32]>, Option<&[u32]>),
+        src: (u32, u32),
+        card: Rect,
+        drawn: bool,
+    ) -> Result<GpuTimes, i32> {
+        let (w, h) = (dst.surface.w, dst.surface.h);
+        let mut t = GpuTimes::default();
+        let t0 = e32::time::fast_counter();
+        if self.layers.is_none() {
+            // shortcut: ~20 MB of GPU memory kept for the boot from the first peek; free them when memory gets tight
+            let pitch = dst.surface.pitch;
+            let mk = || Bo::new(self.gpu, (pitch * h) as usize).map_err(|e| e.0);
+            let (a, b) = (mk()?, mk()?);
+            let surface = |iova| Surface {
+                iova,
+                pitch,
+                w,
+                h,
+                format: Format::Xrgb8888,
+            };
+            self.layers = Some([(surface(a.iova), a), (surface(b.iova), b)]);
+        }
+        let Some([(ts, tb), (ps, pb)]) = self.layers.as_mut() else {
+            unreachable!()
+        };
+        // write-combined: written in order, never read back
+        for (px, bo, s) in [(target, &mut *tb, &*ts), (page, &mut *pb, &*ps)] {
+            if let Some(px) = px {
+                let (n, words) = (w as usize, bo.words());
+                for (y, row) in px.chunks_exact(n).take(h as usize).enumerate() {
+                    words[y * (s.pitch as usize / 4)..][..n].copy_from_slice(row);
+                }
+            }
+        }
+        let (ts, ps, handles) = (*ts, *ps, [tb.handle, pb.handle]);
+        t.upload =
+            e32::time::counter_us(t0, e32::time::fast_counter(), e32::time::fast_counter_hz());
+        let all = Rect { x: 0, y: 0, w, h };
+        let from = Rect {
+            x: 0,
+            y: src.0,
+            w,
+            h: src.1 - src.0,
+        };
+        let r = self.exec(dst, all, drawn, &handles, |blit, cb| {
+            blit.copy(cb, &ts, &dst.surface, all)?;
+            if card.w > 0 && card.h > 0 {
+                blit.scaled_copy(cb, &ps, from, &dst.surface, card)?;
+            }
+            Ok(())
+        })?;
+        t.add(r);
+        Ok(t)
+    }
+
+    /// One submit of what `build` puts in the command buffer (reading `srcs`, writing `dst`), waited for, with the
+    /// cache maintenance of `dst` around it: the box `bound` covers every rectangle written, once (more than the GPU
+    /// wrote is safe: a clean or clean+invalidate never loses the CPU's writes).
+    fn exec(
+        &mut self,
+        dst: &ScreenBo,
+        bound: Rect,
+        drawn: bool,
+        srcs: &[u32],
+        build: impl FnOnce(&Blitter, &mut CmdBuf) -> Result<(), BlitError>,
+    ) -> Result<GpuTimes, i32> {
         let hz = e32::time::fast_counter_hz();
         let mut t = GpuTimes::default();
         let mut at = e32::time::fast_counter();
@@ -176,28 +265,18 @@ impl Gx {
         }
         lap(&mut t.clean);
         self.cb.clear();
-        for &(from, to) in pairs {
-            self.blit
-                .scaled_copy(&mut self.cb, &src.surface, from, &dst.surface, to)
-                .map_err(|e: BlitError| {
-                    dprintln!("neoui: GPU copy {:?} -> {:?} refused: {}", from, to, e);
-                    err::KERR_ARGUMENT
-                })?;
-        }
-        let bos = [
-            BoRef {
-                handle: src.handle,
+        build(&self.blit, &mut self.cb).map_err(|_| err::KERR_ARGUMENT)?;
+        let mut bos: Vec<BoRef> = srcs
+            .iter()
+            .map(|&handle| BoRef {
+                handle,
                 write: false,
-            },
-            BoRef {
-                handle: dst.handle,
-                write: true,
-            },
-            BoRef {
-                handle: self.scratch.handle,
-                write: true,
-            },
-        ];
+            })
+            .collect();
+        bos.extend([dst.handle, self.scratch.handle].map(|handle| BoRef {
+            handle,
+            write: true,
+        }));
         let f = self.sub.submit(self.cb.as_slice(), &bos).map_err(|e| e.0)?;
         lap(&mut t.submit);
         self.gpu.wait_fence(0, f.0, WAIT_NS)?;

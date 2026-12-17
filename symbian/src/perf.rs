@@ -62,6 +62,7 @@ struct GpuPerf {
     frames: u32,
     shifts: u32,
     wait: Stat,
+    upload: Stat,
     clean: Stat,
     submit: Stat,
     inval: Stat,
@@ -185,6 +186,7 @@ impl Perf {
         let g = &mut self.gpu;
         g.frames += 1;
         g.wait.add(t.wait);
+        g.upload.add(t.upload);
         g.clean.add(t.clean);
         g.submit.add(t.submit);
         g.inval.add(t.inval);
@@ -276,8 +278,10 @@ impl Perf {
                 g.wait.max_us
             );
             dprintln!(
-                "neoui: perf gpu cpu avg/max us: clean {}/{}, submit {}/{}, inval {}/{}, flush {}/{}, plan {}/{} (the \
-                 list shifted in the frame)",
+                "neoui: perf gpu cpu avg/max us: upload {}/{}, clean {}/{}, submit {}/{}, inval {}/{}, flush {}/{}, plan \
+                 {}/{} (the list shifted in the frame)",
+                g.upload.sum_us / n,
+                g.upload.max_us,
                 g.clean.sum_us / n,
                 g.clean.max_us,
                 g.submit.sum_us / n,
