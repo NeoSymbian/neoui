@@ -1349,7 +1349,11 @@ fn main() -> i32 {
                     || display
                         .stack_begin(|buf, stride| screen_into(&frame, None, buf, stride, (w, h)));
                 if swipe_on_planes {
-                    display.stack(layer::slide_planes(w, h, ui.home_strip(), s.offset).as_slice());
+                    if display
+                        .stack(layer::slide_planes(w, h, ui.home_strip(), s.offset).as_slice())
+                    {
+                        next_frame = now_us(); // (dp4-miss) the next commit waits for the display itself
+                    }
                     let waited = display.take_wait_us();
                     perf.wait(waited);
                     perf.plane(perf.since(&m).saturating_sub(waited), waited);
@@ -1408,7 +1412,9 @@ fn main() -> i32 {
                         display.stack_redraw(new);
                     }
                     if fade_on_planes {
-                        display.stack(layer::fade_planes(w, h, band, e).as_slice());
+                        if display.stack(layer::fade_planes(w, h, band, e).as_slice()) {
+                            next_frame = now_us(); // (dp4-miss) the next commit waits for the display itself
+                        }
                         let waited = display.take_wait_us();
                         perf.wait(waited);
                         perf.plane(perf.since(&m).saturating_sub(waited), waited);

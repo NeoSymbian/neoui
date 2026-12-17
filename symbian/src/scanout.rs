@@ -24,6 +24,10 @@ const KERR_NOT_READY: i32 = -18;
 const CAP_PLANES: u32 = 0x8;
 /// (dp4-miss, kernel `dp4-miss`) a Commit's KErrNotReady has cleaned its iClean already
 const CAP_CLEAN_FIRST: u32 = 0x10;
+/// (dp4-miss, kernel `dp4-miss`) a Commit queues behind the one in flight; the frame interrupt that reports that one
+/// on screen arms it, so it takes the next frame whenever in this frame it came; `TNeoDisplayFrame::iPad` is the frame
+/// its serial was reported at
+const CAP_QUEUE: u32 = 0x20;
 const MAX_PLANES: usize = 4;
 
 #[repr(C)]
@@ -76,6 +80,7 @@ struct Swap {
     stride: usize,
     planes: bool,
     clean_first: bool,
+    queue: bool,
     st: State,
 }
 
@@ -83,8 +88,9 @@ struct Swap {
 struct State {
     /// the buffer on display (or in flight); the other is drawn
     front: usize,
-    /// the last present's or commit's serial (0: none yet)
+    /// the last present's or commit's serial (0: none yet), and the one before it
     serial: u32,
+    prev: u32,
     /// this frame drew into the back buffer (it was waited for and brought up to date)
     began: bool,
     /// what this frame changed in the back buffer: its own drawing, and with the catch-up (cleaned at the present)
@@ -109,15 +115,38 @@ struct State {
     stack: StackLatch,
 }
 
-/// (dp4-miss) A transition's commits as the display showed them: the frame the last one landed at, and the one in
-/// flight (its index in the transition, how long after the frame report it was issued, whether it cleaned).
+/// (dp4-miss) A transition's commits as the display showed them: the last serial seen on screen and the frame it was
+/// reported at, and those in flight (serial, index in the transition, how long after the frame report it was issued,
+/// whether it cleaned).
 #[derive(Default)]
 struct StackLatch {
     seq: u32,
-    landed: Option<u64>,
+    seen: Option<(u32, u32)>,
     report_ticks: u32,
-    flying: Option<(u32, u32, bool)>,
+    flying: Vec<(u32, u32, u32, bool)>,
     stats: StackStats,
+}
+
+impl StackLatch {
+    /// `shown` was on screen from frame `at` on: every frame since the last one seen beyond one per commit shown
+    /// in between showed the same stack again.
+    fn saw(&mut self, shown: u32, at: u32) {
+        let done = |s: u32| shown.wrapping_sub(s) as i32 >= 0;
+        let Some(&(_, seq, lag, cleaned)) = self.flying.iter().rfind(|f| done(f.0)) else {
+            return; // nothing of this transition's landed: a present before it
+        };
+        if let Some((s0, at0)) = self.seen {
+            let extra = at.wrapping_sub(at0).saturating_sub(shown.wrapping_sub(s0));
+            if extra > 0 {
+                self.stats.missed += extra;
+                self.stats
+                    .first_miss
+                    .get_or_insert((seq, extra, lag, cleaned));
+            }
+        }
+        self.seen = Some((shown, at));
+        self.flying.retain(|f| !done(f.0));
+    }
 }
 
 /// (dp4-miss) What the transitions' commits did since the last [`Screen::take_stack_stats`]: vsyncs that showed the
@@ -322,8 +351,10 @@ impl Screen {
     }
 
     /// One frame of the transition: the stack from the next frame boundary on (waiting for the last one first).
-    pub fn stack(&self, planes: &[Plane]) {
-        self.with(|s| s.commit(planes));
+    /// `true`: the display paced it (dp4-miss: the driver queues it, so the next frame needs no timer: its commit
+    /// waits for the frame boundary itself).
+    pub fn stack(&self, planes: &[Plane]) -> bool {
+        self.with(|s| s.commit(planes)).unwrap_or(false)
     }
 
     /// The transition is over: the incoming screen alone (`keep`), or the one that was on display.
@@ -382,6 +413,7 @@ impl Swap {
         Ok(Self {
             planes: info.i_caps & CAP_PLANES != 0 && info.i_planes as usize >= MAX_PLANES,
             clean_first: info.i_caps & CAP_CLEAN_FIRST != 0,
+            queue: info.i_caps & CAP_QUEUE != 0,
             dev,
             bufs,
             stride,
@@ -420,11 +452,16 @@ impl Swap {
 
     /// Wait until the last present or commit is on screen: the buffer it replaced is free, and at most one is in flight.
     fn settle(&mut self) -> Result<(), i32> {
-        if self.st.serial == 0 {
+        self.settle_to(self.st.serial)
+    }
+
+    /// Wait until `serial` (0: none) is on screen.
+    fn settle_to(&mut self, serial: u32) -> Result<(), i32> {
+        if serial == 0 {
             return Ok(());
         }
         let t0 = e32::time::fast_counter();
-        let r = self.dev.wait_presented(self.st.serial);
+        let r = self.dev.wait_presented(serial);
         let hz = e32::time::fast_counter_hz();
         let us = e32::time::counter_us(t0, e32::time::fast_counter(), hz);
         self.st.wait_us = self.st.wait_us.saturating_add(us);
@@ -432,17 +469,8 @@ impl Swap {
         let l = &mut self.st.stack;
         // the frame report as a fast-counter value (the same clock, in ns; µs first so it can't overflow)
         l.report_ticks = (f.i_time_ns / 1000 * u64::from(hz) / 1_000_000) as u32;
-        if let Some((seq, lag, cleaned)) = l.flying.take() {
-            // f.i_frame: the frame that reported it (a later one if we came after that frame had passed)
-            if let Some(prev) = l.landed {
-                let extra = f.i_frame.saturating_sub(prev).saturating_sub(1) as u32;
-                if extra > 0 {
-                    l.stats.missed += extra;
-                    l.stats.first_miss.get_or_insert((seq, extra, lag, cleaned));
-                }
-            }
-            l.landed = Some(f.i_frame);
-        }
+        // i_pad: the frame that reported i_serial on screen (the kernel's dp4-miss; 0 before it: nothing counts)
+        l.saw(f.i_serial, f.i_pad);
         Ok(())
     }
 
@@ -481,7 +509,7 @@ impl Swap {
     /// A present or commit went out with `live` (the app buffer in it, if any): an app buffer it no longer shows goes
     /// back once that is on screen.
     fn shown(&mut self, serial: u32, live: Option<(i32, u32)>) {
-        self.st.serial = serial;
+        self.st.prev = core::mem::replace(&mut self.st.serial, serial);
         if let Some((h, id)) = self.st.live
             && Some((h, id)) != live
         {
@@ -632,9 +660,10 @@ impl Swap {
         if r < 0 { Err(r) } else { Ok(c.i_serial) }
     }
 
-    fn commit(&mut self, planes: &[Plane]) -> Result<(), i32> {
+    /// `true`: committed, and the display paces the transition (the driver queues: [`CAP_QUEUE`]).
+    fn commit(&mut self, planes: &[Plane]) -> Result<bool, i32> {
         if !self.st.stacked {
-            return Ok(());
+            return Ok(false);
         }
         let mut c = TNeoDisplayCommit {
             i_count: planes.len().min(MAX_PLANES) as u32,
@@ -678,36 +707,56 @@ impl Swap {
         // (dp4-miss) a clean costs ms: done while the last commit is still in flight (the driver cleans, then answers
         // KErrNotReady), so the commit after the frame report only writes registers before the next latch
         // an older driver answers KErrNotReady before it cleans: there, settle first and clean in the commit
-        let early = cleans && self.clean_first;
-        let serial = match early.then(|| self.raw_commit(&c.i_planes[..count])) {
-            Some(Ok(serial)) => {
-                self.settle()?; // nothing was in flight: the last commit's landing is counted (no wait)
-                serial
-            }
-            Some(Err(e)) if e != KERR_NOT_READY => return Err(e),
-            tried => {
-                if tried.is_some() {
-                    for p in &mut c.i_planes[..count] {
-                        p.i_clean = TNeoDisplayRect::default(); // cleaned by the try
+        let early = cleans && self.clean_first && !self.queue;
+        let serial = if self.queue {
+            // (dp4-miss) the driver arms this one in the interrupt that reports the last one on screen: wait for the
+            // one before the last only, and this commit (and its clean) has the whole frame that follows, however
+            // late in it the loop gets here. That wait paces the transition: it returns at the frame boundary
+            self.settle_to(self.st.prev)?;
+            match self.raw_commit(&c.i_planes[..count]) {
+                Err(KERR_NOT_READY) => {
+                    // a present is still in flight with the last commit queued behind it
+                    if self.clean_first {
+                        for p in &mut c.i_planes[..count] {
+                            p.i_clean = TNeoDisplayRect::default();
+                        }
                     }
+                    self.settle()?;
+                    self.raw_commit(&c.i_planes[..count])?
                 }
-                self.settle()?;
-                self.raw_commit(&c.i_planes[..count])?
+                r => r?,
+            }
+        } else {
+            match early.then(|| self.raw_commit(&c.i_planes[..count])) {
+                Some(Ok(serial)) => {
+                    self.settle()?; // nothing was in flight: the last commit's landing is counted (no wait)
+                    serial
+                }
+                Some(Err(e)) if e != KERR_NOT_READY => return Err(e),
+                tried => {
+                    if tried.is_some() {
+                        for p in &mut c.i_planes[..count] {
+                            p.i_clean = TNeoDisplayRect::default(); // cleaned by the try
+                        }
+                    }
+                    self.settle()?;
+                    self.raw_commit(&c.i_planes[..count])?
+                }
             }
         };
         let hz = e32::time::fast_counter_hz();
         let l = &mut self.st.stack;
-        let lag = if l.landed.is_some() {
+        let lag = if l.seen.is_some() {
             e32::time::counter_us(l.report_ticks, e32::time::fast_counter(), hz)
         } else {
             0 // the transition's first commit: no frame report to be late after
         };
         l.stats.lag_max_us = l.stats.lag_max_us.max(lag);
-        l.flying = Some((l.seq, lag, cleans));
+        l.flying.push((serial, l.seq, lag, cleans));
         l.seq += 1;
         self.shown(serial, None);
         self.st.clean_top = false;
-        Ok(())
+        Ok(self.queue)
     }
 
     fn unstack(&mut self, keep: bool) -> Result<(), i32> {
