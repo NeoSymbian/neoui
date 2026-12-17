@@ -477,8 +477,8 @@ impl Swap {
             }
         };
         if self.st.app.map(|(old, _)| old) != Some(l) {
-            if self.st.app.is_none() {
-                dprintln!("neoui: app buffer on a plane (no copy)");
+            if self.st.live.is_none() && self.st.app.is_none() {
+                dprintln!("neoui: app buffer on a plane (no copy)"); // from none shown, not a buffer change
             }
             self.st.app = Some((l, id));
             self.st.app_dirty = true;
