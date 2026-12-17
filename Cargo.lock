@@ -4130,7 +4130,7 @@ dependencies = [
 [[package]]
 name = "sms"
 version = "0.1.0"
-source = "git+https://github.com/NeoSymbian/neohw?rev=7eb8729fa62a750b23973c885e81bf78e7cab614#7eb8729fa62a750b23973c885e81bf78e7cab614"
+source = "git+https://github.com/NeoSymbian/neohw?rev=7c9c9aeafca08f928f8f24903837954f5fd771cc#7c9c9aeafca08f928f8f24903837954f5fd771cc"
 
 [[package]]
 name = "snafu"

@@ -9,10 +9,10 @@
 
 use super::{Hint, haptic, snapshot};
 use crate::host::Host;
+use crate::scanout::Screen;
 use crate::settings;
 use alloc::string::String;
 use alloc::vec::Vec;
-use e32::display::Display;
 use e32::dprintln;
 use neoui_proto::gesture::{Edge, Gesture, Map};
 use neoui_proto::pinch::Pinch;
@@ -167,7 +167,7 @@ pub fn frame(
     host: &Host,
     hint: Option<Hint>,
     (scratch, out): &mut (Vec<u32>, Vec<u32>),
-    display: &Display,
+    display: &Screen,
 ) -> bool {
     let live = p.p.step(now);
     let w = out.len();

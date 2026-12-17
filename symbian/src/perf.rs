@@ -34,6 +34,10 @@ pub struct Perf {
     layer: Stat,
     // frames that scrolled a list by shifting its pixels (smooth-ui S2d)
     shifts: u32,
+    // of the layer frames: those the display processor composed (plane stacks, DP4), and the time spent waiting for
+    // the display (a present or commit on screen) over all frames
+    planes: u32,
+    wait: Stat,
 }
 
 /// A point in time on the fast counter.
@@ -54,6 +58,8 @@ impl Perf {
             layers: 0,
             layer: Stat::default(),
             shifts: 0,
+            planes: 0,
+            wait: Stat::default(),
         }
     }
 
@@ -98,6 +104,19 @@ impl Perf {
         }
     }
 
+    /// Count a layer frame the display processor composed (DP4): `us` to commit its plane stack.
+    pub fn plane(&mut self, us: u32) {
+        self.planes += 1;
+        self.layer(us);
+    }
+
+    /// Time this frame waited for the display (NeoDisplay's vsync pacing).
+    pub fn wait(&mut self, us: u32) {
+        if us > 0 {
+            self.wait.add(us);
+        }
+    }
+
     /// Count frames whose render scrolled a list by shifting it (smooth-ui S2d).
     pub fn shifts(&mut self, n: u32) {
         self.shifts += n;
@@ -115,7 +134,7 @@ impl Perf {
         let n = u64::from(self.frames.max(1));
         dprintln!(
             "neoui: perf {} frames/{} ms: render avg {} max {} us, copy avg {} max {} us, app avg {} max {} us, {} px, \
-             {} layer frames avg {} max {} us, {} shifted",
+             {} layer frames avg {} max {} us ({} on planes), {} shifted, display wait {} max {} us",
             self.frames,
             now - self.started_ms,
             self.render.sum_us / n,
@@ -128,7 +147,10 @@ impl Perf {
             self.layers,
             self.layer.sum_us / u64::from(self.layers.max(1)),
             self.layer.max_us,
-            self.shifts
+            self.planes,
+            self.shifts,
+            self.wait.sum_us,
+            self.wait.max_us
         );
         let hz = self.hz;
         *self = Self {
@@ -142,6 +164,8 @@ impl Perf {
             layers: 0,
             layer: Stat::default(),
             shifts: 0,
+            planes: 0,
+            wait: Stat::default(),
         };
     }
 }

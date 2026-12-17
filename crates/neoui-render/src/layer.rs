@@ -159,6 +159,100 @@ pub fn downsample(
     (tw, th, out)
 }
 
+/// One plane of a transition on the display processor (DP4, docs hardware/display.md): the screen on display
+/// (`top: false`) or the incoming one (`top: true`), its crop `src`, where that goes (`x`, `y`) and its alpha. Plane 0
+/// of a stack is always the screen on display, whole: the incoming screen's planes go over it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Plane {
+    pub top: bool,
+    pub src: neoui_proto::Rect,
+    pub x: i32,
+    pub y: i32,
+    pub alpha: u8,
+}
+
+/// A stack of at most four planes, bottom first; `len` of them are used.
+#[derive(Clone, Copy, Debug)]
+pub struct Planes {
+    pub planes: [Plane; 4],
+    pub len: usize,
+}
+
+impl Planes {
+    fn base(w: usize, h: usize) -> Self {
+        let p = Plane {
+            top: false,
+            src: neoui_proto::Rect::new(0, 0, w as u32, h as u32),
+            x: 0,
+            y: 0,
+            alpha: 255,
+        };
+        Self {
+            planes: [p; 4],
+            len: 1,
+        }
+    }
+
+    /// Add the crop `(sx, sy, cw, ch)` of a layer at `(x, y)`; an empty one is left out.
+    fn add(
+        &mut self,
+        top: bool,
+        (sx, sy, cw, ch): (usize, usize, usize, usize),
+        (x, y): (usize, usize),
+        alpha: u8,
+    ) {
+        if cw > 0 && ch > 0 && self.len < 4 {
+            self.planes[self.len] = Plane {
+                top,
+                src: neoui_proto::Rect::new(sx as i32, sy as i32, cw as u32, ch as u32),
+                x: x as i32,
+                y: y as i32,
+                alpha,
+            };
+            self.len += 1;
+        }
+    }
+
+    pub fn as_slice(&self) -> &[Plane] {
+        &self.planes[..self.len]
+    }
+}
+
+/// [`fade`]'s frame as planes: the incoming screen at alpha `e` (0..=256) over the one on display, its body (`rise`:
+/// first row and height) `16 dp` lower at first, as `fade` lifts it. The rows the lifted body uncovers show the old
+/// screen (`fade` repeats the body's first row there).
+pub fn fade_planes(w: usize, h: usize, rise: Option<(usize, usize)>, e: u32) -> Planes {
+    let mut p = Planes::base(w, h);
+    let alpha = (e.min(256) * 255 / 256) as u8;
+    let (by, bh) = rise.map_or((0, 0), |(y, n)| (y.min(h), n.min(h - y.min(h))));
+    let lift = (w.min(h) * 16 / 360 * (256 - e.min(256) as usize) / 256).min(bh);
+    if bh == 0 {
+        p.add(true, (0, 0, w, h), (0, 0), alpha);
+        return p;
+    }
+    p.add(true, (0, 0, w, by), (0, 0), alpha);
+    p.add(true, (0, by, w, bh - lift), (0, by + lift), alpha);
+    p.add(true, (0, by + bh, w, h - by - bh), (0, by + bh), alpha);
+    p
+}
+
+/// [`slide_row`]'s frame as planes: in the band `strip`, the page on display shifted right by `offset` px with the
+/// neighbour (the top layer) beside it; the rest of the screen stays.
+pub fn slide_planes(w: usize, h: usize, strip: neoui_proto::Rect, offset: i32) -> Planes {
+    let mut p = Planes::base(w, h);
+    let y = (strip.y.max(0) as usize).min(h);
+    let bh = (strip.h as usize).min(h - y);
+    let s = (offset.unsigned_abs() as usize).min(w);
+    if offset <= 0 {
+        p.add(false, (s, y, w - s, bh), (0, y), 255);
+        p.add(true, (0, y, s, bh), (w - s, y), 255);
+    } else {
+        p.add(true, (w - s, y, s, bh), (0, y), 255);
+        p.add(false, (0, y, w - s, bh), (s, y), 255);
+    }
+    p
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -271,5 +365,84 @@ mod tests {
             Some(0),
             "a clock before the start counts as the start"
         );
+    }
+
+    /// Draw a plane stack the way the display processor does (no scaling, alpha blend over what is under it) from two
+    /// layers, to compare with the CPU's frames.
+    fn draw(stack: &Planes, base: &[u32], top: &[u32], w: usize, h: usize) -> alloc::vec::Vec<u32> {
+        let mut out = alloc::vec![0u32; w * h];
+        for p in stack.as_slice() {
+            let src = if p.top { top } else { base };
+            for r in 0..p.src.h as usize {
+                for c in 0..p.src.w as usize {
+                    let s = src[(p.src.y as usize + r) * w + p.src.x as usize + c];
+                    let d = &mut out[(p.y as usize + r) * w + p.x as usize + c];
+                    // the shell's blend at t = alpha * 256 / 255 (exact at 0 and 255)
+                    *d = reference(*d, s, (u32::from(p.alpha) * 256 + 127) / 255);
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn slide_planes_match_slide_rows() {
+        let (w, h) = (8, 6);
+        let old: alloc::vec::Vec<u32> = (0..w * h).map(|i| 0xff00_0000 | i as u32).collect();
+        let new: alloc::vec::Vec<u32> = (0..w * h).map(|i| 0xff10_0000 | i as u32).collect();
+        let strip = neoui_proto::Rect::new(0, 2, w as u32, 3);
+        for offset in [-8, -5, -1, 0, 1, 3, 8, 20, -20] {
+            let stack = slide_planes(w, h, strip, offset);
+            assert!(stack.len <= 3);
+            let got = draw(&stack, &old, &new, w, h);
+            let mut want = old.clone();
+            for y in 2..5 {
+                let mut row = alloc::vec![0; w];
+                slide_row(
+                    &mut row,
+                    &old[y * w..][..w],
+                    &new[y * w..][..w],
+                    offset.clamp(-(w as i32), w as i32),
+                );
+                want[y * w..][..w].copy_from_slice(&row);
+            }
+            assert_eq!(got, want, "offset {offset}");
+        }
+    }
+
+    #[test]
+    fn fade_planes_cover_the_screen_and_lift_the_body() {
+        let (w, h) = (360, 400);
+        // the ends: all old, all new (no lift left)
+        let p = fade_planes(w, h, Some((10, 200)), 0);
+        assert!(p.as_slice()[1..].iter().all(|q| q.alpha == 0 && q.top));
+        let p = fade_planes(w, h, Some((10, 200)), 256);
+        assert_eq!(p.len, 4);
+        let rows: u32 = p.as_slice()[1..].iter().map(|q| q.src.h).sum();
+        assert_eq!(rows, h as u32);
+        assert!(
+            p.as_slice()[1..]
+                .iter()
+                .all(|q| q.alpha == 255 && q.y == q.src.y)
+        );
+        // halfway: the body's crop 8 px (16 dp at 360 px wide, half eased) lower and 8 rows shorter
+        let p = fade_planes(w, h, Some((10, 200)), 128);
+        assert_eq!(
+            p.planes[2].src,
+            neoui_proto::Rect::new(0, 10, w as u32, 192)
+        );
+        assert_eq!(p.planes[2].y, 18);
+        // no rise: one full-screen plane over the old screen
+        let p = fade_planes(w, h, None, 100);
+        assert_eq!(p.len, 2);
+        assert_eq!(
+            p.planes[1].src,
+            neoui_proto::Rect::new(0, 0, w as u32, h as u32)
+        );
+        // and the picture without a lift is the CPU's blend
+        let old: alloc::vec::Vec<u32> = (0..w * h).map(|i| 0xff00_0000 | (i as u32 * 7)).collect();
+        let new: alloc::vec::Vec<u32> = (0..w * h).map(|i| 0xff00_0000 | (i as u32 * 13)).collect();
+        let got = draw(&fade_planes(w, h, None, 256), &old, &new, w, h);
+        assert_eq!(got, new);
     }
 }
