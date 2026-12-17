@@ -52,6 +52,8 @@ pub struct Perf {
     last_cpu: u32,
     last_plan: Cell<u32>,
     last_shift: bool,
+    /// (GX8) the last frame's layer time (a peek, slide or fade frame: all of it, waits included)
+    last_layer: u32,
 }
 
 /// (GX8) Frames whose copies ran on the GPU: its wait, the CPU's parts of the copies ([`GpuTimes`]), the flush (the
@@ -70,6 +72,8 @@ struct GpuPerf {
     plan: Stat,
     cpu: Stat,
     shift_cpu: Stat,
+    /// the whole frame, nothing excluded: render + copy + app + layer + flush, waits and all
+    frame: Stat,
 }
 
 /// A point in time on the fast counter.
@@ -99,6 +103,7 @@ impl Perf {
             last_cpu: 0,
             last_plan: Cell::new(0),
             last_shift: false,
+            last_layer: 0,
         }
     }
 
@@ -139,6 +144,7 @@ impl Perf {
         }
         self.layers += 1;
         self.layer.add(us);
+        self.last_layer = self.last_layer.saturating_add(us);
         if now.saturating_sub(self.started_ms) >= WINDOW_MS {
             self.flush(now);
         }
@@ -175,9 +181,10 @@ impl Perf {
     /// (GX8) The last frame's GPU copies (all 0: the CPU did them), its flush and its wait for the display (µs). Call
     /// once per frame, after it.
     pub fn gpu(&mut self, t: GpuTimes, flush_us: u32, wait_us: u32) {
-        let cpu = core::mem::take(&mut self.last_cpu)
-            .saturating_add(flush_us)
-            .saturating_sub(t.wait.saturating_add(wait_us));
+        let whole = core::mem::take(&mut self.last_cpu)
+            .saturating_add(core::mem::take(&mut self.last_layer))
+            .saturating_add(flush_us);
+        let cpu = whole.saturating_sub(t.wait.saturating_add(wait_us));
         let plan = self.last_plan.take();
         let shifted = core::mem::take(&mut self.last_shift);
         if t.wait == 0 {
@@ -193,6 +200,7 @@ impl Perf {
         g.flush.add(flush_us);
         g.plan.add(plan);
         g.cpu.add(cpu);
+        g.frame.add(whole);
         if shifted {
             g.shifts += 1;
             g.shift_cpu.add(cpu);
@@ -266,9 +274,11 @@ impl Perf {
             let n = u64::from(g.frames);
             let s = u64::from(g.shifts.max(1));
             dprintln!(
-                "neoui: perf gpu {} frames: cpu avg {} max {} us, {} shifted: cpu avg {} max {} us (render+copy+app+flush \
-                 less the gpu and display waits); gpu wait avg {} max {} us",
+                "neoui: perf gpu {} frames: whole avg {} max {} us; cpu avg {} max {} us, {} shifted: avg {} max {} us \
+                 (less the gpu and display waits); gpu wait avg {} max {} us",
                 g.frames,
+                g.frame.sum_us / n,
+                g.frame.max_us,
                 g.cpu.sum_us / n,
                 g.cpu.max_us,
                 g.shifts,
@@ -294,11 +304,12 @@ impl Perf {
                 g.plan.max_us
             );
         }
-        let (hz, last_cpu, last_plan, last_shift) = (
+        let (hz, last_cpu, last_plan, last_shift, last_layer) = (
             self.hz,
             self.last_cpu,
             self.last_plan.get(),
             self.last_shift,
+            self.last_layer,
         );
         *self = Self {
             hz,
@@ -321,6 +332,7 @@ impl Perf {
             last_cpu,
             last_plan: Cell::new(last_plan),
             last_shift,
+            last_layer,
         };
     }
 }

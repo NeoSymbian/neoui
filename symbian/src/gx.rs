@@ -89,14 +89,19 @@ pub struct Gx {
     /// the cache-flush events' timestamps, and the probe's fill
     scratch: Bo,
     cb: CmdBuf,
-    /// (GX8) a Card peek's layers: the target, and the page it scales (write-combined, made at the first peek)
-    layers: Option<[(Surface, Bo); 2]>,
 }
 
 /// A display buffer the GPU imported, and the surface the 2D engine sees.
 pub struct ScreenBo {
     handle: u32,
     surface: Surface,
+}
+
+impl ScreenBo {
+    /// Bytes per line.
+    pub fn pitch(&self) -> u32 {
+        self.surface.pitch
+    }
 }
 
 impl Gx {
@@ -108,7 +113,6 @@ impl Gx {
             blit: Blitter::new(Chip::A615, scratch.iova),
             scratch,
             cb: CmdBuf::new(),
-            layers: None,
         })
     }
 
@@ -179,49 +183,17 @@ impl Gx {
         })
     }
 
-    /// (GX8) A Card peek's frame into `dst` (the whole screen): `target` whole, then the page's rows `src` scaled
-    /// (bilinear) into `card` (none if empty). The two come from the layer buffers, written first if given: `target`
-    /// when Slint drew it again, `page` once per peek (both `w` pixels per line, the screen's size).
+    /// (GX8) A Card peek's frame into `dst` (the whole screen): `target` copied whole, then the page's rows `src` of
+    /// `page` scaled (bilinear) into `card` (none if empty).
     pub fn card(
         &mut self,
         dst: &ScreenBo,
-        (target, page): (Option<&[u32]>, Option<&[u32]>),
+        (target, page): (&ScreenBo, &ScreenBo),
         src: (u32, u32),
         card: Rect,
         drawn: bool,
     ) -> Result<GpuTimes, i32> {
         let (w, h) = (dst.surface.w, dst.surface.h);
-        let mut t = GpuTimes::default();
-        let t0 = e32::time::fast_counter();
-        if self.layers.is_none() {
-            // shortcut: ~20 MB of GPU memory kept for the boot from the first peek; free them when memory gets tight
-            let pitch = dst.surface.pitch;
-            let mk = || Bo::new(self.gpu, (pitch * h) as usize).map_err(|e| e.0);
-            let (a, b) = (mk()?, mk()?);
-            let surface = |iova| Surface {
-                iova,
-                pitch,
-                w,
-                h,
-                format: Format::Xrgb8888,
-            };
-            self.layers = Some([(surface(a.iova), a), (surface(b.iova), b)]);
-        }
-        let Some([(ts, tb), (ps, pb)]) = self.layers.as_mut() else {
-            unreachable!()
-        };
-        // write-combined: written in order, never read back
-        for (px, bo, s) in [(target, &mut *tb, &*ts), (page, &mut *pb, &*ps)] {
-            if let Some(px) = px {
-                let (n, words) = (w as usize, bo.words());
-                for (y, row) in px.chunks_exact(n).take(h as usize).enumerate() {
-                    words[y * (s.pitch as usize / 4)..][..n].copy_from_slice(row);
-                }
-            }
-        }
-        let (ts, ps, handles) = (*ts, *ps, [tb.handle, pb.handle]);
-        t.upload =
-            e32::time::counter_us(t0, e32::time::fast_counter(), e32::time::fast_counter_hz());
         let all = Rect { x: 0, y: 0, w, h };
         let from = Rect {
             x: 0,
@@ -229,15 +201,35 @@ impl Gx {
             w,
             h: src.1 - src.0,
         };
-        let r = self.exec(dst, all, drawn, &handles, |blit, cb| {
-            blit.copy(cb, &ts, &dst.surface, all)?;
-            if card.w > 0 && card.h > 0 {
-                blit.scaled_copy(cb, &ps, from, &dst.surface, card)?;
-            }
-            Ok(())
-        })?;
-        t.add(r);
-        Ok(t)
+        self.exec(
+            dst,
+            all,
+            drawn,
+            &[target.handle, page.handle],
+            |blit, cb| {
+                blit.copy(cb, &target.surface, &dst.surface, all)?;
+                if card.w > 0 && card.h > 0 {
+                    blit.scaled_copy(cb, &page.surface, from, &dst.surface, card)?;
+                }
+                Ok(())
+            },
+        )
+    }
+
+    /// (GX8) Clean all of `b` from the CPU's caches (whole lines): what the CPU wrote there reaches memory before the
+    /// GPU reads it.
+    pub fn clean(&self, b: &ScreenBo) -> Result<(), i32> {
+        let s = &b.surface;
+        self.sync(
+            b,
+            Rect {
+                x: 0,
+                y: 0,
+                w: s.w,
+                h: s.h,
+            },
+            SYNC_CLEAN,
+        )
     }
 
     /// One submit of what `build` puts in the command buffer (reading `srcs`, writing `dst`), waited for, with the

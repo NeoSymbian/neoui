@@ -138,6 +138,9 @@ struct Swap {
     /// (GX8) looking for the GPU, and the GPU once found with the two buffers imported (`None` again if it failed)
     probe: Probe,
     gx: Option<(Gx, [ScreenBo; 2])>,
+    /// (GX8) a Card peek's layers, made when the GPU came up: the target and the page, cached display memory the
+    /// GPU imported (the CPU writes them, then cleans what it wrote)
+    layers: Option<[(Chunk, ScreenBo); 2]>,
 }
 
 #[derive(Default)]
@@ -530,6 +533,7 @@ impl Swap {
             },
             probe: Probe::new(),
             gx: None,
+            layers: None,
         })
     }
 
@@ -597,6 +601,19 @@ impl Swap {
                     "neoui: GPU up: copies and scroll shifts on the GPU, in the display's buffers (stride {})",
                     pitch
                 );
+                // the peek's layers now, not at its first frame: two more screens of contiguous memory
+                let layer = || -> Result<(Chunk, ScreenBo), i32> {
+                    let (b, _) = alloc(&self.dev, pitch)?;
+                    let _ = self.dev.free(b.id); // the chunk stays: our handle keeps it
+                    let bo = gx.import(b.chunk.handle(), w, h, pitch)?;
+                    Ok((b.chunk, bo))
+                };
+                match layer().and_then(|a| Ok([a, layer()?])) {
+                    Ok(l) => self.layers = Some(l),
+                    Err(e) => {
+                        dprintln!("neoui: no layer buffers ({}): peeks compose on the CPU", e)
+                    }
+                }
                 self.gx = Some((gx, bos));
             }
             // a kernel before GX8: no 64-byte lines, or GEM_IMPORT takes only GPU buffers
@@ -611,12 +628,12 @@ impl Swap {
     /// (GX8) See [`Screen::gpu_card`]. The frame covers the whole screen: no catch-up.
     fn gpu_card(
         &mut self,
-        layers: (Option<&[u32]>, Option<&[u32]>),
+        (target, page): (Option<&[u32]>, Option<&[u32]>),
         src: (usize, usize),
         card: Span,
         fix: impl FnOnce(&mut [u32], usize) -> Option<Span>,
     ) -> Result<bool, i32> {
-        if self.gx.is_none() {
+        if self.gx.is_none() || self.layers.is_none() {
             return Ok(false);
         }
         if self.st.stacked {
@@ -625,20 +642,49 @@ impl Swap {
         if !self.st.began {
             self.settle()?;
         }
-        let (back, drawn) = (1 - self.st.front, self.st.began);
-        let Some((gx, bos)) = self.gx.as_mut() else {
+        let (back, drawn, w, h) = (1 - self.st.front, self.st.began, self.w, self.h);
+        let (Some((gx, bos)), Some(layers)) = (self.gx.as_mut(), self.layers.as_mut()) else {
             return Ok(false);
         };
+        // the layers the caller gives again: copied in (cached memory, so at memcpy speed), then cleaned for the GPU
+        let t0 = e32::time::fast_counter();
+        let mut wrote = Ok(());
+        for (px, (chunk, bo)) in [target, page].into_iter().zip(layers.iter_mut()) {
+            let Some(px) = px else { continue };
+            let pitch = bo.pitch() as usize / 4;
+            // SAFETY: the chunk maps `pitch * h` pixels from its base while we hold its handle; only we write it, and
+            // the GPU reads it only in our submits, which have all been waited for.
+            let out =
+                unsafe { core::slice::from_raw_parts_mut(chunk.base().cast::<u32>(), pitch * h) };
+            for (y, row) in px.chunks_exact(w).take(h).enumerate() {
+                out[y * pitch..][..w].copy_from_slice(row);
+            }
+            wrote = wrote.and(gx.clean(bo));
+        }
+        let upload =
+            e32::time::counter_us(t0, e32::time::fast_counter(), e32::time::fast_counter_hz());
         let src = (src.0 as u32, src.1 as u32);
-        match gx.card(&bos[back], layers, src, grect(card), drawn) {
-            Ok(t) => self.st.gpu.add(t),
+        let r = wrote.and_then(|()| {
+            gx.card(
+                &bos[back],
+                (&layers[0].1, &layers[1].1),
+                src,
+                grect(card),
+                drawn,
+            )
+        });
+        match r {
+            Ok(mut t) => {
+                t.upload = t.upload.saturating_add(upload);
+                self.st.gpu.add(t);
+            }
             Err(e) => {
                 dprintln!("neoui: GPU card failed ({}): the CPU composes", e);
                 self.gx = None; // shortcut: its channel and imports stay for the boot
                 return Ok(false);
             }
         }
-        let all = (0, 0, self.w, self.h);
+        let all = (0, 0, w, h);
         self.st.stale = None;
         self.st.began = true;
         self.st.drawn = Some(all);
