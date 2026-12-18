@@ -9,8 +9,8 @@
 //! it this frame (a dirty line written back later would undo the GPU's pixels), and invalidated after (the CPU must
 //! not read or partly overwrite stale lines).
 //!
-//! The GPU comes up after SYSSTART (GPUINIT loads its firmware later), so [`Probe`] looks for it every few seconds
-//! with a small fill it reads back; QEMU `virt`'s stub GPU (chip id 0) runs no commands, so there the CPU keeps
+//! The GPU comes up after SYSSTART's first frame (it starts GPUINIT, which loads the firmware), so [`Probe`] looks for
+//! it every few seconds with a small fill it reads back; QEMU `virt`'s stub GPU (chip id 0) runs no commands, so there the CPU keeps
 //! composing. Any GPU error ends it for this boot: the CPU composes again (`scanout.rs` moves back to display buffers).
 
 use alloc::boxed::Box;
