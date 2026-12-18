@@ -146,6 +146,12 @@ fn main() -> i32 {
         e32::sys::ui::hal_function(1, 0x4e06, core::ptr::null_mut(), core::ptr::null_mut())
     };
     dprintln!("neoui: boot OK -> {}", boot_ok);
+    // GPUINIT (neohw) loads the GPU's firmware and starts it, the kernel then its CP: before MODEMD, so the zap is in
+    // before HWHUB's ADSP load wants TrustZone's loader. gx.rs's probe, Files and the browser find the GPU once it runs.
+    match e32::process::Process::spawn("GPUINIT.EXE", "") {
+        Ok(p) => p.resume(),
+        Err(e) => dprintln!("neoui: no GPUINIT ({})", e),
+    }
     let mut phone = phone::Phone::start();
     let mut sound = sound::Sound::new();
     // Settings -> Developer options -> USB debugging: fshell on a second USB port, on a worker thread (usb_debug.rs);
