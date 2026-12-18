@@ -322,6 +322,11 @@ pub struct Scrolling {
 }
 
 impl Scrolling {
+    /// (GX8 round 7) Frames were shifted since the last full one: a still frame is due to draw it again.
+    pub fn shifted(&self) -> bool {
+        self.shifted
+    }
+
     /// `lists` lists scrolled by `dy` px in all since the last frame, the last of them at `list`. Exactly one list on
     /// `screen` that moved less than its height is shifted in `buf` here (`stride` px per row).
     pub fn plan<T: Copy>(

@@ -1321,6 +1321,12 @@ fn main() -> i32 {
                     let back = e == Edge::Left || (e == Edge::Right && thumb);
                     hint_rect(e, p, at, back, (w, h), dp256)
                 });
+                // (GX8 round 7) the screen on display is the page as it was (no hint or rings drawn over its body):
+                // the GPU can take the page from there at the first frame, with no upload
+                let (y0, y1) = p.body();
+                let off_body = |r: &Rect| r.y >= y1 as i32 || r.y + r.h as i32 <= y0 as i32;
+                let page_shown =
+                    touches_drawn.is_empty() && hint_drawn.as_ref().is_none_or(off_body);
                 if !peek::frame(
                     p,
                     time::millis(),
@@ -1329,7 +1335,7 @@ fn main() -> i32 {
                     shown,
                     &mut rows,
                     &display,
-                    px > 0,
+                    (px > 0, page_shown),
                 ) {
                     if let Some(g) = peek.take().and_then(|p| peek::finish(p, &mut ui)) {
                         ui.gesture(g);

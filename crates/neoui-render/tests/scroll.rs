@@ -81,4 +81,41 @@ fn a_scrolled_list_shifts_and_matches_a_full_redraw() {
     let wrong = (0..buf.len()).filter(|&i| buf[i] != repaired[i]).count();
     assert_eq!(wrong, 0, "{wrong} px differ from a full redraw");
     touch(&mut r, 1220, TouchPhase::Up);
+
+    // (GX8 round 7) the last move and the lift in one frame move the list twice: still one list, shifted (it was
+    // counted as two, and Slint drew the whole list: a 14-21 ms frame on the Pixel at the end of every drag); and
+    // once the flick ends, the renderer asks for the still frame that starts the repair
+    r.show("menu", "");
+    common::frame(&mut r, &mut buf, w, "menu");
+    touch(&mut r, 1700, TouchPhase::Down);
+    // the events come in, the frame is drawn later (on the Pixel, at the next frame's start): the flick that the
+    // lift starts has moved the list again by then
+    for i in 1..=6 {
+        touch(&mut r, 1700 - i * 40, TouchPhase::Move);
+        if i < 6 {
+            common::advance(17);
+            r.render(&mut buf, w as usize);
+            r.take_shifts();
+        }
+    }
+    touch(&mut r, 1460, TouchPhase::Up);
+    common::advance(17);
+    r.render(&mut buf, w as usize);
+    assert_eq!(r.take_shifts(), 1, "the frame with the lift wasn't shifted");
+    let mut frames = 0;
+    while r.has_active_animations() {
+        common::advance(17);
+        r.render(&mut buf, w as usize);
+        frames += 1;
+        assert!(frames < 200, "the flick and its repair don't end");
+    }
+    let repaired = buf.clone();
+    buf.fill(0);
+    r.repaint_all();
+    r.render(&mut buf, w as usize);
+    let wrong = (0..buf.len()).filter(|&i| buf[i] != repaired[i]).count();
+    assert_eq!(
+        wrong, 0,
+        "{wrong} px differ from a full redraw after the flick"
+    );
 }

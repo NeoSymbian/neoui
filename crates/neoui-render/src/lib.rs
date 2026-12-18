@@ -1714,7 +1714,10 @@ impl Renderer {
 
     /// True while an animation runs, so the caller should keep rendering.
     pub fn has_active_animations(&self) -> bool {
-        self.window.has_active_animations() || self.cancelled_at.is_some() || self.repair.is_some()
+        self.window.has_active_animations() || self.cancelled_at.is_some()
+            || self.repair.is_some()
+            // (GX8 round 7) a scrolling that just stopped (a flick's end): the still frame that starts its repair
+            || self.scrolling.shifted()
     }
 
     /// The next render draws the whole window (a reference for tests).

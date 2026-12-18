@@ -362,15 +362,18 @@ impl Screen {
 
     /// (GX8) A Card peek's frame on the GPU ([`Gx::card`]): the whole screen from `target` and the page's rows `src`
     /// scaled into `card` (`x0, y0, x1, y1`), then `fix` draws over it on the CPU (the card's corners, the hint) and
-    /// says where. False without the GPU, or if it failed: the caller composes the frame itself.
+    /// says where. False without the GPU, or if it failed: the caller composes the frame itself. (GX8 round 7)
+    /// `page_shown`: the page's rows can be taken (on the GPU) from the screen on display, not from `layers.1` (with no
+    /// app plane or stack on display).
     pub fn gpu_card(
         &self,
         layers: (Option<&[u32]>, Option<&[u32]>),
+        page_shown: bool,
         src: (usize, usize),
         card: Span,
         fix: impl FnOnce(&mut [u32], usize) -> Option<Span>,
     ) -> bool {
-        self.with(|s| s.gpu_card(layers, src, card, fix))
+        self.with(|s| s.gpu_card(layers, page_shown, src, card, fix))
             .unwrap_or(false)
     }
 
@@ -655,6 +658,7 @@ impl Swap {
     fn gpu_card(
         &mut self,
         (target, page): (Option<&[u32]>, Option<&[u32]>),
+        page_shown: bool,
         src: (usize, usize),
         card: Span,
         fix: impl FnOnce(&mut [u32], usize) -> Option<Span>,
@@ -662,6 +666,8 @@ impl Swap {
         if self.gx.is_none() || self.layers.is_none() {
             return Ok(false);
         }
+        // (round 7) the shell's buffer on display is the whole screen only with no app plane and no stack over it
+        let page_shown = page_shown && self.st.live.is_none() && !self.st.stacked;
         if self.st.stacked {
             self.unstack(true)?;
         }
@@ -673,6 +679,7 @@ impl Swap {
         // (round 6) before the wait for the back buffer: only the GPU's part and the CPU's corners come after it
         let t0 = e32::time::fast_counter();
         let mut wrote = Ok(());
+        let page = page.filter(|_| !page_shown);
         for (px, (chunk, bo)) in [target, page].into_iter().zip(layers.iter_mut()) {
             let Some(px) = px else { continue };
             let pitch = bo.pitch() as usize / 4;
@@ -690,7 +697,7 @@ impl Swap {
         if !self.st.began {
             self.settle_back()?;
         }
-        let (back, drawn) = (1 - self.st.front, self.st.began);
+        let (front, back, drawn) = (self.st.front, 1 - self.st.front, self.st.began);
         let (Some((gx, bos)), Some(layers)) = (self.gx.as_mut(), self.layers.as_ref()) else {
             return Ok(false);
         };
@@ -699,6 +706,7 @@ impl Swap {
             gx.card(
                 &bos[back],
                 (&layers[0].1, &layers[1].1),
+                page_shown.then_some(&bos[front]),
                 src,
                 grect(card),
                 drawn,

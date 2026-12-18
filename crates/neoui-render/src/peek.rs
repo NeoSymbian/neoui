@@ -213,6 +213,11 @@ impl Peek {
         self.slide.step(now_ms)
     }
 
+    /// The rows that move (the app's body), from the first to past the last.
+    pub fn rows(&self) -> (usize, usize) {
+        self.rows
+    }
+
     /// Where the page is now (px from where it was: negative up or left).
     pub fn offset(&self) -> i32 {
         self.slide.offset
