@@ -30,6 +30,9 @@ phone-rules = { workspace = true }
 wifi = { git = "https://github.com/NeoSymbian/neohw", rev = "7c9c9aeafca08f928f8f24903837954f5fd771cc" }
 # NeoSymbian/neohw: the NeoNet client (NEONET.EXE, the IP stack over Wi-Fi, W5; Apache-2.0).
 net = { git = "https://github.com/NeoSymbian/neohw", rev = "7c9c9aeafca08f928f8f24903837954f5fd771cc", features = ["client"] }
+# NeoSymbian/neogpu: the Adreno's 2D engine over e32::gpu (GX8: the screen's copies and scroll shifts; Apache-2.0).
+# Its e32 pin is ours (one e32 rev across SYSSTART's pins).
+neogpu = { git = "https://github.com/NeoSymbian/neogpu", rev = "9e264ebafd0e320c6e7f5288b290203b7a54557a", features = ["e32"] }
 
 [workspace]
 members = ["apps/devtools", "apps/kit", "apps/settings", "neoapp"]

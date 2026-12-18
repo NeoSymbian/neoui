@@ -9,6 +9,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "adreno-regs"
+version = "0.1.0"
+source = "git+https://github.com/NeoSymbian/neogpu?rev=9e264ebafd0e320c6e7f5288b290203b7a54557a#9e264ebafd0e320c6e7f5288b290203b7a54557a"
+
+[[package]]
 name = "aho-corasick"
 version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2789,6 +2794,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "neogpu"
+version = "0.1.0"
+source = "git+https://github.com/NeoSymbian/neogpu?rev=9e264ebafd0e320c6e7f5288b290203b7a54557a#9e264ebafd0e320c6e7f5288b290203b7a54557a"
+dependencies = [
+ "adreno-regs",
+ "e32",
+]
+
+[[package]]
 name = "neokit"
 version = "0.1.0"
 dependencies = [
@@ -2848,6 +2862,7 @@ dependencies = [
  "modem-ipc",
  "neoapp",
  "neoaudio",
+ "neogpu",
  "neoui-proto",
  "neoui-render",
  "net",

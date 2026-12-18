@@ -75,7 +75,9 @@ pub fn wall_ms() -> i64 {
     us.div_euclid(1000) - TTIME_UNIX_DAYS * 86_400_000
 }
 
-/// XRGB8888 as the frame buffer wants it (same as neoui-render's pixel type).
+/// XRGB8888 as the frame buffer wants it (same as neoui-render's pixel type). (1.27) The top byte is the alpha of a
+/// premultiplied ARGB8888, which the shell uses only over a video ([`App::video_show`] `over`): a window with a
+/// see-through background leaves its pixels see-through there; everywhere else it is XRGB.
 #[derive(Clone, Copy)]
 #[repr(transparent)]
 pub struct Xrgb8888(pub u32);
@@ -84,10 +86,13 @@ impl TargetPixel for Xrgb8888 {
     fn blend(&mut self, c: PremultipliedRgbaColor) {
         let inv = 255 - c.alpha as u32;
         let ch = |shift: u32, src: u8| ((self.0 >> shift & 0xFF) * inv / 255 + src as u32).min(255);
-        self.0 = 0xFF00_0000 | ch(16, c.red) << 16 | ch(8, c.green) << 8 | ch(0, c.blue);
+        self.0 = ch(24, c.alpha) << 24 | ch(16, c.red) << 16 | ch(8, c.green) << 8 | ch(0, c.blue);
     }
     fn from_rgb(r: u8, g: u8, b: u8) -> Self {
         Self(0xFF00_0000 | (r as u32) << 16 | (g as u32) << 8 | b as u32)
+    }
+    fn background() -> Self {
+        Self(0) // see-through, for a window whose background is (1.27)
     }
 }
 
@@ -292,6 +297,10 @@ pub struct App {
     full: Cell<bool>,
     /// (O2) The UI language last selected ([`App::language`]).
     lang: Cell<Lang>,
+    /// (DP5) The video buffers the shell holds ([`App::video_show`] until their `Released`), by bit.
+    video_held: Cell<u8>,
+    /// (DP5) The video buffers are pictures of ours ([`App::video_share`]), not a set the shell made.
+    video_sharing: Cell<bool>,
     /// (GL3) Rows another process draws ([`App::set_foreign`]), the newest picture's generation, and the one shown.
     foreign: RefCell<Option<Foreign>>,
     foreign_gen: Cell<u32>,
@@ -344,6 +353,8 @@ impl App {
             rotation: Cell::new(RenderingRotation::NoRotation),
             full: Cell::new(false),
             lang: Cell::new(Lang::En),
+            video_held: Cell::new(0),
+            video_sharing: Cell::new(false),
             foreign: RefCell::new(None),
             foreign_gen: Cell::new(0),
             foreign_shown: Cell::new(0),
@@ -444,6 +455,10 @@ impl App {
             AppEvent::Input(t @ InputEvent::Touch { .. }) => self.dispatch_touch(t),
             AppEvent::Area { h } if h > 0 => self.resize(h as usize),
             AppEvent::Visible(v) => self.visible.set(v),
+            AppEvent::Released { index } if index & proto::VIDEO_RELEASED != 0 => {
+                let i = index & !proto::VIDEO_RELEASED;
+                self.video_held.set(self.video_held.get() & !(1u8 << i));
+            }
             AppEvent::Released { index } => {
                 if let Some(b) = self.bufs.borrow_mut().as_mut() {
                     b.held &= !(1 << index);
@@ -730,6 +745,82 @@ impl App {
             self.present(i, None, None)?;
         }
         result
+    }
+
+    /// (DP5) A video plane's buffers ([`proto::VIDEO_PLANE`]): [`proto::VIDEO_COUNT`] chunks `w` × `h` in NV12 or
+    /// XRGB8888, [`proto::video_stride`] bytes per line, mapped write-combined (write them in order, never read
+    /// them). They replace an earlier set. `KErrNotSupported`: no video plane here (draw the video yourself).
+    pub fn video_buffers(&self, nv12: bool, w: usize, h: usize) -> Result<Vec<Chunk>, i32> {
+        let format = if nv12 {
+            proto::VIDEO_NV12
+        } else {
+            proto::VIDEO_XRGB8888
+        };
+        let mut chunks = Vec::new();
+        for i in 0..proto::VIDEO_COUNT {
+            let mut args = TIpcArgs::new();
+            args.int(0, proto::VIDEO_BUFFERS | format << 8 | (i as i32) << 16)
+                .int(1, (w as u32 & 0xffff | (h as u32) << 16) as i32);
+            // GX9: the app's GPU imports them on another thread: a thread's handle would be KErrBadHandle there
+            let h = self.server.send_receive(proto::VIDEO_PLANE, &args)?;
+            chunks.push(Chunk::from_handle(process_owned(h)?));
+        }
+        self.video_held.set(0);
+        self.video_sharing.set(false);
+        Ok(chunks)
+    }
+
+    /// (DP5) Share an NV12 picture of ours (a hardware decoder's chunk, `chunk` a handle valid in this thread) as video
+    /// buffer `index`, with no copy ([`proto::VIDEO_SHARE`]): [`Self::video_show`] then shows it. Keep the picture as it
+    /// is until it is `Released` ([`Self::video_holds`]).
+    pub fn video_share(&self, index: usize, chunk: i32, g: &proto::VideoShare) -> Result<(), i32> {
+        if !self.video_sharing.replace(true) {
+            self.video_held.set(0); // the first shared picture replaces the set, the shell holds none of it
+        }
+        let b = g.to_bytes();
+        let d = TPtrC8::new(&b);
+        let mut args = TIpcArgs::new();
+        args.int(0, proto::VIDEO_SHARE | (index as i32) << 16)
+            .handle(1, chunk)
+            .desc8(2, &d);
+        self.server
+            .send_receive(proto::VIDEO_PLANE, &args)
+            .map(drop)
+    }
+
+    /// (DP5) The shell holds video buffer `index` (shown, or to be): not to be written or let go yet.
+    pub fn video_holds(&self, index: usize) -> bool {
+        self.video_held.get() & (1 << index) != 0
+    }
+
+    /// (DP5) A video buffer the shell doesn't hold: write the next frame there.
+    pub fn video_free(&self) -> Option<usize> {
+        (0..proto::VIDEO_COUNT).find(|&i| self.video_held.get() & (1 << i) == 0)
+    }
+
+    /// (DP5) Show video buffer `index` (the whole frame) over `r` (surface pixels), scaled, from the shell's next frame
+    /// on; the shell holds it until it is `Released`. `KErrNotReady`: no plane now (something covers the app): draw
+    /// the frame yourself and try again later. (1.27) `over`: the app's picture shows over the video as premultiplied
+    /// ARGB (a player's controls on a see-through window; `KErrNotReady` too while the shell copies the app's pixels).
+    pub fn video_show(&self, index: usize, bt709: bool, over: bool, r: Rect) -> Result<(), i32> {
+        let flags =
+            (i32::from(bt709) * proto::VIDEO_BT709) | (i32::from(over) * proto::VIDEO_APP_OVER);
+        let mut args = TIpcArgs::new();
+        args.int(0, proto::VIDEO_SHOW | flags << 8 | (index as i32) << 16)
+            .int(1, (r.x as u32 & 0xffff | (r.y as u32) << 16) as i32)
+            .int(2, (r.w & 0xffff | r.h << 16) as i32);
+        self.server.send_receive(proto::VIDEO_PLANE, &args)?;
+        self.video_held.set(self.video_held.get() | 1 << index);
+        Ok(())
+    }
+
+    /// (DP5) No video plane (its buffer comes back `Released`).
+    pub fn video_off(&self) -> Result<(), i32> {
+        let mut args = TIpcArgs::new();
+        args.int(0, proto::VIDEO_OFF);
+        self.server
+            .send_receive(proto::VIDEO_PLANE, &args)
+            .map(drop)
     }
 
     /// (1.26) The chunk handles of the app's buffers, in index order, once the app draws into buffers (the first frame
@@ -1496,4 +1587,23 @@ macro_rules! kit_back {
             false
         }
     }};
+}
+
+/// A handle of this thread's as one of the process (`RHandleBase::Duplicate(RThread(), EOwnerProcess)`), the thread's
+/// closed: what a server completes a request with is the client thread's (`sipc.cpp` MessageCompleteWithHandle), and the
+/// kernel looks a thread's handle up in that thread only (KErrBadHandle from any other).
+pub fn process_owned(handle: i32) -> Result<i32, i32> {
+    const CURRENT_THREAD: u32 = 0xffff_8001; // KCurrentThreadHandle
+    let mut h = handle;
+    // SAFETY: HandleDuplicate reads and writes the one TInt `h` points at; 0 = EOwnerProcess.
+    let r = unsafe {
+        e32::sys::swi::exec4::<{ e32::sys::execs::slow::HANDLE_DUPLICATE }>(
+            CURRENT_THREAD,
+            0,
+            (&raw mut h) as u32,
+            0,
+        )
+    } as i32;
+    e32::sys::handle_close(handle);
+    if r < 0 { Err(r) } else { Ok(h) }
 }

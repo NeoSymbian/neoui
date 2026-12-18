@@ -16,6 +16,7 @@ mod battery;
 mod caps;
 mod clock;
 mod clockwork;
+mod gx;
 mod host;
 mod keyboard;
 mod netclock;
@@ -130,7 +131,7 @@ fn main() -> i32 {
 
     let t0 = time::millis();
     let mut perf = perf::Perf::new();
-    let (px, _, render_us, copy_us) = present(&mut ui, &mut frame, &display, &perf, true);
+    let (px, _, render_us, copy_us) = present(&mut ui, &mut frame, &display, &perf, true, false);
     dprintln!(
         "neoui: launcher shown ({} px drawn in {} ms: render {} us, copy {} us)",
         px,
@@ -145,6 +146,12 @@ fn main() -> i32 {
         e32::sys::ui::hal_function(1, 0x4e06, core::ptr::null_mut(), core::ptr::null_mut())
     };
     dprintln!("neoui: boot OK -> {}", boot_ok);
+    // GPUINIT (neohw) loads the GPU's firmware and starts it, the kernel then its CP: before MODEMD, so the zap is in
+    // before HWHUB's ADSP load wants TrustZone's loader. gx.rs's probe, Files and the browser find the GPU once it runs.
+    match e32::process::Process::spawn("GPUINIT.EXE", "") {
+        Ok(p) => p.resume(),
+        Err(e) => dprintln!("neoui: no GPUINIT ({})", e),
+    }
     let mut phone = phone::Phone::start();
     let mut sound = sound::Sound::new();
     // Settings -> Developer options -> USB debugging: fshell on a second USB port, on a worker thread (usb_debug.rs);
@@ -266,8 +273,14 @@ fn main() -> i32 {
         let mut hw = neoui_proto::hwkeys::State::default();
         loop {
             // the last frame's drawing goes on screen at the next frame boundary (NeoDisplay; else it is already)
+            let m = perf.mark();
             display.flush();
-            perf.wait(display.take_wait_us());
+            let (flush_us, wait_us) = (perf.since(&m), display.take_wait_us());
+            perf.wait(wait_us);
+            perf.stack(display.take_stack_stats());
+            perf.gpu(display.take_gpu(), flush_us, wait_us);
+            // (GX8) the GPU once it is up (GPUINIT runs after us), and back to the CPU if it failed
+            display.poll_gpu(time::millis());
             // (1.26) app buffers the display no longer shows go back to their apps
             for h in display.take_released() {
                 host.released(h);
@@ -1282,8 +1295,18 @@ fn main() -> i32 {
                 display.set_app(None); // (DP4b) the shell animates the app's pixels itself, then copies them whole
                 host.refresh = true;
             }
-            let (px, damage, render_us, mut copy_us) =
-                present(&mut ui, &mut frame, &display, &perf, !fading);
+            // (GX8) a scrolled list's pixels move on the GPU only where the screen shows the frame as it is (no rings
+            // or hint drawn over it, which the move would carry along)
+            let gpu_shift = !fading && touches_drawn.is_empty() && hint_drawn.is_none();
+            // (GX8 round 6) a frame copied whole below copies none of its damage first
+            let (px, damage, render_us, mut copy_us) = present(
+                &mut ui,
+                &mut frame,
+                &display,
+                &perf,
+                !fading && !repaint_all,
+                gpu_shift,
+            );
             keyboard::after_frame(&mut ui, &mut host);
             // touches the render replayed (Renderer::cancel_touch) may have asked for these
             for n in ui.take_nav() {
@@ -1304,6 +1327,12 @@ fn main() -> i32 {
                     let back = e == Edge::Left || (e == Edge::Right && thumb);
                     hint_rect(e, p, at, back, (w, h), dp256)
                 });
+                // (GX8 round 7) the screen on display is the page as it was (no hint or rings drawn over its body):
+                // the GPU can take the page from there at the first frame, with no upload
+                let (y0, y1) = p.body();
+                let off_body = |r: &Rect| r.y >= y1 as i32 || r.y + r.h as i32 <= y0 as i32;
+                let page_shown =
+                    touches_drawn.is_empty() && hint_drawn.as_ref().is_none_or(off_body);
                 if !peek::frame(
                     p,
                     time::millis(),
@@ -1312,6 +1341,7 @@ fn main() -> i32 {
                     shown,
                     &mut rows,
                     &display,
+                    (px > 0, page_shown),
                 ) {
                     if let Some(g) = peek.take().and_then(|p| peek::finish(p, &mut ui)) {
                         ui.gesture(g);
@@ -1327,6 +1357,11 @@ fn main() -> i32 {
                     due = true;
                 }
                 perf.layer(perf.since(&m));
+                // (GX8 round 6) frames pipelined: the next one starts now, its wait for a free buffer paces it at
+                // the display's rate (as the planes' commits do), not the timer's
+                if display.pipelined() {
+                    next_frame = now_us();
+                }
                 host.release_frames();
                 perf.idle();
                 continue;
@@ -1343,16 +1378,19 @@ fn main() -> i32 {
                 perf.frame(render_us, 0, 0, px);
                 let m = perf.mark();
                 let live = s.step(time::millis());
-                let first = !swipe_on_planes;
                 // (DP4) the neighbour (in the frame now) goes into a display buffer once; then each frame is a stack
                 swipe_on_planes = swipe_on_planes
                     || display
                         .stack_begin(|buf, stride| screen_into(&frame, None, buf, stride, (w, h)));
                 if swipe_on_planes {
-                    display.stack(layer::slide_planes(w, h, ui.home_strip(), s.offset).as_slice());
+                    if display
+                        .stack(layer::slide_planes(w, h, ui.home_strip(), s.offset).as_slice())
+                    {
+                        next_frame = now_us(); // (dp4-miss) the next commit waits for the display itself
+                    }
                     let waited = display.take_wait_us();
                     perf.wait(waited);
-                    perf.plane(perf.since(&m).saturating_sub(waited), waited, first);
+                    perf.plane(perf.since(&m).saturating_sub(waited), waited);
                 } else {
                     slide(
                         &old,
@@ -1376,7 +1414,7 @@ fn main() -> i32 {
                             display.unstack(false);
                         }
                         ui.set_home_page(*from);
-                        present(&mut ui, &mut frame, &display, &perf, false);
+                        present(&mut ui, &mut frame, &display, &perf, false, false);
                     }
                     dprintln!("neoui: home page {}", ui.home_page());
                     swipe = None;
@@ -1392,6 +1430,7 @@ fn main() -> i32 {
                     let m = perf.mark();
                     hint_drawn = None; // the fade writes the whole screen
                     touches_drawn.clear(); // and the rings with it: none while it runs
+                    host.show_video(false); // (DP5) the app draws its video itself while the screens fade
                     // under the shade or a dialog the app isn't on screen
                     let covered = power_menu || phone_modal || ui.overlay_open();
                     let app_drew = !core::mem::take(&mut host.blits).is_empty();
@@ -1408,10 +1447,18 @@ fn main() -> i32 {
                         display.stack_redraw(new);
                     }
                     if fade_on_planes {
-                        display.stack(layer::fade_planes(w, h, band, e).as_slice());
+                        if display.stack(layer::fade_planes(w, h, band, e).as_slice()) {
+                            next_frame = now_us(); // (dp4-miss) the next commit waits for the display itself
+                        }
                         let waited = display.take_wait_us();
                         perf.wait(waited);
-                        perf.plane(perf.since(&m).saturating_sub(waited), waited, first);
+                        perf.plane(perf.since(&m).saturating_sub(waited), waited);
+                        if first {
+                            // (dp4-miss) the fade's clock starts at its first frame on display, not when the screen
+                            // changed: drawing the new screen and its first commit cost a frame or two, which
+                            // otherwise show as a jump at the start
+                            transition = Some(Transition::new(time::millis(), TRANSITION_MS));
+                        }
                     } else {
                         fade((&old, &frame), app, band, e, (w, h), &mut rows, &display);
                         perf.layer(perf.since(&m));
@@ -1452,6 +1499,8 @@ fn main() -> i32 {
                     } else {
                         compose(&mut host, &damage, &display, !over_app)
                     };
+                    // (DP5) a video plane over the app only with nothing of the shell's over it
+                    host.show_video(!covered && !over_app && !fading && scr.is_on());
                     // the toast lies over the app's body: put it back over what was composed; it's on screen now
                     if !covered && let Some(r) = ui.toast_rect() {
                         if app_px > 0 {
@@ -1933,25 +1982,41 @@ fn compose(host: &mut Host, shell_damage: &Damage, display: &Screen, scan: bool)
 }
 
 /// Render what changed and copy it to the screen (unless a transition composes the screen); returns the pixels
-/// rendered, the damage, and the render and copy times (µs).
+/// rendered, the damage, and the render and copy times (µs). (GX8) With `gpu_shift`, a list the render scrolled moves
+/// its pixels on screen on the GPU, and the CPU copies only the rest of the damage.
 fn present(
     ui: &mut Renderer,
     frame: &mut [u32],
     display: &Screen,
     perf: &perf::Perf,
     to_screen: bool,
+    gpu_shift: bool,
 ) -> (usize, Damage, u32, u32) {
     let m = perf.mark();
-    let damage: Damage = ui.render(frame, display.width);
+    let damage: Damage = ui.render_with(frame, display.width, || perf.plan(perf.since(&m)));
     let render_us = perf.since(&m);
     let m = perf.mark();
+    let moved = ui
+        .take_shift()
+        .filter(|_| to_screen && gpu_shift)
+        .and_then(|(list, dy)| display.shift(list, dy));
+    let blit = |r: &Rect| {
+        let (x, y) = (r.x.max(0) as usize, r.y.max(0) as usize);
+        display.blit(frame, display.width, x, y, r.w as usize, r.h as usize);
+    };
     let px = damage
         .rects()
         .iter()
         .map(|r| {
-            let (x, y) = (r.x.max(0) as usize, r.y.max(0) as usize);
             if to_screen {
-                display.blit(frame, display.width, x, y, r.w as usize, r.h as usize);
+                match moved {
+                    Some(m) => r
+                        .subtract(&m)
+                        .iter()
+                        .filter(|q| !q.is_empty())
+                        .for_each(blit),
+                    None => blit(r),
+                }
             }
             r.w as usize * r.h as usize
         })
