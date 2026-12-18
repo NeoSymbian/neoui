@@ -12,6 +12,13 @@
 //!
 //! (GX8) Once the GPU is up, it does the catch-up and a scrolled list's shift ([`Screen::shift`]) in the same cached
 //! buffers (imported into it, their lines padded to its 64 bytes): `gx.rs` keeps the CPU's caches out of its way.
+//!
+//! (GX8 round 6) With a display that queues a commit behind the one in flight ([`CAP_QUEUE`], the Pixel's command-mode
+//! panel), frames are pipelined: [`Screen::flush`] commits the back buffer behind the frame still in flight, and the
+//! next frame draws as soon as the buffer it gets back is no longer scanned out ([`Swap::settle_back`]), not once the
+//! last frame is reported on screen. The panel reports a frame at the end of its transfer, ~14 ms after it latched
+//! and ~3 ms before the next latch: waiting for that report before drawing left 3 ms to draw and present, so any
+//! frame with more work after the wait (a peek's GPU card: ~4.5 ms) took two vsyncs.
 
 use crate::gx::{GpuTimes, Gx, Probe, ScreenBo};
 use alloc::vec::Vec;
@@ -58,7 +65,7 @@ struct TNeoDisplayCommit {
 }
 
 /// A rectangle as `(x0, y0, x1, y1)`, ends exclusive.
-type Span = (usize, usize, usize, usize);
+pub type Span = (usize, usize, usize, usize);
 
 fn union(a: Option<Span>, b: Span) -> Span {
     a.map_or(b, |a| {
@@ -134,10 +141,15 @@ struct Swap {
     planes: bool,
     clean_first: bool,
     queue: bool,
+    /// (GX8 round 6) flushes are commits that queue behind the one in flight (planes and [`CAP_QUEUE`])
+    pipe: bool,
     st: State,
     /// (GX8) looking for the GPU, and the GPU once found with the two buffers imported (`None` again if it failed)
     probe: Probe,
     gx: Option<(Gx, [ScreenBo; 2])>,
+    /// (GX8) a Card peek's layers, made when the GPU came up: the target and the page, cached display memory the
+    /// GPU imported (the CPU writes them, then cleans what it wrote)
+    layers: Option<[(Chunk, ScreenBo); 2]>,
 }
 
 #[derive(Default)]
@@ -147,6 +159,12 @@ struct State {
     /// the last present's or commit's serial (0: none yet), and the one before it
     serial: u32,
     prev: u32,
+    /// (GX8 round 6) the display's frame count just after the last pipelined flush, when it was armed at once (not
+    /// queued): the buffer it replaced is scanned out until the frame boundary after that
+    flipped: Option<u64>,
+    /// (GX8 round 6) this frame is a peek's GPU card, and so was the last one flushed: their commits are counted
+    card: bool,
+    carding: bool,
     /// this frame drew into the back buffer (it was waited for and brought up to date)
     began: bool,
     /// what this frame changed in the back buffer: its own drawing, and with the catch-up (cleaned at the present)
@@ -215,6 +233,8 @@ impl StackLatch {
 /// whether it cleaned), and the longest time from a frame report to the next commit (µs).
 #[derive(Default, Clone, Copy, Debug)]
 pub struct StackStats {
+    /// (GX8 round 6) of the commits counted: a peek's GPU card frames (pipelined presents, counted like a transition)
+    pub cards: u32,
     pub missed: u32,
     pub first_miss: Option<(u32, u32, u32, bool)>,
     pub lag_max_us: u32,
@@ -284,6 +304,12 @@ impl Screen {
         self.swap.borrow().as_ref().is_some_and(|s| s.planes)
     }
 
+    /// (GX8 round 6) Frames are pipelined ([`Swap::settle_back`]): an animation can start its next frame at once, the
+    /// wait for the buffer it draws into paces it at the display's rate.
+    pub fn pipelined(&self) -> bool {
+        self.swap.borrow().as_ref().is_some_and(|s| s.pipe)
+    }
+
     /// The display went back to the boot frame buffer since the last call: everything must be drawn again.
     pub fn take_lost(&self) -> bool {
         self.lost.take()
@@ -332,6 +358,20 @@ impl Screen {
         self.with(|s| s.shift(span(from), span(to)))
             .flatten()
             .map(|_| to)
+    }
+
+    /// (GX8) A Card peek's frame on the GPU ([`Gx::card`]): the whole screen from `target` and the page's rows `src`
+    /// scaled into `card` (`x0, y0, x1, y1`), then `fix` draws over it on the CPU (the card's corners, the hint) and
+    /// says where. False without the GPU, or if it failed: the caller composes the frame itself.
+    pub fn gpu_card(
+        &self,
+        layers: (Option<&[u32]>, Option<&[u32]>),
+        src: (usize, usize),
+        card: Span,
+        fix: impl FnOnce(&mut [u32], usize) -> Option<Span>,
+    ) -> bool {
+        self.with(|s| s.gpu_card(layers, src, card, fix))
+            .unwrap_or(false)
     }
 
     /// Run `f` on the swapchain; an error drops it (the channel closes: the boot frame buffer is on screen again).
@@ -501,10 +541,13 @@ impl Swap {
         let want = (fb.width as u32 * 4).next_multiple_of(64);
         let (a, stride) = alloc(&dev, want)?;
         let (b, _) = alloc(&dev, want)?;
+        let planes = info.i_caps & CAP_PLANES != 0 && info.i_planes as usize >= MAX_PLANES;
+        let queue = info.i_caps & CAP_QUEUE != 0;
         Ok(Self {
-            planes: info.i_caps & CAP_PLANES != 0 && info.i_planes as usize >= MAX_PLANES,
+            planes,
             clean_first: info.i_caps & CAP_CLEAN_FIRST != 0,
-            queue: info.i_caps & CAP_QUEUE != 0,
+            queue,
+            pipe: planes && queue,
             dev,
             bufs: [a, b],
             stride: stride as usize / 4,
@@ -516,6 +559,7 @@ impl Swap {
             },
             probe: Probe::new(),
             gx: None,
+            layers: None,
         })
     }
 
@@ -583,6 +627,19 @@ impl Swap {
                     "neoui: GPU up: copies and scroll shifts on the GPU, in the display's buffers (stride {})",
                     pitch
                 );
+                // the peek's layers now, not at its first frame: two more screens of contiguous memory
+                let layer = || -> Result<(Chunk, ScreenBo), i32> {
+                    let (b, _) = alloc(&self.dev, pitch)?;
+                    let _ = self.dev.free(b.id); // the chunk stays: our handle keeps it
+                    let bo = gx.import(b.chunk.handle(), w, h, pitch)?;
+                    Ok((b.chunk, bo))
+                };
+                match layer().and_then(|a| Ok([a, layer()?])) {
+                    Ok(l) => self.layers = Some(l),
+                    Err(e) => {
+                        dprintln!("neoui: no layer buffers ({}): peeks compose on the CPU", e)
+                    }
+                }
                 self.gx = Some((gx, bos));
             }
             // a kernel before GX8: no 64-byte lines, or GEM_IMPORT takes only GPU buffers
@@ -592,6 +649,83 @@ impl Swap {
                 pitch
             ),
         }
+    }
+
+    /// (GX8) See [`Screen::gpu_card`]. The frame covers the whole screen: no catch-up.
+    fn gpu_card(
+        &mut self,
+        (target, page): (Option<&[u32]>, Option<&[u32]>),
+        src: (usize, usize),
+        card: Span,
+        fix: impl FnOnce(&mut [u32], usize) -> Option<Span>,
+    ) -> Result<bool, i32> {
+        if self.gx.is_none() || self.layers.is_none() {
+            return Ok(false);
+        }
+        if self.st.stacked {
+            self.unstack(true)?;
+        }
+        let (w, h) = (self.w, self.h);
+        let (Some((gx, _)), Some(layers)) = (self.gx.as_mut(), self.layers.as_mut()) else {
+            return Ok(false);
+        };
+        // the layers the caller gives again: copied in (cached memory, so at memcpy speed), then cleaned for the GPU;
+        // (round 6) before the wait for the back buffer: only the GPU's part and the CPU's corners come after it
+        let t0 = e32::time::fast_counter();
+        let mut wrote = Ok(());
+        for (px, (chunk, bo)) in [target, page].into_iter().zip(layers.iter_mut()) {
+            let Some(px) = px else { continue };
+            let pitch = bo.pitch() as usize / 4;
+            // SAFETY: the chunk maps `pitch * h` pixels from its base while we hold its handle; only we write it, and
+            // the GPU reads it only in our submits, which have all been waited for.
+            let out =
+                unsafe { core::slice::from_raw_parts_mut(chunk.base().cast::<u32>(), pitch * h) };
+            for (y, row) in px.chunks_exact(w).take(h).enumerate() {
+                out[y * pitch..][..w].copy_from_slice(row);
+            }
+            wrote = wrote.and(gx.clean(bo));
+        }
+        let upload =
+            e32::time::counter_us(t0, e32::time::fast_counter(), e32::time::fast_counter_hz());
+        if !self.st.began {
+            self.settle_back()?;
+        }
+        let (back, drawn) = (1 - self.st.front, self.st.began);
+        let (Some((gx, bos)), Some(layers)) = (self.gx.as_mut(), self.layers.as_ref()) else {
+            return Ok(false);
+        };
+        let src = (src.0 as u32, src.1 as u32);
+        let r = wrote.and_then(|()| {
+            gx.card(
+                &bos[back],
+                (&layers[0].1, &layers[1].1),
+                src,
+                grect(card),
+                drawn,
+            )
+        });
+        match r {
+            Ok(mut t) => {
+                t.upload = t.upload.saturating_add(upload);
+                self.st.gpu.add(t);
+            }
+            Err(e) => {
+                dprintln!("neoui: GPU card failed ({}): the CPU composes", e);
+                self.gx = None; // shortcut: its channel and imports stay for the boot
+                return Ok(false);
+            }
+        }
+        let all = (0, 0, w, h);
+        self.st.stale = None;
+        self.st.began = true;
+        self.st.card = true;
+        self.st.drawn = Some(all);
+        self.st.dirty = Some(all);
+        let stride = self.stride;
+        if let Some(r) = fix(self.back(), stride) {
+            self.st.cpu = Some(union(self.st.cpu, r));
+        }
+        Ok(true)
     }
 
     /// (GX8) See [`Screen::shift`]: the frame begins as in [`Self::begin`], with the list's kept rows copied on the GPU
@@ -607,7 +741,7 @@ impl Swap {
         let stale = if self.st.began {
             None // the catch-up was done
         } else {
-            self.settle()?;
+            self.settle_back()?;
             self.st.stale
         };
         if let Some(r) = stale {
@@ -672,6 +806,28 @@ impl Swap {
         Ok(())
     }
 
+    /// Wait until the back buffer is free to draw into. Without the queue ([`Self::pipe`]): the last present on screen.
+    /// (GX8 round 6) With it, the last flush may still be in flight: the buffer it replaced is free once the one
+    /// before it was reported on screen (a flush queued behind that one is armed by that report, before the next
+    /// latch) and, for a flush armed at once, once a frame boundary passed after it (the frame then scanning out
+    /// the old buffer ends there; the latch is at the next frame's start).
+    fn settle_back(&mut self) -> Result<(), i32> {
+        if !self.pipe {
+            return self.settle();
+        }
+        self.settle_to(self.st.prev)?;
+        if let Some(f) = self.st.flipped.take() {
+            let t0 = e32::time::fast_counter();
+            while self.dev.frame()?.i_frame <= f {
+                self.dev.wait_vsync()?;
+            }
+            let us =
+                e32::time::counter_us(t0, e32::time::fast_counter(), e32::time::fast_counter_hz());
+            self.st.wait_us = self.st.wait_us.saturating_add(us);
+        }
+        Ok(())
+    }
+
     /// Before this frame's first pixel: the back buffer free and as the front one (less `cover`, about to be drawn).
     fn begin(&mut self, cover: Span) -> Result<(), i32> {
         if self.st.stacked {
@@ -680,7 +836,7 @@ impl Swap {
         if self.st.began {
             return Ok(());
         }
-        self.settle()?;
+        self.settle_back()?;
         if let Some(r) = self.st.stale.take()
             && !covers(cover, r)
         {
@@ -703,20 +859,28 @@ impl Swap {
         let serial = self
             .dev
             .present(self.bufs[buf].id, rect((x0, y0, x1, y1)))?;
-        self.shown(serial, None);
-        Ok(())
+        self.shown(serial, None)
     }
 
     /// A present or commit went out with `live` (the app buffer in it, if any): an app buffer it no longer shows goes
     /// back once that is on screen.
-    fn shown(&mut self, serial: u32, live: Option<(i32, u32)>) {
-        self.st.prev = core::mem::replace(&mut self.st.serial, serial);
+    fn shown(&mut self, serial: u32, live: Option<(i32, u32)>) -> Result<(), i32> {
+        let last = core::mem::replace(&mut self.st.serial, serial);
+        self.st.prev = last;
+        if self.pipe {
+            // (round 6) queued behind `last` (not on screen yet just after): armed by the frame boundary that reports
+            // it; else armed at once, and the buffers it replaced are scanned out until the next boundary
+            let f = self.dev.frame()?;
+            let queued = last != 0 && (f.i_serial.wrapping_sub(last) as i32) < 0;
+            self.st.flipped = (!queued).then_some(f.i_frame);
+        }
         if let Some((h, id)) = self.st.live
             && Some((h, id)) != live
         {
             self.st.retiring.push((h, id, serial));
         }
         self.st.live = live;
+        Ok(())
     }
 
     fn drop_app(&mut self) {
@@ -807,6 +971,7 @@ impl Swap {
         let (w, h) = (self.width(), self.height());
         let back = 1 - self.st.front;
         let cpu = self.st.cpu.take();
+        let card = core::mem::take(&mut self.st.card);
         let (buf, clean) = match self.st.dirty.take() {
             // (GX8) only what the CPU wrote is cleaned (all of it without the GPU); 1 px for none (0 means all)
             Some(_) if began => (back, Some(cpu.unwrap_or((0, 0, 1, 1)))),
@@ -832,20 +997,81 @@ impl Swap {
                     i_clean: rect(l.clean),
                     ..TNeoDisplayPlane::default()
                 };
-                let serial = self.raw_commit(&[shell, app])?;
-                self.shown(serial, Some((l.handle, id)));
+                let serial = if self.pipe {
+                    self.queue_commit(&mut [shell, app])?
+                } else {
+                    self.raw_commit(&[shell, app])?
+                };
+                self.shown(serial, Some((l.handle, id)))?;
                 // later flushes of the same buffer clean nothing more of it
                 if let Some((l, _)) = self.st.app.as_mut() {
                     l.clean = (0, 0, 0, 0);
                 }
             }
+            None if self.pipe => {
+                let shell = TNeoDisplayPlane {
+                    i_buffer: self.bufs[buf].id,
+                    i_format: d::FORMAT_XRGB8888,
+                    i_src: rect((0, 0, w, h)),
+                    i_alpha: 255,
+                    i_clean: rect(clean.unwrap_or((0, 0, w, h))),
+                    ..TNeoDisplayPlane::default()
+                };
+                let serial = self.queue_commit(&mut [shell])?;
+                self.shown(serial, None)?;
+                // (round 6) a peek's card frames are counted like a transition's commits: vsyncs missed
+                if card {
+                    if !self.st.carding {
+                        self.st.stack = StackLatch {
+                            stats: self.st.stack.stats,
+                            ..StackLatch::default()
+                        };
+                    }
+                    self.st.stack.stats.cards += 1;
+                    self.track(serial, true);
+                }
+            }
             None => self.present(buf, clean.unwrap_or((0, 0, w, h)))?,
         }
+        self.st.carding = card;
         if buf == back {
             self.st.front = back;
             self.st.stale = self.st.drawn.take();
         }
         Ok(())
+    }
+
+    /// (GX8 round 6) A commit that queues behind the one in flight; KErrNotReady (one queued already, or a present in
+    /// flight): wait for the display to take them, then commit again (cleaned already by the first try, if the driver
+    /// cleans first).
+    fn queue_commit(&mut self, planes: &mut [TNeoDisplayPlane]) -> Result<u32, i32> {
+        match self.raw_commit(planes) {
+            Err(KERR_NOT_READY) => {
+                if self.clean_first {
+                    for p in planes.iter_mut() {
+                        p.i_clean = TNeoDisplayRect::default();
+                    }
+                }
+                self.settle()?;
+                self.raw_commit(planes)
+            }
+            r => r,
+        }
+    }
+
+    /// (dp4-miss) A commit of a counted run (a transition, or a peek's card frames) went out: how it lands is checked
+    /// when it is reported on screen.
+    fn track(&mut self, serial: u32, cleans: bool) {
+        let hz = e32::time::fast_counter_hz();
+        let l = &mut self.st.stack;
+        let lag = if l.seen.is_some() {
+            e32::time::counter_us(l.report_ticks, e32::time::fast_counter(), hz)
+        } else {
+            0 // the run's first commit: no frame report to be late after
+        };
+        l.stats.lag_max_us = l.stats.lag_max_us.max(lag);
+        l.flying.push((serial, l.seq, lag, cleans));
+        l.seq += 1;
     }
 
     fn raw_commit(&mut self, planes: &[TNeoDisplayPlane]) -> Result<u32, i32> {
@@ -948,17 +1174,8 @@ impl Swap {
                 }
             }
         };
-        let hz = e32::time::fast_counter_hz();
-        let l = &mut self.st.stack;
-        let lag = if l.seen.is_some() {
-            e32::time::counter_us(l.report_ticks, e32::time::fast_counter(), hz)
-        } else {
-            0 // the transition's first commit: no frame report to be late after
-        };
-        l.stats.lag_max_us = l.stats.lag_max_us.max(lag);
-        l.flying.push((serial, l.seq, lag, cleans));
-        l.seq += 1;
-        self.shown(serial, None);
+        self.track(serial, cleans);
+        self.shown(serial, None)?;
         self.st.clean_top = false;
         Ok(self.queue)
     }

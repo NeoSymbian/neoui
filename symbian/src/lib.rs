@@ -1292,8 +1292,15 @@ fn main() -> i32 {
             // (GX8) a scrolled list's pixels move on the GPU only where the screen shows the frame as it is (no rings
             // or hint drawn over it, which the move would carry along)
             let gpu_shift = !fading && touches_drawn.is_empty() && hint_drawn.is_none();
-            let (px, damage, render_us, mut copy_us) =
-                present(&mut ui, &mut frame, &display, &perf, !fading, gpu_shift);
+            // (GX8 round 6) a frame copied whole below copies none of its damage first
+            let (px, damage, render_us, mut copy_us) = present(
+                &mut ui,
+                &mut frame,
+                &display,
+                &perf,
+                !fading && !repaint_all,
+                gpu_shift,
+            );
             keyboard::after_frame(&mut ui, &mut host);
             // touches the render replayed (Renderer::cancel_touch) may have asked for these
             for n in ui.take_nav() {
@@ -1322,6 +1329,7 @@ fn main() -> i32 {
                     shown,
                     &mut rows,
                     &display,
+                    px > 0,
                 ) {
                     if let Some(g) = peek.take().and_then(|p| peek::finish(p, &mut ui)) {
                         ui.gesture(g);
@@ -1337,6 +1345,11 @@ fn main() -> i32 {
                     due = true;
                 }
                 perf.layer(perf.since(&m));
+                // (GX8 round 6) frames pipelined: the next one starts now, its wait for a free buffer paces it at
+                // the display's rate (as the planes' commits do), not the timer's
+                if display.pipelined() {
+                    next_frame = now_us();
+                }
                 host.release_frames();
                 perf.idle();
                 continue;

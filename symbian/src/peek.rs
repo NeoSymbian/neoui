@@ -30,6 +30,8 @@ pub struct Peeking {
     preview: Option<Gesture>,
     /// Along: the app that slides in beside the page
     beside: Option<String>,
+    /// (GX8) the GPU has this peek's page (its layer buffer was written)
+    gpu: bool,
 }
 
 impl Peeking {
@@ -114,6 +116,7 @@ pub fn track(
         shown,
         preview,
         beside,
+        gpu: false,
     });
 }
 
@@ -158,7 +161,7 @@ pub fn abort(peek: &mut Option<Peeking>, ui: &mut Renderer) {
 }
 
 /// One frame of the peek, straight to the screen (the hint, the Back bubble or the band's bar, over it). False once
-/// it settled: call [`finish`].
+/// it settled: call [`finish`]. `redrawn`: Slint drew the target again this frame.
 #[allow(clippy::too_many_arguments)]
 pub fn frame(
     p: &mut Peeking,
@@ -168,9 +171,35 @@ pub fn frame(
     hint: Option<Hint>,
     (scratch, out): &mut (Vec<u32>, Vec<u32>),
     display: &Screen,
+    redrawn: bool,
 ) -> bool {
     let live = p.p.step(now);
     let w = out.len();
+    // (GX8) a plain Card on the GPU: the target and the scaled page as layers, the corners and the hint by the CPU
+    if let Some(l) = p.p.card_layers(now) {
+        let fresh = !p.gpu;
+        let layers = ((fresh || redrawn).then_some(frame), fresh.then_some(old));
+        let peek = &p.p;
+        p.gpu = display.gpu_card(layers, l.src, l.card, |back, stride| {
+            let mut r = peek.card_corners(&l, frame, back, stride);
+            if let Some(h) = hint {
+                let y0 = h.rect.y.max(0) as usize;
+                let y1 = (h.rect.y + h.rect.h as i32).max(0) as usize;
+                for y in y0..y1.min(back.len() / stride) {
+                    overlay(&h, y, &mut back[y * stride..][..w]);
+                }
+                let x0 = h.rect.x.max(0) as usize;
+                let hr = (x0, y0, (x0 + h.rect.w as usize).min(w), y1);
+                r = Some(r.map_or(hr, |a| {
+                    (a.0.min(hr.0), a.1.min(hr.1), a.2.max(hr.2), a.3.max(hr.3))
+                }));
+            }
+            r
+        });
+        if p.gpu {
+            return live;
+        }
+    }
     let n = neighbour(host, p.beside.as_deref(), w);
     p.p.compose(now, old, frame, n, (scratch, out), |y, row| {
         if let Some(h) = hint {

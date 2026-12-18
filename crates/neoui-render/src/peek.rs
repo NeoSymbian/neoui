@@ -106,6 +106,15 @@ impl Neighbour<'_> {
     }
 }
 
+/// (GX8) A Card frame as layers ([`Peek::card_layers`]): the page's rows `src` (`y0, y1`, the screen's width) and
+/// the card they are scaled into (`x0, y0, x1, y1`; empty: none), its corners' radius.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CardLayers {
+    pub src: (usize, usize),
+    pub card: (usize, usize, usize, usize),
+    pub radius: i32,
+}
+
 /// A peek under way: what moves, how far, and where it settles.
 #[derive(Clone, Copy, Debug)]
 pub struct Peek {
@@ -287,6 +296,65 @@ impl Peek {
             }
             emit(y, out);
         }
+    }
+
+    /// (GX8) This frame as layers the GPU can put together, for a Card with no side cards showing: the target whole,
+    /// the page's rows `src` scaled into `card` (`x0, y0, x1, y1`, empty at scale 0), then [`Self::card_corners`].
+    /// None for anything else (another kind, the side cards' dim blend, a card past the moving rows): compose it.
+    pub fn card_layers(&self, now_ms: u64) -> Option<CardLayers> {
+        let sides = self.sides.map_or(0, |(t, on)| {
+            let e = t.progress(now_ms).unwrap_or(256) as i32;
+            if on { e } else { 256 - e }
+        });
+        if self.kind != Kind::Card || sides > 0 {
+            return None;
+        }
+        let (cx, top, cw, ch, s) = self.card();
+        let (x0, y0) = (cx.clamp(0, self.w as i32), top.max(self.rows.0 as i32));
+        let (x1, y1) = ((cx + cw).clamp(x0, self.w as i32), top + ch);
+        if s > 0
+            && (top < self.rows.0 as i32 || y1 > self.rows.1 as i32 || (x0, x1) != (cx, cx + cw))
+        {
+            return None;
+        }
+        let card = if s == 0 || ch <= 0 || cw <= 0 {
+            (0, 0, 0, 0)
+        } else {
+            (x0 as usize, y0 as usize, x1 as usize, y1 as usize)
+        };
+        Some(CardLayers {
+            src: self.rows,
+            card,
+            radius: self.radius * s / 256,
+        })
+    }
+
+    /// (GX8) The card's rounded corners over `out` (the layers put together, `stride` pixels per line): the target's
+    /// pixels where [`Self::compose`] leaves the card's corners; the rectangle written, if any.
+    pub fn card_corners(
+        &self,
+        l: &CardLayers,
+        target: &[u32],
+        out: &mut [u32],
+        stride: usize,
+    ) -> Option<(usize, usize, usize, usize)> {
+        let (x0, y0, x1, y1) = l.card;
+        let n = (y1 - y0) as i32;
+        if n <= 0 || l.radius <= 0 {
+            return None;
+        }
+        let r = (l.radius.min(n / 2)) as usize;
+        let rows = (y0..y0 + r).chain((y1 - r).max(y0 + r)..y1);
+        for y in rows {
+            let inset = (corner((y - y0) as i32, n, l.radius) as usize).min((x1 - x0) / 2);
+            let (t, o) = (
+                &target[y * self.w..][..self.w],
+                &mut out[y * stride..][..self.w],
+            );
+            o[x0..x0 + inset].copy_from_slice(&t[x0..x0 + inset]);
+            o[x1 - inset..x1].copy_from_slice(&t[x1 - inset..x1]);
+        }
+        Some((x0, y0, x1, y1))
     }
 
     /// Card: row `y` of the side cards (sliding in by `sides`, 0..=256) and the page scaled into the centre card.
@@ -594,6 +662,62 @@ mod tests {
         assert!(p.release(0, None));
         assert!(!p.step(1000));
         assert_eq!(p.card(), (0, 20, 200, 360, 256));
+    }
+
+    #[test]
+    fn card_layers_put_together_are_the_composed_card() {
+        // the target whole, the page scaled into the card (as card_row picks its pixels), then the corners: what
+        // compose draws, pixel for pixel
+        let (w, h) = (200, 400);
+        let cur: Vec<u32> = (0..w * h)
+            .map(|i| (i % w * 7 + i / w * 131) as u32)
+            .collect();
+        let target: Vec<u32> = (0..w * h).map(|i| 0xff00_0000 | i as u32).collect();
+        let mut p = Peek::start(Kind::Card, (w, h), (20, 380), (100, 399), -1, 256);
+        for y in [390, 330, 299, 250] {
+            p.drag(100, y);
+            let l = p.card_layers(0).expect("a plain card");
+            let mut want = vec![0u32; w * h];
+            let (mut a, mut b) = (vec![0u32; w], vec![0u32; w]);
+            p.compose(
+                0,
+                &cur,
+                &target,
+                Neighbour::None,
+                (&mut a, &mut b),
+                |y, row| want[y * w..][..w].copy_from_slice(row),
+            );
+            let stride = w + 8;
+            let mut got = vec![0u32; stride * h];
+            for y in 0..h {
+                got[y * stride..][..w].copy_from_slice(&target[y * w..][..w]);
+            }
+            let (cx, top, cw, _, s) = p.card();
+            let (x0, y0, x1, y1) = l.card;
+            assert_eq!((x0, y0, x1 - x0), (cx as usize, top as usize, cw as usize));
+            let step = (256u32 << 16) / s as u32;
+            for y in y0..y1 {
+                let sy = l.src.0 + ((y - y0) as i32 * 256 / s) as usize;
+                for x in x0..x1 {
+                    let sx = (((x - x0) as u32 * step) >> 16) as usize;
+                    got[y * stride + x] = cur[sy * w + sx.min(w - 1)];
+                }
+            }
+            p.card_corners(&l, &target, &mut got, stride);
+            for y in 0..h {
+                assert_eq!(
+                    &got[y * stride..][..w],
+                    &want[y * w..][..w],
+                    "row {y} at finger {y}"
+                );
+            }
+        }
+        p.pause(0, true);
+        assert_eq!(
+            p.card_layers(SIDES_MS as u64),
+            None,
+            "the side cards stay on the CPU"
+        );
     }
 
     #[test]
