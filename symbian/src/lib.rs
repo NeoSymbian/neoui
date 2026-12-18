@@ -121,10 +121,11 @@ fn main() -> i32 {
     // a whole screen, 9 MB on the Pixel, so it is held only while a fade runs); two rows to compose a fade frame in
     let mut frame = vec![0u32; w * h];
     let mut old: Vec<u32> = Vec::new();
-    // (u-shell) home as last drawn when the shell left it, and when (ms) with which settings (the store's counter): a
-    // peek onto home starts from it
+    // (u-shell) home as last drawn when the shell left it, and when (ms, and the wall clock's minute: home shows it)
+    // with which settings (the store's counter): a peek onto home starts from it
     let mut home_px: Vec<u32> = Vec::new();
-    let mut home_at: Option<(u64, u32)> = None;
+    let mut home_at: Option<(u64, i64, u32)> = None;
+    let minute = || e32::sys::time_now().0.div_euclid(60_000_000);
     let mut rows = (vec![0u32; w], vec![0u32; w]);
     ui.set_server_transitions(true);
     // the settings (docs/neoui-shell.md, Part 1), shown before the first frame
@@ -888,7 +889,7 @@ fn main() -> i32 {
                 {
                     home_px.resize(w * h, 0);
                     home_px.copy_from_slice(&frame);
-                    home_at = Some((ms, host.settings.store().seq()));
+                    home_at = Some((ms, minute(), host.settings.store().seq()));
                 }
                 if changed {
                     dprintln!("neoui: screen {}", now);
@@ -1307,21 +1308,23 @@ fn main() -> i32 {
                 );
             }
             // (u-shell) a peek's first frame onto home: home from its picture (Slint's whole home took 13-24 ms on the
-            // Pixel), drawn again by Slint a band a frame after; a picture older than HOME_CACHE_MS or from before a
-            // settings change isn't used (the bands would put it right, but a minute late on the clock is visible)
+            // Pixel), shown through the peek and drawn again by Slint once it ends; a picture older than HOME_CACHE_MS,
+            // from another minute (the clock) or from before a settings change isn't used
             if let Some(p) = peek.as_ref()
                 && p.first()
                 && home_px.len() == frame.len()
                 && ui.screen() == "home"
-                && home_at.take().is_some_and(|(at, seq)| {
-                    ms.saturating_sub(at) < HOME_CACHE_MS && seq == host.settings.store().seq()
+                && home_at.take().is_some_and(|(at, min, seq)| {
+                    ms.saturating_sub(at) < HOME_CACHE_MS
+                        && min == minute()
+                        && seq == host.settings.store().seq()
                 })
             {
                 core::mem::swap(&mut frame, &mut home_px);
                 ui.render_cached();
                 dprintln!("neoui: peek onto home from its picture");
             } else if peek.is_none() {
-                ui.finish_bands(); // the peek ended: what the picture still shows is drawn now
+                ui.finish_cached(); // the peek ended: Slint draws home again, whole
             }
             host.take_present(battery::mono_ms()); // (1.26) the front app's newest buffer is its picture now
             let fading =
