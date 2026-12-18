@@ -632,7 +632,14 @@ impl Screen {
     /// (DP5) Video buffers no app uses any more: freed once the display no longer reads them.
     pub fn free_video(&self, ids: &[u32]) {
         if let Some(s) = self.swap.borrow_mut().as_mut() {
-            s.st.doomed.extend_from_slice(ids);
+            // at once where the driver lets (a set off screen): the next set may need the room (8 buffers a channel,
+            // run 6); one still on screen or in flight (KErrInUse) at a later frame
+            let dev = &s.dev;
+            s.st.doomed.extend(
+                ids.iter()
+                    .copied()
+                    .filter(|&id| dev.free(id) == Err(e32::sys::err::KERR_IN_USE)),
+            );
         }
     }
 
