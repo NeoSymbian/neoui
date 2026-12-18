@@ -375,6 +375,11 @@ pub struct Renderer {
     shifts: u32,
     /// (GX8) the last render's shift: the list (on screen) and how far it moved
     shift: Option<(Rect, i32)>,
+    /// (GX8) the lists shifted since the scrolling began (on screen), and once it stopped, the repair of them under
+    /// way: the list and its next row ([`REPAIR_ROWS`] a frame), and (round 6) that it waits one more still frame
+    scrolled: Option<Rect>,
+    repair: Option<(Rect, i32)>,
+    repair_hold: bool,
     /// (D10) home's saved layout and the editor's draft
     home: Rc<RefCell<home::State>>,
     /// (G3) the switcher's thumbnails, by app key
@@ -405,12 +410,26 @@ pub struct Renderer {
 const LANGUAGE: &str = UI_LANGUAGE.name();
 
 /// Slint's lines for a scrolled list's frame (smooth-ui S2d): the rows of `list` outside `draw` were moved into place
-/// already ([`neoui_proto::shift_rows`]), so Slint skips them; everything else it draws as usual.
+/// already ([`neoui_proto::shift_rows`]), so Slint skips them; everything else it draws as usual. (GX8) With `band`,
+/// a repair's: only the rows `draw`.
 struct ScrollLines<'a> {
     px: &'a mut [Xrgb8888],
     stride: usize,
     list: Rect,
     draw: core::ops::Range<i32>,
+    band: bool,
+}
+
+/// (GX8) The rows of a scrolled list one frame draws again once the scrolling stopped (what the shifted rows missed:
+/// a highlight, a sub-pixel position). The whole window at once took 23–31 ms on the Pixel; a band of these rows
+/// costs Slint's scene of the window plus a quarter of its pixels.
+const REPAIR_ROWS: i32 = 512;
+
+/// (GX8) A repair's band of `list` from row `y`, and where the next frame goes on (`None`: the list is done).
+fn repair_band(list: Rect, y: i32) -> (core::ops::Range<i32>, Option<i32>) {
+    let bottom = list.y + list.h as i32;
+    let end = (y + REPAIR_ROWS).min(bottom);
+    (y..end, (end < bottom).then_some(end))
 }
 
 impl LineBufferProvider for ScrollLines<'_> {
@@ -428,7 +447,11 @@ impl LineBufferProvider for ScrollLines<'_> {
             && !self.draw.contains(&y)
             && range.start >= l.x as usize
             && range.end <= l.x as usize + l.w as usize;
-        if !moved {
+        if if self.band {
+            self.draw.contains(&y)
+        } else {
+            !moved
+        } {
             render_fn(&mut self.px[line * self.stride..][range]);
         }
     }
@@ -588,6 +611,9 @@ impl Renderer {
             scrolling: Scrolling::default(),
             shifts: 0,
             shift: None,
+            scrolled: None,
+            repair: None,
+            repair_hold: false,
             home,
             thumbs: Vec::new(),
             tiles,
@@ -1482,8 +1508,8 @@ impl Renderer {
             self.lay_out_notes();
         }
         // smooth-ui S2d: one list scrolled (`ui/components/scroll.slint`, its change handler ran above): move what it
-        // showed, and Slint draws only the rows that came into view. Once the scrolling stops, one full redraw puts
-        // right whatever the skipped rows missed (a highlight, a sub-pixel position).
+        // showed, and Slint draws only the rows that came into view. Once the scrolling stops, the list is drawn again
+        // (GX8: a band of it a frame, see `REPAIR_ROWS`) to put right whatever the skipped rows missed.
         let sc = self.ui.global::<Scroll>();
         let (dy, lists) = (sc.get_dy(), sc.get_lists());
         sc.set_dy(0);
@@ -1499,11 +1525,35 @@ impl Renderer {
         let plan = self
             .scrolling
             .plan(buf, stride_px, screen, (dy, lists), list);
-        // taken first: a Full plan must not leave it set for the next frame
-        let full = core::mem::take(&mut self.repaint_all) | (plan == ScrollPlan::Full);
+        match &plan {
+            ScrollPlan::Shift { list, .. } => {
+                // a repair not finished (or not begun) is done again once this scrolling stops
+                let pending = self.repair.take().map(|(l, _)| l);
+                let all = [self.scrolled, pending].into_iter().flatten();
+                self.scrolled = Some(all.fold(*list, |a, b| a.union(&b)));
+            }
+            ScrollPlan::Full => {
+                self.repair = self.scrolled.take().map(|l| (l, l.y));
+                // (round 6) a frame with no move in the middle of a drag (the finger's events and the frames don't
+                // line up) would start it: it begins only on the second still frame
+                self.repair_hold = true;
+            }
+            ScrollPlan::Normal => {}
+        }
+        let band = match plan {
+            ScrollPlan::Shift { .. } => None,
+            _ if core::mem::take(&mut self.repair_hold) => None,
+            _ => self.repair.take().map(|(l, y)| {
+                let (draw, next) = repair_band(l, y);
+                self.repair = next.map(|y| (l, y));
+                (l, draw)
+            }),
+        };
+        // taken first: it must not stay set for the next frame
+        let full = core::mem::take(&mut self.repaint_all);
         if full {
             self.window.request_redraw();
-        } else if plan != ScrollPlan::Normal {
+        } else if matches!(plan, ScrollPlan::Shift { .. }) {
             self.shifts += 1;
         }
         self.shift = match &plan {
@@ -1524,17 +1574,35 @@ impl Renderer {
             }
             let region = match plan {
                 ScrollPlan::Shift { list, draw } => r.render_by_line(ScrollLines {
-                    px,
+                    px: &mut *px,
                     stride: stride_px,
                     list,
                     draw,
+                    band: false,
                 }),
-                _ => r.render(px, stride_px),
+                _ => r.render(&mut *px, stride_px),
             };
             for (o, s) in region.iter() {
                 damage.add(Rect::new(o.x, o.y, s.width, s.height));
             }
         });
+        // the repair's band, after what Slint had to draw anyway (so a change during the repair is drawn too): the
+        // whole window for Slint again, of which only these rows are written
+        if let Some((list, draw)) = band {
+            self.window.request_redraw();
+            self.window.draw_if_needed(|r| {
+                r.set_repaint_buffer_type(RepaintBufferType::NewBuffer);
+                r.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
+                r.render_by_line(ScrollLines {
+                    px,
+                    stride: stride_px,
+                    list,
+                    draw: draw.clone(),
+                    band: true,
+                });
+            });
+            damage.add(Rect::new(list.x, draw.start, list.w, draw.len() as u32));
+        }
         damage
     }
 
@@ -1646,7 +1714,12 @@ impl Renderer {
 
     /// True while an animation runs, so the caller should keep rendering.
     pub fn has_active_animations(&self) -> bool {
-        self.window.has_active_animations() || self.cancelled_at.is_some()
+        self.window.has_active_animations() || self.cancelled_at.is_some() || self.repair.is_some()
+    }
+
+    /// The next render draws the whole window (a reference for tests).
+    pub fn repaint_all(&mut self) {
+        self.repaint_all = true;
     }
 }
 

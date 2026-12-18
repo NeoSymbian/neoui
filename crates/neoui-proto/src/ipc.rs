@@ -398,11 +398,19 @@ pub const PRESENT: i32 = 49;
 ///   (something over the app, a transition, the app not in front; it went off): draw the frame yourself, try
 ///   again later. `KErrArgument`: outside the surface, or no such buffer.
 /// - [`VIDEO_OFF`] → 0: no video plane (its buffer comes back with `Released`).
+/// - [`VIDEO_SHARE`] `| index << 16`, a chunk handle (a handle argument), des8 of a [`VideoShare`] → 0: an NV12 picture
+///   of the app's own (a hardware decoder's buffer: physically contiguous, written by a device, so nothing to clean)
+///   becomes video buffer `index` (0..[`VIDEO_COUNT`]) with no copy; [`VIDEO_SHOW`] shows it and it comes back with
+///   `Released` as a set's buffer does. The first one replaces a [`VIDEO_BUFFERS`] set (and a set replaces the shared
+///   ones). The shell keeps the chunk open until then: the app keeps the picture unchanged until `Released`.
+///   `KErrInUse`: the shell still holds `index`; `KErrArgument`: a bad [`VideoShare`] or index; `KErrNotSupported`: no
+///   NV12 plane here; the display's own errors (not contiguous: `KErrNotSupported`, no buffer free: `KErrOverflow`).
 pub const VIDEO_PLANE: i32 = 50;
 /// [`VIDEO_PLANE`] sub-ops.
 pub const VIDEO_BUFFERS: i32 = 1;
 pub const VIDEO_SHOW: i32 = 2;
 pub const VIDEO_OFF: i32 = 3;
+pub const VIDEO_SHARE: i32 = 4;
 /// [`VIDEO_BUFFERS`]' formats: XRGB8888 (`0x00RRGGBB`) and NV12 (8-bit 4:2:0, Y then Cb Cr).
 pub const VIDEO_XRGB8888: i32 = 1;
 pub const VIDEO_NV12: i32 = 2;
@@ -423,6 +431,63 @@ pub const fn video_stride(format: i32, w: usize) -> usize {
 pub const fn video_bytes(format: i32, w: usize, h: usize) -> usize {
     let lines = if format == VIDEO_NV12 { h * 3 / 2 } else { h };
     video_stride(format, w) * lines
+}
+
+/// [`VIDEO_SHARE`]'s picture: NV12 from the chunk's first byte, `lines` rows of Y (`stride` bytes each), then
+/// `lines / 2` rows of interleaved Cb Cr; it shows the crop `w` × `h` at (`x`, `y`). The display's rules: `stride` a
+/// multiple of 64 (at most 0xffff), every other number even, the crop inside the rows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct VideoShare {
+    pub stride: u32,
+    pub lines: u32,
+    pub x: u32,
+    pub y: u32,
+    pub w: u32,
+    pub h: u32,
+}
+
+impl VideoShare {
+    pub const SIZE: usize = 24;
+
+    pub fn to_bytes(&self) -> [u8; Self::SIZE] {
+        let mut b = [0u8; Self::SIZE];
+        for (i, v) in [self.stride, self.lines, self.x, self.y, self.w, self.h]
+            .into_iter()
+            .enumerate()
+        {
+            b[i * 4..i * 4 + 4].copy_from_slice(&v.to_le_bytes());
+        }
+        b
+    }
+
+    /// `None` unless it follows the display's rules (above), 16 to 4096 pixels each way.
+    pub fn from_bytes(b: &[u8]) -> Option<Self> {
+        let w = |i: usize| {
+            Some(u32::from_le_bytes(
+                b.get(i * 4..i * 4 + 4)?.try_into().ok()?,
+            ))
+        };
+        let s = VideoShare {
+            stride: w(0)?,
+            lines: w(1)?,
+            x: w(2)?,
+            y: w(3)?,
+            w: w(4)?,
+            h: w(5)?,
+        };
+        let even = (s.lines | s.x | s.y | s.w | s.h) & 1 == 0;
+        let fits = |at: u32, len: u32, max: u32| at <= max && len <= max - at;
+        (b.len() == Self::SIZE
+            && even
+            && s.stride.is_multiple_of(64)
+            && s.stride <= 0xffff
+            && s.lines <= 0x4000
+            && (16..=4096).contains(&s.w)
+            && (16..=4096).contains(&s.h)
+            && fits(s.x, s.w, s.stride)
+            && fits(s.y, s.h, s.lines))
+        .then_some(s)
+    }
 }
 
 /// [`ShellVersion::features`] bit: the shell draws Answer and Reject on a Call-style card and reports them as
@@ -966,6 +1031,31 @@ mod tests {
         assert_eq!(video_stride(VIDEO_NV12, 1278), 1280);
         assert_eq!(video_stride(VIDEO_XRGB8888, 1078), 4352);
         assert_eq!(video_bytes(VIDEO_XRGB8888, 1078, 4), 4352 * 4);
+        // DP5: Venus's 1080p picture (1088 rows of Y), and what the display refuses
+        let v = VideoShare {
+            stride: 1920,
+            lines: 1088,
+            x: 0,
+            y: 0,
+            w: 1920,
+            h: 1080,
+        };
+        assert_eq!(VideoShare::from_bytes(&v.to_bytes()), Some(v));
+        for bad in [
+            VideoShare { stride: 1900, ..v },
+            VideoShare { lines: 1079, ..v },
+            VideoShare { x: 2, ..v },
+            VideoShare { y: 10, ..v },
+            VideoShare { w: 1919, ..v },
+            VideoShare { h: 8, ..v },
+            VideoShare {
+                x: u32::MAX - 1,
+                ..v
+            },
+        ] {
+            assert_eq!(VideoShare::from_bytes(&bad.to_bytes()), None, "{bad:?}");
+        }
+        assert_eq!(VideoShare::from_bytes(&v.to_bytes()[..20]), None);
         assert_eq!(AppEvent::NotifyReply { id: 1 }.needs_minor(), 22);
         assert_eq!(AppEvent::Media { cmd: 1, arg: 0 }.needs_minor(), 22);
         assert_eq!(AppEvent::ActivityTap { id: 0, i: 0 }.needs_minor(), 22);

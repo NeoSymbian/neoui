@@ -271,6 +271,8 @@ pub struct App {
     lang: Cell<Lang>,
     /// (DP5) The video buffers the shell holds ([`App::video_show`] until their `Released`), by bit.
     video_held: Cell<u8>,
+    /// (DP5) The video buffers are pictures of ours ([`App::video_share`]), not a set the shell made.
+    video_sharing: Cell<bool>,
 }
 
 impl App {
@@ -320,6 +322,7 @@ impl App {
             full: Cell::new(false),
             lang: Cell::new(Lang::En),
             video_held: Cell::new(0),
+            video_sharing: Cell::new(false),
         })
     }
 
@@ -690,12 +693,36 @@ impl App {
             let mut args = TIpcArgs::new();
             args.int(0, proto::VIDEO_BUFFERS | format << 8 | (i as i32) << 16)
                 .int(1, (w as u32 & 0xffff | (h as u32) << 16) as i32);
-            chunks.push(Chunk::from_handle(
-                self.server.send_receive(proto::VIDEO_PLANE, &args)?,
-            ));
+            // GX9: the app's GPU imports them on another thread: a thread's handle would be KErrBadHandle there
+            let h = self.server.send_receive(proto::VIDEO_PLANE, &args)?;
+            chunks.push(Chunk::from_handle(process_owned(h)?));
         }
         self.video_held.set(0);
+        self.video_sharing.set(false);
         Ok(chunks)
+    }
+
+    /// (DP5) Share an NV12 picture of ours (a hardware decoder's chunk, `chunk` a handle valid in this thread) as video
+    /// buffer `index`, with no copy ([`proto::VIDEO_SHARE`]): [`Self::video_show`] then shows it. Keep the picture as it
+    /// is until it is `Released` ([`Self::video_holds`]).
+    pub fn video_share(&self, index: usize, chunk: i32, g: &proto::VideoShare) -> Result<(), i32> {
+        if !self.video_sharing.replace(true) {
+            self.video_held.set(0); // the first shared picture replaces the set, the shell holds none of it
+        }
+        let b = g.to_bytes();
+        let d = TPtrC8::new(&b);
+        let mut args = TIpcArgs::new();
+        args.int(0, proto::VIDEO_SHARE | (index as i32) << 16)
+            .handle(1, chunk)
+            .desc8(2, &d);
+        self.server
+            .send_receive(proto::VIDEO_PLANE, &args)
+            .map(drop)
+    }
+
+    /// (DP5) The shell holds video buffer `index` (shown, or to be): not to be written or let go yet.
+    pub fn video_holds(&self, index: usize) -> bool {
+        self.video_held.get() & (1 << index) != 0
     }
 
     /// (DP5) A video buffer the shell doesn't hold: write the next frame there.
@@ -1417,4 +1444,23 @@ macro_rules! kit_back {
             false
         }
     }};
+}
+
+/// A handle of this thread's as one of the process (`RHandleBase::Duplicate(RThread(), EOwnerProcess)`), the thread's
+/// closed: what a server completes a request with is the client thread's (`sipc.cpp` MessageCompleteWithHandle), and the
+/// kernel looks a thread's handle up in that thread only (KErrBadHandle from any other).
+pub fn process_owned(handle: i32) -> Result<i32, i32> {
+    const CURRENT_THREAD: u32 = 0xffff_8001; // KCurrentThreadHandle
+    let mut h = handle;
+    // SAFETY: HandleDuplicate reads and writes the one TInt `h` points at; 0 = EOwnerProcess.
+    let r = unsafe {
+        e32::sys::swi::exec4::<{ e32::sys::execs::slow::HANDLE_DUPLICATE }>(
+            CURRENT_THREAD,
+            0,
+            (&raw mut h) as u32,
+            0,
+        )
+    } as i32;
+    e32::sys::handle_close(handle);
+    if r < 0 { Err(r) } else { Ok(h) }
 }

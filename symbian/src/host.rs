@@ -149,9 +149,10 @@ pub struct App {
     shown_buf: Option<u8>,
     presented: Option<(u8, Rect)>,
     unclean: [Option<Rect>; 3],
-    /// (DP5) Its `VIDEO_PLANE` set (empty: none): NV12 or XRGB, its size; the buffer it asked to show (index, BT.709,
+    /// (DP5) Its `VIDEO_PLANE` set (empty: none; a `None` is a shared picture's index the shell doesn't hold): NV12 or
+    /// XRGB, its size ((true, 0, 0): pictures it shares, `VIDEO_SHARE`); the buffer it asked to show (index, BT.709,
     /// where in surface pixels), and the one in the display's video plane (or about to be).
-    video: Vec<VideoBuf>,
+    video: Vec<Option<VideoBuf>>,
     video_fmt: (bool, u32, u32),
     video_req: Option<(u8, bool, Rect)>,
     video_on: Option<u8>,
@@ -183,10 +184,35 @@ pub struct App {
     result: Option<SharedFile>,
 }
 
-/// (DP5) A video buffer: its display id (kept while the set lives) and its chunk, mapped here.
+/// (DP5) A video buffer: its display id (kept while the set lives, or while the shell holds a shared picture), its
+/// chunk (mapped here), what names it to the display ([`video_token`]), its format and the picture's crop in it.
 struct VideoBuf {
     id: u32,
     chunk: Chunk,
+    token: i32,
+    nv12: bool,
+    crop: (u32, u32, u32, u32),
+}
+
+/// (DP5) A name for a video buffer in [`Screen::take_released`]: negative, so never an app buffer's chunk handle, and
+/// never reused soon (a closed chunk's handle number comes back at the next open).
+fn video_token() -> i32 {
+    use core::sync::atomic::{AtomicI32, Ordering};
+    static NEXT: AtomicI32 = AtomicI32::new(0);
+    (NEXT.fetch_add(1, Ordering::Relaxed) & 0x3fff_ffff) - 0x4000_0000
+}
+
+/// (DP5) Video buffer `i` back to its app (`Released`); a shared picture's import goes (once off screen) with our
+/// handle to its chunk.
+fn give_back(display: &Screen, app: &mut App, i: u8) {
+    if app.video_fmt.1 == 0
+        && let Some(b) = app.video.get_mut(usize::from(i)).and_then(Option::take)
+    {
+        display.free_video(&[b.id]);
+    }
+    app.send(AppEvent::Released {
+        index: proto::VIDEO_RELEASED | i,
+    });
 }
 
 /// (1.26) An app buffer: scanned out from where it is (a display buffer), or only copied.
@@ -879,19 +905,18 @@ impl Host {
     /// app unless it is that app's picture again.
     pub fn released(&mut self, handle: i32) {
         // (DP5) a video buffer the plane no longer shows
-        if let Some(app) = self
-            .apps
-            .find_mut(|a| a.video.iter().any(|b| b.chunk.handle() == handle))
-        {
-            if let Some(i) = app.video.iter().position(|b| b.chunk.handle() == handle) {
+        let is = |b: &Option<VideoBuf>| b.as_ref().is_some_and(|b| b.token == handle);
+        if let Some(app) = self.apps.find_mut(|a| a.video.iter().any(is)) {
+            if let Some(i) = app.video.iter().position(is) {
                 let i = i as u8;
                 if app.video_on != Some(i) && app.video_req.map(|r| r.0) != Some(i) {
-                    app.send(AppEvent::Released {
-                        index: proto::VIDEO_RELEASED | i,
-                    });
+                    give_back(&self.display, app, i);
                 }
             }
             return;
+        }
+        if handle < 0 {
+            return; // a video buffer whose set went
         }
         let Some(app) = self
             .apps
@@ -962,18 +987,19 @@ impl Host {
             && let Some(key) = front
             && let Some(app) = self.apps.find(|a| a.key == key && a.quit_at.is_none())
             && let Some((i, bt709, r)) = app.video_req
-            && let Some(b) = app.video.get(usize::from(i))
+            && let Some(Some(b)) = app.video.get(usize::from(i))
             && r.x >= 0
             && r.y >= 0
             && r.x as u32 + r.w <= area.w
             && r.y as u32 + r.h <= area.h
         {
-            let (nv12, w, h) = app.video_fmt;
+            let (x, y, w, h) = b.crop;
             layer = Some(VideoLayer {
-                handle: b.chunk.handle(),
+                handle: b.token,
                 id: b.id,
-                nv12,
+                nv12: b.nv12,
                 bt709,
+                crop_at: (x as usize, y as usize),
                 crop: (w as usize, h as usize),
                 at: ((area.x + r.x) as usize, (area.y + r.y) as usize),
                 size: (r.w as usize, r.h as usize),
@@ -993,9 +1019,7 @@ impl Host {
                     if let Some((i, ..)) = app.video_req.take()
                         && app.video_on != Some(i)
                     {
-                        app.send(AppEvent::Released {
-                            index: proto::VIDEO_RELEASED | i,
-                        });
+                        give_back(&self.display, app, i);
                     }
                     app.video_on = None;
                 }
@@ -2548,7 +2572,13 @@ fn video_plane(
                             err::KERR_NO_MEMORY
                         });
                     };
-                    app.video.push(VideoBuf { id, chunk });
+                    app.video.push(Some(VideoBuf {
+                        id,
+                        chunk,
+                        token: video_token(),
+                        nv12,
+                        crop: (0, 0, w, h),
+                    }));
                 }
                 app.video_fmt = (nv12, w, h);
                 dprintln!(
@@ -2561,12 +2591,54 @@ fn video_plane(
             } else if app.video_fmt != (nv12, w, h) || app.video.is_empty() {
                 return Err(err::KERR_ARGUMENT); // buffer 0 first: it makes them
             }
-            Ok(Some(app.video[usize::from(index)].chunk.handle()))
+            match &app.video[usize::from(index)] {
+                Some(b) => Ok(Some(b.chunk.handle())),
+                None => Err(err::KERR_ARGUMENT),
+            }
+        }
+        proto::VIDEO_SHARE => {
+            if usize::from(index) >= proto::VIDEO_COUNT {
+                return Err(err::KERR_ARGUMENT);
+            }
+            if !display.video() {
+                return Err(err::KERR_NOT_SUPPORTED);
+            }
+            let mut raw = [0u8; proto::VideoShare::SIZE];
+            let n = m.read8(2, &mut raw, 0)?;
+            let g = proto::VideoShare::from_bytes(&raw[..n]).ok_or(err::KERR_ARGUMENT)?;
+            if app.video_fmt != (true, 0, 0) || app.video.is_empty() {
+                // the first shared picture replaces a set
+                drop_video(display, app);
+                app.video = (0..proto::VIDEO_COUNT).map(|_| None).collect();
+                app.video_fmt = (true, 0, 0);
+                dprintln!("neoui: app {} shares its video pictures", app.key);
+            }
+            let i = usize::from(index);
+            if app.video_on == Some(index) || app.video_req.is_some_and(|r| r.0 == index) {
+                return Err(err::KERR_IN_USE);
+            }
+            // one shared and never shown (its VIDEO_SHOW failed) is replaced
+            if let Some(old) = app.video[i].take() {
+                display.free_video(&[old.id]);
+            }
+            let chunk = m.open_chunk(1)?;
+            let id = display.import_video(chunk.handle(), g.stride, g.lines)?;
+            app.video[i] = Some(VideoBuf {
+                id,
+                chunk,
+                token: video_token(),
+                nv12: true,
+                crop: (g.x, g.y, g.w, g.h),
+            });
+            Ok(None)
         }
         proto::VIDEO_SHOW => {
             let (x, y) = wh(m.int(1));
             let (w, h) = wh(m.int(2));
-            if usize::from(index) >= app.video.len()
+            if app
+                .video
+                .get(usize::from(index))
+                .is_none_or(Option::is_none)
                 || w == 0
                 || h == 0
                 || x + w > surface.0
@@ -2583,9 +2655,7 @@ fn video_plane(
                 && j != index
                 && app.video_on != Some(j)
             {
-                app.send(AppEvent::Released {
-                    index: proto::VIDEO_RELEASED | j,
-                });
+                give_back(display, app, j);
             }
             app.video_req = Some((index, bt709, Rect::new(x as i32, y as i32, w, h)));
             Ok(None)
@@ -2594,9 +2664,7 @@ fn video_plane(
             if let Some((j, ..)) = app.video_req.take()
                 && app.video_on != Some(j)
             {
-                app.send(AppEvent::Released {
-                    index: proto::VIDEO_RELEASED | j,
-                });
+                give_back(display, app, j);
             }
             Ok(None)
         }
@@ -2604,7 +2672,10 @@ fn video_plane(
     }
 }
 
-/// (DP5) The app's video set goes: off the plane, its display ids freed once off screen.
+/// (DP5) The app's video set (or its shared pictures) goes: off the plane, its display ids freed once off screen.
+/// shortcut: a shared picture on screen is let go with the set (the app forgets what the shell held when it makes a
+/// new set), so its decoder may write it again while the last frame still scans it out; the plane goes off at the next
+/// flush. Wait for its Released first if that ever shows.
 fn drop_video(display: &Screen, app: &mut App) {
     if app.video.is_empty() {
         return;
@@ -2613,6 +2684,6 @@ fn drop_video(display: &Screen, app: &mut App) {
         display.set_video(None);
     }
     app.video_req = None;
-    let ids: Vec<u32> = app.video.drain(..).map(|b| b.id).collect();
+    let ids: Vec<u32> = app.video.drain(..).flatten().map(|b| b.id).collect();
     display.free_video(&ids);
 }
