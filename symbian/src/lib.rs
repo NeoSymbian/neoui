@@ -1424,6 +1424,7 @@ fn main() -> i32 {
                     let m = perf.mark();
                     hint_drawn = None; // the fade writes the whole screen
                     touches_drawn.clear(); // and the rings with it: none while it runs
+                    host.show_video(false); // (DP5) the app draws its video itself while the screens fade
                     // under the shade or a dialog the app isn't on screen
                     let covered = power_menu || phone_modal || ui.overlay_open();
                     let app_drew = !core::mem::take(&mut host.blits).is_empty();
@@ -1492,6 +1493,8 @@ fn main() -> i32 {
                     } else {
                         compose(&mut host, &damage, &display, !over_app)
                     };
+                    // (DP5) a video plane over the app only with nothing of the shell's over it
+                    host.show_video(!covered && !over_app && !fading && scr.is_on());
                     // the toast lies over the app's body: put it back over what was composed; it's on screen now
                     if !covered && let Some(r) = ui.toast_rect() {
                         if app_px > 0 {

@@ -75,7 +75,9 @@ pub fn wall_ms() -> i64 {
     us.div_euclid(1000) - TTIME_UNIX_DAYS * 86_400_000
 }
 
-/// XRGB8888 as the frame buffer wants it (same as neoui-render's pixel type).
+/// XRGB8888 as the frame buffer wants it (same as neoui-render's pixel type). (1.27) The top byte is the alpha of a
+/// premultiplied ARGB8888, which the shell uses only over a video ([`App::video_show`] `over`): a window with a
+/// see-through background leaves its pixels see-through there; everywhere else it is XRGB.
 #[derive(Clone, Copy)]
 #[repr(transparent)]
 pub struct Xrgb8888(pub u32);
@@ -84,10 +86,13 @@ impl TargetPixel for Xrgb8888 {
     fn blend(&mut self, c: PremultipliedRgbaColor) {
         let inv = 255 - c.alpha as u32;
         let ch = |shift: u32, src: u8| ((self.0 >> shift & 0xFF) * inv / 255 + src as u32).min(255);
-        self.0 = 0xFF00_0000 | ch(16, c.red) << 16 | ch(8, c.green) << 8 | ch(0, c.blue);
+        self.0 = ch(24, c.alpha) << 24 | ch(16, c.red) << 16 | ch(8, c.green) << 8 | ch(0, c.blue);
     }
     fn from_rgb(r: u8, g: u8, b: u8) -> Self {
         Self(0xFF00_0000 | (r as u32) << 16 | (g as u32) << 8 | b as u32)
+    }
+    fn background() -> Self {
+        Self(0) // see-through, for a window whose background is (1.27)
     }
 }
 
@@ -234,6 +239,29 @@ struct Buffers {
     last: Option<usize>,
     behind: [Option<Rect>; BUFFERS],
     unsent: [Option<Rect>; BUFFERS],
+    /// (GL3) the [`Foreign`] picture each buffer holds (its generation; 0: none)
+    filled: [u32; BUFFERS],
+}
+
+/// (1.26, GL3) Rows of the app's buffers another process of the app draws (the browser's engine on the GPU): neoapp
+/// never copies them between buffers, and a buffer whose rows are older than the newest picture
+/// ([`App::foreign_changed`]) gets them from `fill` before it is drawn into or presented. Slint must draw nothing
+/// there meanwhile.
+pub struct Foreign {
+    /// The first row and how many. Keep both even: two rows of a screen-wide XRGB8888 buffer are whole 64-byte cache
+    /// lines, so the CPU's lines (Slint's rows) and the other drawer's never share one.
+    pub rows: (usize, usize),
+    /// Draw the rows into buffer `index` ([`App::buffer_handles`]`[index]`) and return once they are in memory.
+    pub fill: Box<dyn FnMut(usize) -> Result<(), i32>>,
+}
+
+/// `r` without the rows `top..top + n`: what lies above them and what lies below.
+fn without_rows(r: Rect, (top, n): (usize, usize)) -> [Rect; 2] {
+    let (t, b) = (top as i32, (top + n) as i32);
+    let above = Rect::new(r.x, r.y, r.w, (t.min(r.y + r.h as i32) - r.y).max(0) as u32);
+    let y = r.y.max(b);
+    let below = Rect::new(r.x, y, r.w, (r.y + r.h as i32 - y).max(0) as u32);
+    [above, below]
 }
 
 fn grow(a: &mut Option<Rect>, r: Rect) {
@@ -269,6 +297,14 @@ pub struct App {
     full: Cell<bool>,
     /// (O2) The UI language last selected ([`App::language`]).
     lang: Cell<Lang>,
+    /// (DP5) The video buffers the shell holds ([`App::video_show`] until their `Released`), by bit.
+    video_held: Cell<u8>,
+    /// (DP5) The video buffers are pictures of ours ([`App::video_share`]), not a set the shell made.
+    video_sharing: Cell<bool>,
+    /// (GL3) Rows another process draws ([`App::set_foreign`]), the newest picture's generation, and the one shown.
+    foreign: RefCell<Option<Foreign>>,
+    foreign_gen: Cell<u32>,
+    foreign_shown: Cell<u32>,
 }
 
 impl App {
@@ -317,6 +353,11 @@ impl App {
             rotation: Cell::new(RenderingRotation::NoRotation),
             full: Cell::new(false),
             lang: Cell::new(Lang::En),
+            video_held: Cell::new(0),
+            video_sharing: Cell::new(false),
+            foreign: RefCell::new(None),
+            foreign_gen: Cell::new(0),
+            foreign_shown: Cell::new(0),
         })
     }
 
@@ -414,6 +455,10 @@ impl App {
             AppEvent::Input(t @ InputEvent::Touch { .. }) => self.dispatch_touch(t),
             AppEvent::Area { h } if h > 0 => self.resize(h as usize),
             AppEvent::Visible(v) => self.visible.set(v),
+            AppEvent::Released { index } if index & proto::VIDEO_RELEASED != 0 => {
+                let i = index & !proto::VIDEO_RELEASED;
+                self.video_held.set(self.video_held.get() & !(1u8 << i));
+            }
             AppEvent::Released { index } => {
                 if let Some(b) = self.bufs.borrow_mut().as_mut() {
                     b.held &= !(1 << index);
@@ -548,6 +593,7 @@ impl App {
             // the app writes pixels itself (raw_target): one surface from now on, drawn whole once
             if self.mode.replace(Mode::Surface) == Mode::Buffers {
                 *self.bufs.borrow_mut() = None;
+                *self.foreign.borrow_mut() = None; // the other drawer's rows were the buffers'
                 self.full.set(true);
                 self.window.request_redraw();
             }
@@ -626,7 +672,15 @@ impl App {
             _ => None,
         };
         let mut result = Ok(());
+        let mut presented = false;
         self.window.draw_if_needed(|r| {
+            // (GL3) the other drawer's rows first, if this buffer lacks the newest picture
+            if let Some((_, i)) = buffer
+                && let Err(e) = self.fill(i)
+            {
+                result = Err(e);
+                return;
+            }
             r.set_rendering_rotation(self.rotation.get());
             let region = match plan {
                 ScrollPlan::Shift { list, draw } => r.render_by_line(ScrollLines {
@@ -650,6 +704,21 @@ impl App {
                 Some(acc.map_or(r, |a| a.union(&r)))
             });
             if let Some((_, i)) = buffer {
+                // (GL3) Slint drew over the other drawer's rows: they come again at this buffer's next fill
+                if let (Some(d), Some(f)) = (damage, self.foreign.borrow().as_ref())
+                    && !d
+                        .intersection(&Rect::new(
+                            0,
+                            f.rows.0 as i32,
+                            self.width as u32,
+                            f.rows.1 as u32,
+                        ))
+                        .is_empty()
+                    && let Some(b) = self.bufs.borrow_mut().as_mut()
+                {
+                    b.filled[i] = 0;
+                }
+                presented = true;
                 if let Err(e) = self.present(i, damage, shifted) {
                     result = Err(e);
                 }
@@ -666,7 +735,155 @@ impl App {
                 }
             }
         });
+        // (GL3) a newer picture of the other drawer's and nothing of Slint's to draw: present it alone
+        if result.is_ok()
+            && !presented
+            && let Some((_, i)) = buffer
+            && self.foreign_due()
+        {
+            self.fill(i)?;
+            self.present(i, None, None)?;
+        }
         result
+    }
+
+    /// (DP5) A video plane's buffers ([`proto::VIDEO_PLANE`]): [`proto::VIDEO_COUNT`] chunks `w` × `h` in NV12 or
+    /// XRGB8888, [`proto::video_stride`] bytes per line, mapped write-combined (write them in order, never read
+    /// them). They replace an earlier set. `KErrNotSupported`: no video plane here (draw the video yourself).
+    pub fn video_buffers(&self, nv12: bool, w: usize, h: usize) -> Result<Vec<Chunk>, i32> {
+        let format = if nv12 {
+            proto::VIDEO_NV12
+        } else {
+            proto::VIDEO_XRGB8888
+        };
+        let mut chunks = Vec::new();
+        for i in 0..proto::VIDEO_COUNT {
+            let mut args = TIpcArgs::new();
+            args.int(0, proto::VIDEO_BUFFERS | format << 8 | (i as i32) << 16)
+                .int(1, (w as u32 & 0xffff | (h as u32) << 16) as i32);
+            // GX9: the app's GPU imports them on another thread: a thread's handle would be KErrBadHandle there
+            let h = self.server.send_receive(proto::VIDEO_PLANE, &args)?;
+            chunks.push(Chunk::from_handle(process_owned(h)?));
+        }
+        self.video_held.set(0);
+        self.video_sharing.set(false);
+        Ok(chunks)
+    }
+
+    /// (DP5) Share an NV12 picture of ours (a hardware decoder's chunk, `chunk` a handle valid in this thread) as video
+    /// buffer `index`, with no copy ([`proto::VIDEO_SHARE`]): [`Self::video_show`] then shows it. Keep the picture as it
+    /// is until it is `Released` ([`Self::video_holds`]).
+    pub fn video_share(&self, index: usize, chunk: i32, g: &proto::VideoShare) -> Result<(), i32> {
+        if !self.video_sharing.replace(true) {
+            self.video_held.set(0); // the first shared picture replaces the set, the shell holds none of it
+        }
+        let b = g.to_bytes();
+        let d = TPtrC8::new(&b);
+        let mut args = TIpcArgs::new();
+        args.int(0, proto::VIDEO_SHARE | (index as i32) << 16)
+            .handle(1, chunk)
+            .desc8(2, &d);
+        self.server
+            .send_receive(proto::VIDEO_PLANE, &args)
+            .map(drop)
+    }
+
+    /// (DP5) The shell holds video buffer `index` (shown, or to be): not to be written or let go yet.
+    pub fn video_holds(&self, index: usize) -> bool {
+        self.video_held.get() & (1 << index) != 0
+    }
+
+    /// (DP5) A video buffer the shell doesn't hold: write the next frame there.
+    pub fn video_free(&self) -> Option<usize> {
+        (0..proto::VIDEO_COUNT).find(|&i| self.video_held.get() & (1 << i) == 0)
+    }
+
+    /// (DP5) Show video buffer `index` (the whole frame) over `r` (surface pixels), scaled, from the shell's next frame
+    /// on; the shell holds it until it is `Released`. `KErrNotReady`: no plane now (something covers the app): draw
+    /// the frame yourself and try again later. (1.27) `over`: the app's picture shows over the video as premultiplied
+    /// ARGB (a player's controls on a see-through window; `KErrNotReady` too while the shell copies the app's pixels).
+    pub fn video_show(&self, index: usize, bt709: bool, over: bool, r: Rect) -> Result<(), i32> {
+        let flags =
+            (i32::from(bt709) * proto::VIDEO_BT709) | (i32::from(over) * proto::VIDEO_APP_OVER);
+        let mut args = TIpcArgs::new();
+        args.int(0, proto::VIDEO_SHOW | flags << 8 | (index as i32) << 16)
+            .int(1, (r.x as u32 & 0xffff | (r.y as u32) << 16) as i32)
+            .int(2, (r.w & 0xffff | r.h << 16) as i32);
+        self.server.send_receive(proto::VIDEO_PLANE, &args)?;
+        self.video_held.set(self.video_held.get() | 1 << index);
+        Ok(())
+    }
+
+    /// (DP5) No video plane (its buffer comes back `Released`).
+    pub fn video_off(&self) -> Result<(), i32> {
+        let mut args = TIpcArgs::new();
+        args.int(0, proto::VIDEO_OFF);
+        self.server
+            .send_receive(proto::VIDEO_PLANE, &args)
+            .map(drop)
+    }
+
+    /// (1.26) The chunk handles of the app's buffers, in index order, once the app draws into buffers (the first frame
+    /// shown on a 1.26 shell); `None` while it draws into one surface. For another process of the app that draws part
+    /// of each picture ([`App::set_foreign`]); neoapp keeps owning them.
+    pub fn buffer_handles(&self) -> Option<Vec<i32>> {
+        let g = self.bufs.borrow();
+        let b = g.as_ref().filter(|_| self.mode.get() == Mode::Buffers)?;
+        Some(b.chunks.iter().map(Chunk::handle).collect())
+    }
+
+    /// (GL3) Rows of every buffer another process draws ([`Foreign`]), or `None`: all of them the app's again (drawn
+    /// whole at the next frame). False when the app draws into one surface (or turned), the rows then not taken.
+    pub fn set_foreign(&self, f: Option<Foreign>) -> bool {
+        match f {
+            Some(f) => {
+                if self.mode.get() != Mode::Buffers || self.landscape() {
+                    return false;
+                }
+                *self.foreign.borrow_mut() = Some(f);
+                self.foreign_changed();
+            }
+            None => {
+                if self.foreign.borrow_mut().take().is_some() {
+                    self.full.set(true);
+                    self.window.request_redraw();
+                }
+            }
+        }
+        true
+    }
+
+    /// (GL3) The other drawer has a newer picture: the next draw fills a buffer with it and presents that.
+    pub fn foreign_changed(&self) {
+        self.foreign_gen
+            .set(self.foreign_gen.get().wrapping_add(1).max(1));
+    }
+
+    /// (GL3) A picture of the other drawer's newer than the one on screen.
+    fn foreign_due(&self) -> bool {
+        self.foreign.borrow().is_some() && self.foreign_shown.get() != self.foreign_gen.get()
+    }
+
+    /// (GL3) The other drawer's rows into buffer `i`, unless it holds the newest picture already.
+    fn fill(&self, i: usize) -> Result<(), i32> {
+        let newest = self.foreign_gen.get();
+        let mut f = self.foreign.borrow_mut();
+        let Some(f) = f.as_mut() else { return Ok(()) };
+        if self
+            .bufs
+            .borrow()
+            .as_ref()
+            .is_none_or(|b| b.filled[i] == newest)
+        {
+            return Ok(());
+        }
+        (f.fill)(i)?;
+        if let Some(b) = self.bufs.borrow_mut().as_mut() {
+            b.filled[i] = newest;
+            let rows = Rect::new(0, f.rows.0 as i32, self.width as u32, f.rows.1 as u32);
+            grow(&mut b.unsent[i], rows);
+        }
+        Ok(())
     }
 
     /// (1.26) Ask for buffers (once, when first visible); a shell before 1.26 says no: the surface then.
@@ -691,6 +908,7 @@ impl App {
             last: None,
             behind: [None; BUFFERS],
             unsent: [None; BUFFERS],
+            filled: [0; BUFFERS],
         });
         self.mode.set(Mode::Buffers);
         self.full.set(true); // the first frame draws all of it
@@ -703,26 +921,34 @@ impl App {
         let i = (0..b.chunks.len()).find(|&i| b.held & (1 << i) == 0 && Some(i) != b.last)?;
         let stride = self.width;
         let rows = Rect::new(0, 0, self.width as u32, self.height.get() as u32);
-        if let (Some(r), Some(last)) = (b.behind[i].take().map(|r| r.intersection(&rows)), b.last)
-            && !r.is_empty()
+        if let (Some(whole), Some(last)) =
+            (b.behind[i].take().map(|r| r.intersection(&rows)), b.last)
+            && !whole.is_empty()
         {
+            // (GL3) the other drawer's rows are never the CPU's: neither read (its writes bypass the caches) nor written
+            let parts = match self.foreign.borrow().as_ref() {
+                Some(f) => without_rows(whole, f.rows),
+                None => [whole, Rect::default()],
+            };
             let (src, dst) = (
                 b.chunks[last].base().cast::<u32>(),
                 b.chunks[i].base().cast::<u32>(),
             );
-            let (x, w) = (r.x.max(0) as usize, r.w as usize);
-            for y in r.y.max(0) as usize..r.y.max(0) as usize + r.h as usize {
-                // SAFETY: both chunks are `width * screen rows * 4` bytes (the server's), `r` lies inside them (the
-                // damage the server took), and the two are different buffers.
-                unsafe {
-                    core::ptr::copy_nonoverlapping(
-                        src.add(y * stride + x),
-                        dst.add(y * stride + x),
-                        w,
-                    )
-                };
+            for r in parts.into_iter().filter(|r| !r.is_empty()) {
+                let (x, w) = (r.x.max(0) as usize, r.w as usize);
+                for y in r.y.max(0) as usize..r.y.max(0) as usize + r.h as usize {
+                    // SAFETY: both chunks are `width * screen rows * 4` bytes (the server's), `r` lies inside them (the
+                    // damage the server took), and the two are different buffers.
+                    unsafe {
+                        core::ptr::copy_nonoverlapping(
+                            src.add(y * stride + x),
+                            dst.add(y * stride + x),
+                            w,
+                        )
+                    };
+                }
+                grow(&mut b.unsent[i], r);
             }
-            grow(&mut b.unsent[i], r);
         }
         Some((b.chunks[i].base().cast::<Xrgb8888>(), i))
     }
@@ -747,6 +973,9 @@ impl App {
         self.server.send_receive(proto::PRESENT, &args)?;
         b.held |= 1 << i;
         b.last = Some(i);
+        if self.foreign.borrow().is_some() {
+            self.foreign_shown.set(b.filled[i]);
+        }
         for (k, behind) in b.behind.iter_mut().enumerate() {
             if k != i {
                 grow(behind, d);
@@ -1358,4 +1587,23 @@ macro_rules! kit_back {
             false
         }
     }};
+}
+
+/// A handle of this thread's as one of the process (`RHandleBase::Duplicate(RThread(), EOwnerProcess)`), the thread's
+/// closed: what a server completes a request with is the client thread's (`sipc.cpp` MessageCompleteWithHandle), and the
+/// kernel looks a thread's handle up in that thread only (KErrBadHandle from any other).
+pub fn process_owned(handle: i32) -> Result<i32, i32> {
+    const CURRENT_THREAD: u32 = 0xffff_8001; // KCurrentThreadHandle
+    let mut h = handle;
+    // SAFETY: HandleDuplicate reads and writes the one TInt `h` points at; 0 = EOwnerProcess.
+    let r = unsafe {
+        e32::sys::swi::exec4::<{ e32::sys::execs::slow::HANDLE_DUPLICATE }>(
+            CURRENT_THREAD,
+            0,
+            (&raw mut h) as u32,
+            0,
+        )
+    } as i32;
+    e32::sys::handle_close(handle);
+    if r < 0 { Err(r) } else { Ok(h) }
 }

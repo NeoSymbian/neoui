@@ -81,7 +81,7 @@ fn events_1_20_golden_and_old_28_unchanged() {
     ] {
         assert_eq!(e.needs_minor(), 20);
     }
-    assert_eq!(ipc::VERSION, (1, 26));
+    assert_eq!(ipc::VERSION, (1, 27));
 }
 
 // --- kinds 1–6: no wrapper ----------------------------------------------------------------------------------------
@@ -494,7 +494,7 @@ fn job_golden_and_strict() {
 #[test]
 fn features_golden_and_what_is_advertised() {
     let want = [
-        &[1u8, 26, 0, 0][..], // 1.22 advertised what W1–W3 built: TP3's media, TP7's tiles, home's widgets, D7
+        &[1u8, 27, 0, 0][..], // 1.22 advertised what W1–W3 built: TP3's media, TP7's tiles, home's widgets, D7
         &[0xFE, 0x73, 0x01, 0, 0, 0, 0, 0], // INFO 1–7 (7 since 1.21), 8, 9, 12 (TP7), 13, 14, 16 (D13, 1.24)
         // actions 1–7, 8 (D7), 9 (D10), 12 (TP7), 13 (TP10, 1.23), 14 (TP9), 15–16 (store ST13, 1.25)
         &[0xFE, 0xF3, 0x01, 0, 0, 0, 0, 0],

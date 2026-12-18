@@ -76,15 +76,16 @@
 //! [`ACTION_UPDATE_RELEASE`]); no new opcodes.
 //! Since 1.26 (display DP4) an app may draw into 2–3 buffers of its own ([`SURFACE_BUFFERS`]) and hand each over with
 //! [`PRESENT`], which doesn't wait: the shell scans the buffer out (a display plane, no copy) or copies it, and gives
-//! it back with [`AppEvent::Released`] (only to 1.26 clients). [`VIDEO_PLANE`] is reserved. Old clients keep
-//! [`SURFACE`] + [`DAMAGE`].
+//! it back with [`AppEvent::Released`] (only to 1.26 clients). Old clients keep [`SURFACE`] + [`DAMAGE`].
+//! [`VIDEO_PLANE`] (display DP5, same version: an older shell answers `KErrNotSupported`) puts a video frame on a
+//! display plane of its own over the app: NV12 the display converts and scales, or XRGB.
 
 use crate::{InputEvent, TouchPhase};
 
 /// The server's name (no leading `!`: that needs ProtServ).
 pub const SERVER: &str = "NeoUi";
 /// Protocol version (major, minor); a connect with another major is refused.
-pub const VERSION: (u8, u8) = (1, 26);
+pub const VERSION: (u8, u8) = (1, 27);
 
 /// `[Des8 out: GEOMETRY_LEN bytes = width, height, dp × 256 (u32 LE)]` → 0. `dp` is the shell's design unit in
 /// pixels (`min(screen w, h) / 360`), so apps size things like the shell does.
@@ -382,8 +383,118 @@ pub const BUFFER_XRGB8888: i32 = 1;
 /// `PRESENT`) → 0 at once: buffer `index` is what the app shows now. The shell owns it until
 /// [`AppEvent::Released`]: the app draws only into the buffers it holds. A buffer stays out while it is on screen.
 pub const PRESENT: i32 = 49;
-/// 1.26: reserved for a video plane (a buffer, its rectangles, a flip; display DP5): `KErrNotSupported` for now.
+/// 1.26 (display DP5): a video plane over the app, by sub-op in arg 0's low byte. `KErrNotSupported` from a service,
+/// an older shell or a display without planes (NV12 or scaling: without a video plane); the app draws its video
+/// itself then.
+/// - [`VIDEO_BUFFERS`] `| format << 8 | index << 16, w | h << 16` → the handle of video buffer `index` (0..
+///   [`VIDEO_COUNT`]): index 0 makes the set (it replaces an earlier one), then ask for 1, 2. Each buffer is a
+///   physically contiguous chunk mapped write-combined (write it in order, never read it), `w` × `h` (`h` even) in
+///   `format` ([`VIDEO_XRGB8888`] or [`VIDEO_NV12`]) with [`video_stride`] bytes per line: NV12's `h` lines of Y,
+///   then `h / 2` lines of interleaved Cb Cr. `KErrArgument` for a bad format, size or index; `KErrNoMemory`.
+/// - [`VIDEO_SHOW`] `| flags << 8 | index << 16, x | y << 16, w | h << 16` → 0: buffer `index` (the whole frame)
+///   shows at `x, y`, `w` × `h` in surface pixels from the next frame on, scaled to it (NV12, or XRGB at another
+///   size: the display's limits, bonito 1/4 to 20 times); `flags` [`VIDEO_BT709`], (1.27) [`VIDEO_APP_OVER`]. The
+///   shell owns the buffer until
+///   [`AppEvent::Released`] `{ index: `[`VIDEO_RELEASED`]` | index }`. `KErrNotReady`: the shell can't show it now
+///   (something over the app, a transition, the app not in front; it went off): draw the frame yourself, try
+///   again later. `KErrArgument`: outside the surface, or no such buffer.
+/// - [`VIDEO_OFF`] → 0: no video plane (its buffer comes back with `Released`).
+/// - [`VIDEO_SHARE`] `| index << 16`, a chunk handle (a handle argument), des8 of a [`VideoShare`] → 0: an NV12 picture
+///   of the app's own (a hardware decoder's buffer: physically contiguous, written by a device, so nothing to clean)
+///   becomes video buffer `index` (0..[`VIDEO_COUNT`]) with no copy; [`VIDEO_SHOW`] shows it and it comes back with
+///   `Released` as a set's buffer does. The first one replaces a [`VIDEO_BUFFERS`] set (and a set replaces the shared
+///   ones). The shell keeps the chunk open until then: the app keeps the picture unchanged until `Released`.
+///   `KErrInUse`: the shell still holds `index`; `KErrArgument`: a bad [`VideoShare`] or index; `KErrNotSupported`: no
+///   NV12 plane here; the display's own errors (not contiguous: `KErrNotSupported`, no buffer free: `KErrOverflow`).
 pub const VIDEO_PLANE: i32 = 50;
+/// [`VIDEO_PLANE`] sub-ops.
+pub const VIDEO_BUFFERS: i32 = 1;
+pub const VIDEO_SHOW: i32 = 2;
+pub const VIDEO_OFF: i32 = 3;
+pub const VIDEO_SHARE: i32 = 4;
+/// [`VIDEO_BUFFERS`]' formats: XRGB8888 (`0x00RRGGBB`) and NV12 (8-bit 4:2:0, Y then Cb Cr).
+pub const VIDEO_XRGB8888: i32 = 1;
+pub const VIDEO_NV12: i32 = 2;
+/// [`VIDEO_SHOW`]'s flag: NV12 in BT.709 limited range (else BT.601 limited range).
+pub const VIDEO_BT709: i32 = 1;
+/// 1.27 [`VIDEO_SHOW`]'s flag: the app's buffer has alpha: the shell stacks it over the video as premultiplied
+/// ARGB8888 (a player's controls over the picture, the rest see-through), as Android's SurfaceView under its window.
+/// Only while its buffer is a display plane ([`PRESENT`] scanned out): else `KErrNotReady`. A shell before 1.27
+/// ignores it (the video then covers that part of the app).
+pub const VIDEO_APP_OVER: i32 = 2;
+/// How many buffers a [`VIDEO_BUFFERS`] set has.
+pub const VIDEO_COUNT: usize = 3;
+/// [`AppEvent::Released`]'s index bit for a video buffer.
+pub const VIDEO_RELEASED: u8 = 0x80;
+
+/// Bytes per line of a [`VIDEO_BUFFERS`] buffer `w` pixels wide in `format`: a multiple of 64.
+pub const fn video_stride(format: i32, w: usize) -> usize {
+    let line = if format == VIDEO_NV12 { w } else { w * 4 };
+    line.next_multiple_of(64)
+}
+
+/// Bytes of a [`VIDEO_BUFFERS`] buffer.
+pub const fn video_bytes(format: i32, w: usize, h: usize) -> usize {
+    let lines = if format == VIDEO_NV12 { h * 3 / 2 } else { h };
+    video_stride(format, w) * lines
+}
+
+/// [`VIDEO_SHARE`]'s picture: NV12 from the chunk's first byte, `lines` rows of Y (`stride` bytes each), then
+/// `lines / 2` rows of interleaved Cb Cr; it shows the crop `w` × `h` at (`x`, `y`). The display's rules: `stride` a
+/// multiple of 64 (at most 0xffff), every other number even, the crop inside the rows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct VideoShare {
+    pub stride: u32,
+    pub lines: u32,
+    pub x: u32,
+    pub y: u32,
+    pub w: u32,
+    pub h: u32,
+}
+
+impl VideoShare {
+    pub const SIZE: usize = 24;
+
+    pub fn to_bytes(&self) -> [u8; Self::SIZE] {
+        let mut b = [0u8; Self::SIZE];
+        for (i, v) in [self.stride, self.lines, self.x, self.y, self.w, self.h]
+            .into_iter()
+            .enumerate()
+        {
+            b[i * 4..i * 4 + 4].copy_from_slice(&v.to_le_bytes());
+        }
+        b
+    }
+
+    /// `None` unless it follows the display's rules (above), 16 to 4096 pixels each way.
+    pub fn from_bytes(b: &[u8]) -> Option<Self> {
+        let w = |i: usize| {
+            Some(u32::from_le_bytes(
+                b.get(i * 4..i * 4 + 4)?.try_into().ok()?,
+            ))
+        };
+        let s = VideoShare {
+            stride: w(0)?,
+            lines: w(1)?,
+            x: w(2)?,
+            y: w(3)?,
+            w: w(4)?,
+            h: w(5)?,
+        };
+        let even = (s.lines | s.x | s.y | s.w | s.h) & 1 == 0;
+        let fits = |at: u32, len: u32, max: u32| at <= max && len <= max - at;
+        (b.len() == Self::SIZE
+            && even
+            && s.stride.is_multiple_of(64)
+            && s.stride <= 0xffff
+            && s.lines <= 0x4000
+            && (16..=4096).contains(&s.w)
+            && (16..=4096).contains(&s.h)
+            && fits(s.x, s.w, s.stride)
+            && fits(s.y, s.h, s.lines))
+        .then_some(s)
+    }
+}
 
 /// [`ShellVersion::features`] bit: the shell draws Answer and Reject on a Call-style card and reports them as
 /// `page::CALL_ANSWER`/`CALL_REJECT`. Without it the publisher puts Answer and Reject among its own actions.
@@ -554,6 +665,7 @@ pub enum AppEvent {
     /// 1.22: a tap (`hold` false) or a hold (true: its settings page) on the app's tile `id` (its local id).
     Tile { id: u8, hold: bool },
     /// 1.26: buffer `index` of the app's [`SURFACE_BUFFERS`] is the app's again (the shell no longer reads it).
+    /// DP5: `VIDEO_RELEASED | index`: video buffer `index` of its [`VIDEO_PLANE`] set.
     Released { index: u8 },
 }
 
@@ -713,7 +825,9 @@ impl AppEvent {
             KIND_OWNER_WORK => AppEvent::OwnerWork {
                 ticket: valid_ticket(w(1))?,
             },
-            KIND_RELEASED if w(1) > 2 || w(2) != 0 || w(3) != 0 => return None,
+            KIND_RELEASED if w(1) & !u32::from(VIDEO_RELEASED) > 2 || w(2) != 0 || w(3) != 0 => {
+                return None;
+            }
             KIND_RELEASED => AppEvent::Released { index: w(1) as u8 },
             KIND_NOTIFY_GONE => AppEvent::NotifyGone {
                 id: w(1),
@@ -824,6 +938,9 @@ mod tests {
             AppEvent::NotifyReply { id: u32::MAX },
             AppEvent::Released { index: 0 },
             AppEvent::Released { index: 2 },
+            AppEvent::Released {
+                index: VIDEO_RELEASED | 2,
+            },
             AppEvent::ActivityTap { id: 3, i: 2 },
             AppEvent::ActivityTap {
                 id: 0,
@@ -855,8 +972,8 @@ mod tests {
         let this = ShellVersion::THIS;
         assert_eq!(
             this.encode(),
-            0x3_011a,
-            "1.26 with SHELL_CALL_KEYS and SHELL_HISTORY"
+            0x3_011b,
+            "1.27 with SHELL_CALL_KEYS and SHELL_HISTORY"
         );
         assert!(
             this.has(SHELL_CALL_KEYS),
@@ -868,7 +985,7 @@ mod tests {
             features: SHELL_CALL_KEYS,
             ..this
         };
-        assert_eq!(keys.encode(), 0x1_011a);
+        assert_eq!(keys.encode(), 0x1_011b);
         assert!(
             ShellVersion::decode(keys.encode())
                 .unwrap()
@@ -914,6 +1031,37 @@ mod tests {
         }
         assert_eq!(AppEvent::Tile { id: 1, hold: false }.needs_minor(), 22);
         assert_eq!(AppEvent::Released { index: 1 }.needs_minor(), 26);
+        // DP5: NV12 1080p: 1920 is a multiple of 64; XRGB 540 lines round up to 64 bytes
+        assert_eq!(video_stride(VIDEO_NV12, 1920), 1920);
+        assert_eq!(video_bytes(VIDEO_NV12, 1920, 1080), 1920 * 1620);
+        assert_eq!(video_stride(VIDEO_NV12, 1278), 1280);
+        assert_eq!(video_stride(VIDEO_XRGB8888, 1078), 4352);
+        assert_eq!(video_bytes(VIDEO_XRGB8888, 1078, 4), 4352 * 4);
+        // DP5: Venus's 1080p picture (1088 rows of Y), and what the display refuses
+        let v = VideoShare {
+            stride: 1920,
+            lines: 1088,
+            x: 0,
+            y: 0,
+            w: 1920,
+            h: 1080,
+        };
+        assert_eq!(VideoShare::from_bytes(&v.to_bytes()), Some(v));
+        for bad in [
+            VideoShare { stride: 1900, ..v },
+            VideoShare { lines: 1079, ..v },
+            VideoShare { x: 2, ..v },
+            VideoShare { y: 10, ..v },
+            VideoShare { w: 1919, ..v },
+            VideoShare { h: 8, ..v },
+            VideoShare {
+                x: u32::MAX - 1,
+                ..v
+            },
+        ] {
+            assert_eq!(VideoShare::from_bytes(&bad.to_bytes()), None, "{bad:?}");
+        }
+        assert_eq!(VideoShare::from_bytes(&v.to_bytes()[..20]), None);
         assert_eq!(AppEvent::NotifyReply { id: 1 }.needs_minor(), 22);
         assert_eq!(AppEvent::Media { cmd: 1, arg: 0 }.needs_minor(), 22);
         assert_eq!(AppEvent::ActivityTap { id: 0, i: 0 }.needs_minor(), 22);
