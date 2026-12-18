@@ -376,9 +376,10 @@ pub struct Renderer {
     /// (GX8) the last render's shift: the list (on screen) and how far it moved
     shift: Option<(Rect, i32)>,
     /// (GX8) the lists shifted since the scrolling began (on screen), and once it stopped, the repair of them under
-    /// way: the list and its next row ([`REPAIR_ROWS`] a frame)
+    /// way: the list and its next row ([`REPAIR_ROWS`] a frame), and (round 6) that it waits one more still frame
     scrolled: Option<Rect>,
     repair: Option<(Rect, i32)>,
+    repair_hold: bool,
     /// (D10) home's saved layout and the editor's draft
     home: Rc<RefCell<home::State>>,
     /// (G3) the switcher's thumbnails, by app key
@@ -612,6 +613,7 @@ impl Renderer {
             shift: None,
             scrolled: None,
             repair: None,
+            repair_hold: false,
             home,
             thumbs: Vec::new(),
             tiles,
@@ -1525,14 +1527,22 @@ impl Renderer {
             .plan(buf, stride_px, screen, (dy, lists), list);
         match &plan {
             ScrollPlan::Shift { list, .. } => {
-                self.scrolled = Some(self.scrolled.map_or(*list, |s| s.union(list)));
-                self.repair = None;
+                // a repair not finished (or not begun) is done again once this scrolling stops
+                let pending = self.repair.take().map(|(l, _)| l);
+                let all = [self.scrolled, pending].into_iter().flatten();
+                self.scrolled = Some(all.fold(*list, |a, b| a.union(&b)));
             }
-            ScrollPlan::Full => self.repair = self.scrolled.take().map(|l| (l, l.y)),
+            ScrollPlan::Full => {
+                self.repair = self.scrolled.take().map(|l| (l, l.y));
+                // (round 6) a frame with no move in the middle of a drag (the finger's events and the frames don't
+                // line up) would start it: it begins only on the second still frame
+                self.repair_hold = true;
+            }
             ScrollPlan::Normal => {}
         }
         let band = match plan {
             ScrollPlan::Shift { .. } => None,
+            _ if core::mem::take(&mut self.repair_hold) => None,
             _ => self.repair.take().map(|(l, y)| {
                 let (draw, next) = repair_band(l, y);
                 self.repair = next.map(|y| (l, y));

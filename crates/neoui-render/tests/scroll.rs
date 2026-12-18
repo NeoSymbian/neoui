@@ -30,13 +30,25 @@ fn a_scrolled_list_shifts_and_matches_a_full_redraw() {
     let mut shifted = 0;
     for i in 1..=12 {
         common::advance(17);
+        // (GX8 round 6) one frame with no move mid-drag (the finger's events and the frames don't line up): the
+        // repair waits for a second still frame, so this one draws nothing
+        if i == 6 {
+            let damage = r.render(&mut buf, w as usize);
+            assert_eq!(r.take_shifts(), 0);
+            assert_eq!(
+                damage.bounds().h,
+                0,
+                "a still frame mid-drag drew a repair band"
+            );
+            continue;
+        }
         touch(&mut r, 1700 - i * 40, TouchPhase::Move);
         r.render(&mut buf, w as usize);
         shifted += r.take_shifts();
     }
     assert!(
         shifted >= 8,
-        "the drag went through the shift path ({shifted} of 12 frames)"
+        "the drag went through the shift path ({shifted} of 11 frames)"
     );
 
     // the finger rests: nothing scrolls, so the renderer draws the list again, (GX8) a band of at most 512 rows a

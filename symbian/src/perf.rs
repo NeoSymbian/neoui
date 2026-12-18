@@ -47,9 +47,10 @@ pub struct Perf {
     plane_wait: Stat,
     stack: StackStats,
     gpu: GpuPerf,
-    // (GX8) the last frame's render + copy + app, the part of its render before Slint drew (the scroll plan: a list's
-    // pixels shifted in the frame), and whether it shifted; they outlive a window's log
+    // (GX8) the last frame's render + copy + app (and each), the part of its render before Slint drew (the scroll plan:
+    // a list's pixels shifted in the frame), and whether it shifted; they outlive a window's log
     last_cpu: u32,
+    last_parts: [u32; 3],
     last_plan: Cell<u32>,
     last_shift: bool,
     /// (GX8) the last frame's layer time (a peek, slide or fade frame: all of it, waits included)
@@ -74,6 +75,9 @@ struct GpuPerf {
     shift_cpu: Stat,
     /// the whole frame, nothing excluded: render + copy + app + layer + flush, waits and all
     frame: Stat,
+    /// (GX8 round 6) the longest whole frame's parts (µs): render, its plan, copy, app, layer, flush, the GPU's wait,
+    /// the display's wait, the layers' upload; and whether it shifted
+    worst: ([u32; 9], bool),
 }
 
 /// A point in time on the fast counter.
@@ -101,6 +105,7 @@ impl Perf {
             stack: StackStats::default(),
             gpu: GpuPerf::default(),
             last_cpu: 0,
+            last_parts: [0; 3],
             last_plan: Cell::new(0),
             last_shift: false,
             last_layer: 0,
@@ -127,6 +132,7 @@ impl Perf {
         }
         self.frames += 1;
         self.last_cpu = render_us.saturating_add(copy_us).saturating_add(app_us);
+        self.last_parts = [render_us, copy_us, app_us];
         self.render.add(render_us);
         self.copy.add(copy_us);
         self.app.add(app_us);
@@ -161,6 +167,7 @@ impl Perf {
 
     /// (dp4-miss) How the transitions' commits landed (`Screen::take_stack_stats`); call once per loop turn.
     pub fn stack(&mut self, s: StackStats) {
+        self.stack.cards += s.cards;
         self.stack.missed += s.missed;
         self.stack.first_miss = self.stack.first_miss.or(s.first_miss);
         self.stack.lag_max_us = self.stack.lag_max_us.max(s.lag_max_us);
@@ -181,8 +188,10 @@ impl Perf {
     /// (GX8) The last frame's GPU copies (all 0: the CPU did them), its flush and its wait for the display (µs). Call
     /// once per frame, after it.
     pub fn gpu(&mut self, t: GpuTimes, flush_us: u32, wait_us: u32) {
+        let [render, copy, app] = core::mem::take(&mut self.last_parts);
+        let layer = core::mem::take(&mut self.last_layer);
         let whole = core::mem::take(&mut self.last_cpu)
-            .saturating_add(core::mem::take(&mut self.last_layer))
+            .saturating_add(layer)
             .saturating_add(flush_us);
         let cpu = whole.saturating_sub(t.wait.saturating_add(wait_us));
         let plan = self.last_plan.take();
@@ -200,6 +209,12 @@ impl Perf {
         g.flush.add(flush_us);
         g.plan.add(plan);
         g.cpu.add(cpu);
+        if whole > g.frame.max_us {
+            let parts = [
+                render, plan, copy, app, layer, flush_us, t.wait, wait_us, t.upload,
+            ];
+            g.worst = (parts, shifted);
+        }
         g.frame.add(whole);
         if shifted {
             g.shifts += 1;
@@ -244,12 +259,13 @@ impl Perf {
             self.wait.sum_us,
             self.wait.max_us
         );
-        if self.planes > 0 || self.stack.missed > 0 {
+        if self.planes > 0 || self.stack.missed > 0 || self.stack.cards > 0 {
             let p = u64::from(self.planes.max(1));
             dprintln!(
-                "neoui: planes {}: build+commit avg {} max {} us, vsync wait avg {} max {} us, report to commit max {} \
-                 us, {} missed{}",
+                "neoui: planes {} (+{} card frames): build+commit avg {} max {} us, vsync wait avg {} max {} us, report \
+                 to commit max {} us, {} missed{}",
                 self.planes,
+                self.stack.cards,
                 self.plane_cpu.sum_us / p,
                 self.plane_cpu.max_us,
                 self.plane_wait.sum_us / p,
@@ -303,10 +319,27 @@ impl Perf {
                 g.plan.sum_us / n,
                 g.plan.max_us
             );
+            let ([r, p, c, a, l, f, gw, dw, u], shifted) = g.worst;
+            dprintln!(
+                "neoui: perf gpu worst {} us: render {} (plan {}), copy {}, app {}, layer {}, flush {}, gpu wait {}, \
+                 display wait {}, upload {}{}",
+                g.frame.max_us,
+                r,
+                p,
+                c,
+                a,
+                l,
+                f,
+                gw,
+                dw,
+                u,
+                if shifted { ", shifted" } else { "" }
+            );
         }
-        let (hz, last_cpu, last_plan, last_shift, last_layer) = (
+        let (hz, last_cpu, last_parts, last_plan, last_shift, last_layer) = (
             self.hz,
             self.last_cpu,
+            self.last_parts,
             self.last_plan.get(),
             self.last_shift,
             self.last_layer,
@@ -330,6 +363,7 @@ impl Perf {
             gpu: GpuPerf::default(),
             // the frame that closed the window is counted by the next `gpu`
             last_cpu,
+            last_parts,
             last_plan: Cell::new(last_plan),
             last_shift,
             last_layer,
