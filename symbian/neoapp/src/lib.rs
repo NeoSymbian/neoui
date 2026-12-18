@@ -75,26 +75,24 @@ pub fn wall_ms() -> i64 {
     us.div_euclid(1000) - TTIME_UNIX_DAYS * 86_400_000
 }
 
-/// XRGB8888 as the frame buffer wants it (same as neoui-render's pixel type). (1.27) The top byte is an alpha the
-/// shell uses only over a video ([`App::video_show`] `over`): 0 for pure black (see-through there), else 0xFF.
+/// XRGB8888 as the frame buffer wants it (same as neoui-render's pixel type). (1.27) The top byte is the alpha of a
+/// premultiplied ARGB8888, which the shell uses only over a video ([`App::video_show`] `over`): a window with a
+/// see-through background leaves its pixels see-through there; everywhere else it is XRGB.
 #[derive(Clone, Copy)]
 #[repr(transparent)]
 pub struct Xrgb8888(pub u32);
-
-impl Xrgb8888 {
-    const fn keyed(rgb: u32) -> Self {
-        Self(if rgb == 0 { 0 } else { 0xFF00_0000 | rgb })
-    }
-}
 
 impl TargetPixel for Xrgb8888 {
     fn blend(&mut self, c: PremultipliedRgbaColor) {
         let inv = 255 - c.alpha as u32;
         let ch = |shift: u32, src: u8| ((self.0 >> shift & 0xFF) * inv / 255 + src as u32).min(255);
-        *self = Self::keyed(ch(16, c.red) << 16 | ch(8, c.green) << 8 | ch(0, c.blue));
+        self.0 = ch(24, c.alpha) << 24 | ch(16, c.red) << 16 | ch(8, c.green) << 8 | ch(0, c.blue);
     }
     fn from_rgb(r: u8, g: u8, b: u8) -> Self {
-        Self::keyed((r as u32) << 16 | (g as u32) << 8 | b as u32)
+        Self(0xFF00_0000 | (r as u32) << 16 | (g as u32) << 8 | b as u32)
+    }
+    fn background() -> Self {
+        Self(0) // see-through, for a window whose background is (1.27)
     }
 }
 
@@ -802,8 +800,8 @@ impl App {
 
     /// (DP5) Show video buffer `index` (the whole frame) over `r` (surface pixels), scaled, from the shell's next frame
     /// on; the shell holds it until it is `Released`. `KErrNotReady`: no plane now (something covers the app): draw
-    /// the frame yourself and try again later. (1.27) `over`: the app's picture shows over the video, its pure black
-    /// see-through (a player's controls; `KErrNotReady` too while the shell copies the app's pixels).
+    /// the frame yourself and try again later. (1.27) `over`: the app's picture shows over the video as premultiplied
+    /// ARGB (a player's controls on a see-through window; `KErrNotReady` too while the shell copies the app's pixels).
     pub fn video_show(&self, index: usize, bt709: bool, over: bool, r: Rect) -> Result<(), i32> {
         let flags =
             (i32::from(bt709) * proto::VIDEO_BT709) | (i32::from(over) * proto::VIDEO_APP_OVER);

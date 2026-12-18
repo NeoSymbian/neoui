@@ -417,9 +417,10 @@ pub const VIDEO_XRGB8888: i32 = 1;
 pub const VIDEO_NV12: i32 = 2;
 /// [`VIDEO_SHOW`]'s flag: NV12 in BT.709 limited range (else BT.601 limited range).
 pub const VIDEO_BT709: i32 = 1;
-/// 1.27 [`VIDEO_SHOW`]'s flag: the app's own picture shows over the video (a player's controls), its buffer's pixels
-/// with alpha byte 0 see-through (neoapp writes pure black so). Only while its buffer is a display plane ([`PRESENT`]
-/// scanned out): else `KErrNotReady`. A shell before 1.27 ignores it (the video then covers that part of the app).
+/// 1.27 [`VIDEO_SHOW`]'s flag: the app's buffer has alpha: the shell stacks it over the video as premultiplied
+/// ARGB8888 (a player's controls over the picture, the rest see-through), as Android's SurfaceView under its window.
+/// Only while its buffer is a display plane ([`PRESENT`] scanned out): else `KErrNotReady`. A shell before 1.27
+/// ignores it (the video then covers that part of the app).
 pub const VIDEO_APP_OVER: i32 = 2;
 /// How many buffers a [`VIDEO_BUFFERS`] set has.
 pub const VIDEO_COUNT: usize = 3;

@@ -47,6 +47,7 @@ const CAP_VIDEO: u32 = 0x40;
 const FORMAT_NV12: u32 = 0x3231_564e;
 const BUFFER_WC: u32 = 0x1;
 const PLANE_BT709: u32 = 0x2;
+const PLANE_PREMULTIPLIED: u32 = 0x1;
 /// (1.27) DRM fourcc 'AR24' (kernel `neo_display.h`): per-pixel alpha, on an XRGB buffer
 const FORMAT_ARGB8888: u32 = 0x3432_5241;
 const MAX_PLANES: usize = 4;
@@ -284,8 +285,8 @@ pub struct VideoLayer {
     pub crop: (usize, usize),
     pub at: (usize, usize),
     pub size: (usize, usize),
-    /// (1.27) the app's plane goes over it, ARGB: its pixels with alpha 0 see-through (a player's controls over the
-    /// picture, no copy); else the video is over everything
+    /// (1.27) the app's plane goes over it as premultiplied ARGB (a player's controls over the picture, no copy);
+    /// else the video is over everything
     pub app_over: bool,
 }
 
@@ -1200,7 +1201,7 @@ impl Swap {
                 },
                 ..TNeoDisplayPlane::default()
             });
-            // (1.27) the app's plane over the video (ARGB, its alpha-0 pixels see-through), else under it
+            // (1.27) the app's plane over the video (premultiplied ARGB, as SurfaceView), else under it
             let over = self.st.video.is_some_and(|v| v.app_over);
             let app = self.st.app.map(|(l, id)| TNeoDisplayPlane {
                 i_buffer: id,
@@ -1213,6 +1214,7 @@ impl Swap {
                 i_x: l.at.0 as i32,
                 i_y: l.at.1 as i32,
                 i_alpha: 255,
+                i_flags: if over { PLANE_PREMULTIPLIED } else { 0 },
                 i_clean: rect(l.clean),
                 ..TNeoDisplayPlane::default()
             });
