@@ -244,6 +244,44 @@ struct Over {
     /// the buffer to show from the next flush, and the serial that took each buffer off screen (0: none yet)
     cur: Option<usize>,
     replaced: [u32; 2],
+    /// the app changed what a buffer lacks since the last fill (waiting for the buffer to leave the screen)
+    pending: bool,
+    /// (boot10) the app's opaque pixels in each row: only bands of rows with any are planes (none while a player's
+    /// controls hide; its header, middle and bottom rows while they show), not a fourth full-screen plane
+    opaque: Vec<u16>,
+    /// (boot10) since `since` (fast counter): fills, pixels filled, their time (µs), fills put off a frame
+    stats: (u32, u64, u32, u32),
+    since: u32,
+}
+
+impl Over {
+    /// At most `k` bands of rows `(y0, y1)` holding every row with an opaque pixel: the runs of such rows, the two
+    /// nearest merged while there are too many.
+    fn bands(&self, k: usize) -> Vec<(usize, usize)> {
+        bands(&self.opaque, k)
+    }
+}
+
+fn bands(opaque: &[u16], k: usize) -> Vec<(usize, usize)> {
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    for (y, &n) in opaque.iter().enumerate() {
+        match runs.last_mut() {
+            Some(r) if n > 0 && r.1 == y => r.1 = y + 1,
+            _ if n > 0 => runs.push((y, y + 1)),
+            _ => {}
+        }
+    }
+    while runs.len() > k.max(1) {
+        let i = (0..runs.len() - 1)
+            .min_by_key(|&i| runs[i + 1].0 - runs[i].1)
+            .unwrap_or(0);
+        runs[i].1 = runs[i + 1].1;
+        runs.remove(i + 1);
+    }
+    if k == 0 {
+        runs.clear();
+    }
+    runs
 }
 
 /// (dp4-miss) A transition's commits as the display showed them: the last serial seen on screen and the frame it was
@@ -1062,7 +1100,13 @@ impl Swap {
         }
         self.st.video_live = video;
         // (DP5 overlay) with the video only (`flush`)
-        let over = self.st.video.and(self.st.over.as_ref().and_then(|o| o.cur));
+        let over = self.st.video.and(
+            self.st
+                .over
+                .as_ref()
+                .filter(|o| o.opaque.iter().any(|&n| n > 0))
+                .and_then(|o| o.cur),
+        );
         if let Some(p) = self.st.over_live
             && Some(p) != over
             && let Some(o) = self.st.over.as_mut()
@@ -1149,17 +1193,21 @@ impl Swap {
                 stale: [Some((0, 0, w, h)); 2],
                 cur: None,
                 replaced: [0; 2],
+                pending: true,
+                opaque: alloc::vec![0; h],
+                stats: (0, 0, 0, 0),
+                since: e32::time::fast_counter(),
             });
         }
         let live = self.st.over_live;
         let Some(o) = self.st.over.as_mut() else {
             return Ok(false);
         };
-        let mut changed = o.cur.is_none();
-        if all || o.from != from {
+        let mut rows: Option<(usize, usize)> = None;
+        if all || o.from != from || o.cur.is_none() {
             o.from = from;
             o.stale = [Some((0, 0, w, h)); 2];
-            changed = true;
+            rows = Some((0, h));
         }
         if o.at != at {
             o.at = at;
@@ -1171,10 +1219,19 @@ impl Swap {
             if !r.is_empty() {
                 let d = span(Rect::new(r.x - me.x, r.y - me.y, r.w, r.h));
                 o.stale = o.stale.map(|s| Some(union(s, d)));
-                changed = true;
+                rows = Some(rows.map_or((d.1, d.3), |(a, b)| (a.min(d.1), b.max(d.3))));
             }
         }
-        if !changed {
+        if let Some((y0, y1)) = rows {
+            // whole rows of the app's (cached) pixels: what a damage left of the rest of the row isn't known otherwise
+            for y in y0..y1 {
+                let row = &src[(from.1 + y) * sstride + from.0..][..w];
+                o.opaque[y] = row.iter().filter(|&&p| p & 0x00ff_ffff != 0).count() as u16;
+            }
+            o.pending = true;
+            self.st.video_dirty = true; // the band may have changed
+        }
+        if !o.pending {
             return Ok(true);
         }
         // the buffer after the one on screen; one filled and not flushed yet is filled again
@@ -1182,23 +1239,46 @@ impl Swap {
             Some(c) if Some(c) != live => c,
             c => c.map_or(0, |c| 1 - c),
         };
-        let (replaced, stride) = (o.replaced[t], o.stride);
-        let Some((x0, y0, x1, y1)) = o.stale[t].take() else {
-            return Ok(true);
-        };
-        // off screen first: the serial that replaced it on screen
-        self.settle_to(replaced)?;
+        // (boot10) still on screen: filled at a later frame, not waited for (the wait held up the app's VIDEO_SHOW
+        // 3-4 ms a picture, and dropped pictures)
+        let on_screen = self.dev.frame()?.i_serial;
         let Some(o) = self.st.over.as_mut() else {
             return Ok(false);
+        };
+        let hz = e32::time::fast_counter_hz();
+        let t0 = e32::time::fast_counter();
+        if e32::time::counter_us(o.since, t0, hz) >= 5_000_000 {
+            let (n, px, us, late) = core::mem::take(&mut o.stats);
+            o.since = t0;
+            dprintln!(
+                "neoui: video overlay 5 s: {} fills, {} px, {} ms filling, {} put off; bands {:?}",
+                n,
+                px,
+                us / 1000,
+                late,
+                o.bands(2)
+            );
+        }
+        if o.replaced[t] != 0 && (on_screen.wrapping_sub(o.replaced[t]) as i32) < 0 {
+            o.stats.3 += 1;
+            return Ok(true);
+        }
+        o.pending = false;
+        let stride = o.stride;
+        let Some((x0, y0, x1, y1)) = o.stale[t].take() else {
+            return Ok(true);
         };
         let base = o.bufs[t].1.base().cast::<u32>();
         for y in y0..y1 {
             let s = &src[(from.1 + y) * sstride + from.0 + x0..][..x1 - x0];
             // SAFETY: the buffer is `stride * h` pixels, mapped here; the display reads it only once committed (not
-            // this one: off screen, waited for above).
+            // this one: off screen, checked above).
             let d = unsafe { core::slice::from_raw_parts_mut(base.add(y * stride + x0), x1 - x0) };
             key_black(d, s);
         }
+        o.stats.0 += 1;
+        o.stats.1 += ((x1 - x0) * (y1 - y0)) as u64;
+        o.stats.2 += e32::time::counter_us(t0, e32::time::fast_counter(), hz);
         o.cur = Some(t);
         self.st.video_dirty = true;
         Ok(true)
@@ -1411,15 +1491,17 @@ impl Swap {
                 && let Some(c) = o.cur
                 && self.st.video.is_some()
             {
-                planes.push(TNeoDisplayPlane {
-                    i_buffer: o.bufs[c].0,
-                    i_format: FORMAT_ARGB8888,
-                    i_src: rect((0, 0, o.size.0, o.size.1)),
-                    i_x: o.at.0 as i32,
-                    i_y: o.at.1 as i32,
-                    i_alpha: 255,
-                    ..TNeoDisplayPlane::default()
-                });
+                for (y0, y1) in o.bands(MAX_PLANES - planes.len()) {
+                    planes.push(TNeoDisplayPlane {
+                        i_buffer: o.bufs[c].0,
+                        i_format: FORMAT_ARGB8888,
+                        i_src: rect((0, y0, o.size.0, y1)),
+                        i_x: o.at.0 as i32,
+                        i_y: (o.at.1 + y0) as i32,
+                        i_alpha: 255,
+                        ..TNeoDisplayPlane::default()
+                    });
+                }
             }
             let serial = if self.pipe {
                 self.queue_commit(&mut planes)?
@@ -1628,5 +1710,23 @@ impl Swap {
         self.st.dirty = None;
         self.st.cpu = None;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bands;
+
+    #[test]
+    fn bands_hold_every_opaque_row_merging_the_nearest() {
+        let mut rows = [0u16; 20];
+        for y in [1, 2, 5, 6, 15, 18] {
+            rows[y] = 3;
+        }
+        assert_eq!(bands(&rows, 4), [(1, 3), (5, 7), (15, 16), (18, 19)]);
+        assert_eq!(bands(&rows, 2), [(1, 7), (15, 19)]);
+        assert_eq!(bands(&rows, 1), [(1, 19)]);
+        assert!(bands(&[0; 8], 2).is_empty());
+        assert!(bands(&rows, 0).is_empty());
     }
 }
