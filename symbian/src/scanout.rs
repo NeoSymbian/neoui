@@ -229,9 +229,12 @@ struct State {
 }
 
 /// (DP5 overlay) What an app draws over its video (a player's controls): its pixels in the video's rectangle, copied
-/// into one of two write-combined buffers (the other may be on screen), black see-through, as an ARGB plane over the
-/// video plane.
+/// into one of two write-combined buffers (the other may be on screen), black see-through, as ARGB planes over the
+/// video plane. (boot11) Kept in tiles of [`TILE`] pixels: only the tiles the app redrew are copied (into a buffer, only
+/// those it lacks), and only rectangles around its tiles with an opaque pixel are planes: a player's controls are a
+/// few small rectangles, turned or not, not a full-screen plane (boot10/11: landscape dropped 35-55 pictures a window).
 struct Over {
+    /// screen-sized: any video rectangle fits, so a turn needs no new buffers (making them stalled the first picture)
     bufs: [(u32, Chunk); 2],
     /// pixels per line of a buffer
     stride: usize,
@@ -239,49 +242,125 @@ struct Over {
     from: (usize, usize),
     at: (usize, usize),
     size: (usize, usize),
-    /// what each buffer lacks of the app's pixels (overlay coordinates)
-    stale: [Option<Span>; 2],
+    /// tiles a line; each tile: has an opaque pixel (the app's now), and per buffer (bit 0, 1) lacks the app's pixels
+    tiles_w: usize,
+    opaque: Vec<bool>,
+    stale: Vec<u8>,
+    /// per tile of the whole buffer (`clear_w` a line; tiles line up with the overlay's), per buffer (bit 0, 1): holds
+    /// nothing opaque. Kept across rectangles: a turn copies only the opaque tiles.
+    clear_w: usize,
+    clear: Vec<u8>,
+    /// the planes' rectangles (overlay coordinates) for at most `.0` planes, made again when the tiles change
+    rects: Option<(usize, Vec<Span>)>,
     /// the buffer to show from the next flush, and the serial that took each buffer off screen (0: none yet)
     cur: Option<usize>,
     replaced: [u32; 2],
-    /// the app changed what a buffer lacks since the last fill (waiting for the buffer to leave the screen)
-    pending: bool,
-    /// (boot10) the app's opaque pixels in each row: only bands of rows with any are planes (none while a player's
-    /// controls hide; its header, middle and bottom rows while they show), not a fourth full-screen plane
-    opaque: Vec<u16>,
+    /// since when (fast counter) no video plane wanted it: the buffers go after [`OVER_KEEP_US`]
+    off_at: Option<u32>,
     /// (boot10) since `since` (fast counter): fills, pixels filled, their time (µs), fills put off a frame
     stats: (u32, u64, u32, u32),
     since: u32,
 }
 
+/// (boot11) The overlay's tile: a redraw is copied, and planes cut, in whole tiles.
+const TILE: usize = 32;
+/// (boot11) How long the overlay's buffers stay after the video plane went (a pause, a toast, a turn).
+const OVER_KEEP_US: u32 = 10_000_000;
+
 impl Over {
-    /// At most `k` bands of rows `(y0, y1)` holding every row with an opaque pixel: the runs of such rows, the two
-    /// nearest merged while there are too many.
-    fn bands(&self, k: usize) -> Vec<(usize, usize)> {
-        bands(&self.opaque, k)
+    /// Tile `i`'s place in [`Self::clear`].
+    fn clear_at(&self, i: usize) -> usize {
+        i / self.tiles_w * self.clear_w + i % self.tiles_w
+    }
+
+    /// Its tiles' pixel rectangle (overlay coordinates).
+    fn tile(&self, i: usize) -> Span {
+        let (x, y) = (i % self.tiles_w * TILE, i / self.tiles_w * TILE);
+        (
+            x,
+            y,
+            (x + TILE).min(self.size.0),
+            (y + TILE).min(self.size.1),
+        )
+    }
+
+    /// At most `k` rectangles holding every opaque tile (overlay coordinates).
+    fn rects(&mut self, k: usize) -> &[Span] {
+        if self.rects.as_ref().is_none_or(|r| r.0 != k) {
+            let r = rects(&self.opaque, self.tiles_w, k)
+                .into_iter()
+                .map(|(x0, y0, x1, y1)| {
+                    (
+                        x0 * TILE,
+                        y0 * TILE,
+                        (x1 * TILE).min(self.size.0),
+                        (y1 * TILE).min(self.size.1),
+                    )
+                })
+                .collect();
+            self.rects = Some((k, r));
+        }
+        self.rects.as_ref().map_or(&[], |r| &r.1)
     }
 }
 
-fn bands(opaque: &[u16], k: usize) -> Vec<(usize, usize)> {
-    let mut runs: Vec<(usize, usize)> = Vec::new();
-    for (y, &n) in opaque.iter().enumerate() {
-        match runs.last_mut() {
-            Some(r) if n > 0 && r.1 == y => r.1 = y + 1,
-            _ if n > 0 => runs.push((y, y + 1)),
-            _ => {}
+/// At most `k` rectangles `(x0, y0, x1, y1)` (in tiles) holding every set cell of `grid` (`w` a line): the bounding
+/// boxes of its 4-connected groups, the two whose union adds the least area merged while there are too many.
+fn rects(grid: &[bool], w: usize, k: usize) -> Vec<Span> {
+    if k == 0 || w == 0 {
+        return Vec::new();
+    }
+    let mut seen = alloc::vec![false; grid.len()];
+    let mut out: Vec<Span> = Vec::new();
+    let mut stack = Vec::new();
+    for start in 0..grid.len() {
+        if !grid[start] || seen[start] {
+            continue;
         }
+        seen[start] = true;
+        stack.push(start);
+        let mut b = (usize::MAX, usize::MAX, 0, 0);
+        while let Some(i) = stack.pop() {
+            let (x, y) = (i % w, i / w);
+            b = (b.0.min(x), b.1.min(y), b.2.max(x + 1), b.3.max(y + 1));
+            let mut near = |j: usize| {
+                if grid[j] && !seen[j] {
+                    seen[j] = true;
+                    stack.push(j);
+                }
+            };
+            if x > 0 {
+                near(i - 1);
+            }
+            if x + 1 < w {
+                near(i + 1);
+            }
+            if y > 0 {
+                near(i - w);
+            }
+            if i + w < grid.len() {
+                near(i + w);
+            }
+        }
+        out.push(b);
     }
-    while runs.len() > k.max(1) {
-        let i = (0..runs.len() - 1)
-            .min_by_key(|&i| runs[i + 1].0 - runs[i].1)
-            .unwrap_or(0);
-        runs[i].1 = runs[i + 1].1;
-        runs.remove(i + 1);
+    let area = |r: Span| (r.2 - r.0) * (r.3 - r.1);
+    // shortcut: cubic in the groups (a player's controls: a few dozen); a scanline merge if an app has hundreds
+    while out.len() > k {
+        let mut best = (usize::MAX, 0, 1);
+        for i in 0..out.len() {
+            for j in i + 1..out.len() {
+                let u = union(Some(out[i]), out[j]);
+                let cost = area(u).saturating_sub(area(out[i]) + area(out[j]));
+                if cost < best.0 {
+                    best = (cost, i, j);
+                }
+            }
+        }
+        out[best.1] = union(Some(out[best.1]), out[best.2]);
+        out.remove(best.2);
     }
-    if k == 0 {
-        runs.clear();
-    }
-    runs
+    out
 }
 
 /// (dp4-miss) A transition's commits as the display showed them: the last serial seen on screen and the frame it was
@@ -641,6 +720,18 @@ impl Screen {
     /// CPU writes need no cleaning), lines a multiple of 64 bytes: its display id (kept until [`Self::free_video`]),
     /// the chunk mapped here, and its bytes per line. `None` without planes (NV12: without [`CAP_VIDEO`]) or memory.
     pub fn alloc_video(&self, nv12: bool, w: usize, h: usize) -> Option<(u32, Chunk, usize)> {
+        self.alloc_video_once(nv12, w, h).or_else(|| {
+            // (boot11) the room an idle overlay holds (kept for when the video comes back) goes first
+            let mut g = self.swap.borrow_mut();
+            let s = g.as_mut()?;
+            s.st.over.as_ref()?.off_at?;
+            s.drop_over();
+            drop(g);
+            self.alloc_video_once(nv12, w, h)
+        })
+    }
+
+    fn alloc_video_once(&self, nv12: bool, w: usize, h: usize) -> Option<(u32, Chunk, usize)> {
         let g = self.swap.borrow();
         let s = g.as_ref().filter(|s| s.planes && (s.video || !nv12))?;
         let stride = if nv12 { w } else { w * 4 }.next_multiple_of(64);
@@ -671,6 +762,23 @@ impl Screen {
     /// of Y `stride` bytes each from its first byte, then Cb Cr. Its display id (freed with [`Self::free_video`]).
     /// The display takes its own reference: the handle may close once imported.
     pub fn import_video(&self, handle: i32, stride: u32, lines: u32) -> Result<u32, i32> {
+        match self.import_video_once(handle, stride, lines) {
+            Err(e) if e != e32::sys::err::KERR_NOT_SUPPORTED => {
+                // (boot11) the room an idle overlay holds goes first
+                let mut g = self.swap.borrow_mut();
+                let idle = g
+                    .as_mut()
+                    .filter(|s| s.st.over.as_ref().is_some_and(|o| o.off_at.is_some()));
+                let Some(s) = idle else { return Err(e) };
+                s.drop_over();
+                drop(g);
+                self.import_video_once(handle, stride, lines)
+            }
+            r => r,
+        }
+    }
+
+    fn import_video_once(&self, handle: i32, stride: u32, lines: u32) -> Result<u32, i32> {
         let g = self.swap.borrow();
         let s = g
             .as_ref()
@@ -1104,7 +1212,7 @@ impl Swap {
             self.st
                 .over
                 .as_ref()
-                .filter(|o| o.opaque.iter().any(|&n| n > 0))
+                .filter(|o| o.opaque.iter().any(|&n| n))
                 .and_then(|o| o.cur),
         );
         if let Some(p) = self.st.over_live
@@ -1155,8 +1263,16 @@ impl Swap {
         damage: &[Rect],
         all: bool,
     ) -> Result<bool, i32> {
+        let now = e32::time::fast_counter();
+        let hz = e32::time::fast_counter_hz();
         let Some((src, sstride)) = src else {
-            self.drop_over();
+            // no video plane: the buffers stay a while (the plane comes back after a pause, a toast, a turn)
+            if let Some(o) = self.st.over.as_mut() {
+                let off = *o.off_at.get_or_insert(now);
+                if e32::time::counter_us(off, now, hz) >= OVER_KEEP_US {
+                    self.drop_over();
+                }
+            }
             return Ok(true);
         };
         if !self.planes
@@ -1168,12 +1284,11 @@ impl Swap {
             || from.0 + w > sstride
             || (from.1 + h) * sstride > src.len()
         {
-            self.drop_over();
             return Ok(false);
         }
-        if self.st.over.as_ref().is_none_or(|o| o.size != (w, h)) {
-            self.drop_over();
-            let (a, b) = match (self.alloc_over(w, h), self.alloc_over(w, h)) {
+        if self.st.over.is_none() {
+            let (sw, sh) = (self.w, self.h);
+            let (a, b) = match (self.alloc_over(sw, sh), self.alloc_over(sw, sh)) {
                 (Some(a), Some(b)) => (a, b),
                 (a, b) => {
                     dprintln!("neoui: no memory for the video overlay");
@@ -1183,102 +1298,144 @@ impl Swap {
                     return Ok(false);
                 }
             };
-            dprintln!("neoui: video overlay on ({}x{})", w, h);
+            dprintln!("neoui: video overlay on");
             self.st.over = Some(Over {
                 stride: a.2,
                 bufs: [(a.0, a.1), (b.0, b.1)],
                 from,
                 at,
-                size: (w, h),
-                stale: [Some((0, 0, w, h)); 2],
+                size: (0, 0),
+                tiles_w: 0,
+                opaque: Vec::new(),
+                stale: Vec::new(),
+                clear_w: sw.div_ceil(TILE),
+                // the buffers come cleared
+                clear: alloc::vec![3; sw.div_ceil(TILE) * sh.div_ceil(TILE)],
+                rects: None,
                 cur: None,
                 replaced: [0; 2],
-                pending: true,
-                opaque: alloc::vec![0; h],
+                off_at: None,
                 stats: (0, 0, 0, 0),
-                since: e32::time::fast_counter(),
+                since: now,
             });
         }
         let live = self.st.over_live;
         let Some(o) = self.st.over.as_mut() else {
             return Ok(false);
         };
-        let mut rows: Option<(usize, usize)> = None;
-        if all || o.from != from || o.cur.is_none() {
+        o.off_at = None;
+        let tw = w.div_ceil(TILE);
+        let n = tw * h.div_ceil(TILE);
+        // tiles whose app pixels changed: all of them for a new rectangle (its buffers' old pixels unknown)
+        let mut redo: Vec<usize> = Vec::new();
+        if all || o.from != from || o.at != at || o.size != (w, h) {
+            if o.size != (w, h) || o.at != at {
+                dprintln!("neoui: video overlay {}x{} at {},{}", w, h, at.0, at.1);
+            }
+            if o.size != (w, h) {
+                o.size = (w, h);
+                o.tiles_w = tw;
+                o.opaque = alloc::vec![false; n];
+                o.stale = alloc::vec![0; n];
+            }
             o.from = from;
-            o.stale = [Some((0, 0, w, h)); 2];
-            rows = Some((0, h));
-        }
-        if o.at != at {
             o.at = at;
+            o.rects = None;
+            redo.extend(0..n);
             self.st.video_dirty = true;
-        }
-        let me = Rect::new(from.0 as i32, from.1 as i32, w as u32, h as u32);
-        for r in damage {
-            let r = r.intersection(&me);
-            if !r.is_empty() {
-                let d = span(Rect::new(r.x - me.x, r.y - me.y, r.w, r.h));
-                o.stale = o.stale.map(|s| Some(union(s, d)));
-                rows = Some(rows.map_or((d.1, d.3), |(a, b)| (a.min(d.1), b.max(d.3))));
+        } else {
+            let me = Rect::new(from.0 as i32, from.1 as i32, w as u32, h as u32);
+            for r in damage {
+                let r = r.intersection(&me);
+                if r.is_empty() {
+                    continue;
+                }
+                let (x0, y0) = ((r.x - me.x) as usize, (r.y - me.y) as usize);
+                let (x1, y1) = (x0 + r.w as usize, y0 + r.h as usize);
+                for ty in y0 / TILE..y1.div_ceil(TILE) {
+                    redo.extend(ty * tw + x0 / TILE..ty * tw + x1.div_ceil(TILE));
+                }
             }
         }
-        if let Some((y0, y1)) = rows {
-            // whole rows of the app's (cached) pixels: what a damage left of the rest of the row isn't known otherwise
-            for y in y0..y1 {
-                let row = &src[(from.1 + y) * sstride + from.0..][..w];
-                o.opaque[y] = row.iter().filter(|&&p| p & 0x00ff_ffff != 0).count() as u16;
+        if !redo.is_empty() {
+            let mut changed = false;
+            for &i in &redo {
+                let (x0, y0, x1, y1) = o.tile(i);
+                let any = (y0..y1).any(|y| {
+                    let row = &src[(from.1 + y) * sstride + from.0..];
+                    row[x0..x1].iter().any(|&p| p & 0x00ff_ffff != 0)
+                });
+                changed |= o.opaque[i] != any;
+                o.opaque[i] = any;
+                o.stale[i] = 3;
             }
-            o.pending = true;
-            self.st.video_dirty = true; // the band may have changed
-        }
-        if !o.pending {
-            return Ok(true);
+            if changed {
+                o.rects = None;
+                self.st.video_dirty = true;
+            }
         }
         // the buffer after the one on screen; one filled and not flushed yet is filled again
         let t = match o.cur {
             Some(c) if Some(c) != live => c,
             c => c.map_or(0, |c| 1 - c),
         };
-        // (boot10) still on screen: filled at a later frame, not waited for (the wait held up the app's VIDEO_SHOW
-        // 3-4 ms a picture, and dropped pictures)
-        let on_screen = self.dev.frame()?.i_serial;
-        let Some(o) = self.st.over.as_mut() else {
-            return Ok(false);
-        };
-        let hz = e32::time::fast_counter_hz();
-        let t0 = e32::time::fast_counter();
-        if e32::time::counter_us(o.since, t0, hz) >= 5_000_000 {
+        let bit = 1u8 << t;
+        if !o.stale.iter().any(|&s| s & bit != 0) {
+            return Ok(true);
+        }
+        if e32::time::counter_us(o.since, now, hz) >= 5_000_000 {
             let (n, px, us, late) = core::mem::take(&mut o.stats);
-            o.since = t0;
+            o.since = now;
+            let rects = o.rects(2).to_vec();
             dprintln!(
-                "neoui: video overlay 5 s: {} fills, {} px, {} ms filling, {} put off; bands {:?}",
+                "neoui: video overlay 5 s: {} fills, {} px, {} ms filling, {} put off; planes {:?}",
                 n,
                 px,
                 us / 1000,
                 late,
-                o.bands(2)
+                rects
             );
         }
+        // (boot10) still on screen: filled at a later frame, not waited for (the wait held up the app's VIDEO_SHOW)
+        let on_screen = self.dev.frame()?.i_serial;
+        let Some(o) = self.st.over.as_mut() else {
+            return Ok(false);
+        };
         if o.replaced[t] != 0 && (on_screen.wrapping_sub(o.replaced[t]) as i32) < 0 {
             o.stats.3 += 1;
             return Ok(true);
         }
-        o.pending = false;
-        let stride = o.stride;
-        let Some((x0, y0, x1, y1)) = o.stale[t].take() else {
-            return Ok(true);
-        };
-        let base = o.bufs[t].1.base().cast::<u32>();
-        for y in y0..y1 {
-            let s = &src[(from.1 + y) * sstride + from.0 + x0..][..x1 - x0];
-            // SAFETY: the buffer is `stride * h` pixels, mapped here; the display reads it only once committed (not
-            // this one: off screen, checked above).
-            let d = unsafe { core::slice::from_raw_parts_mut(base.add(y * stride + x0), x1 - x0) };
-            key_black(d, s);
+        let (stride, base) = (o.stride, o.bufs[t].1.base().cast::<u32>());
+        let mut px = 0;
+        for i in 0..o.stale.len() {
+            if o.stale[i] & bit == 0 {
+                continue;
+            }
+            o.stale[i] &= !bit;
+            // a see-through tile into one that holds nothing opaque: nothing to write
+            let ci = o.clear_at(i);
+            if !o.opaque[i] && o.clear[ci] & bit != 0 {
+                continue;
+            }
+            let (x0, y0, x1, y1) = o.tile(i);
+            for y in y0..y1 {
+                let s = &src[(from.1 + y) * sstride + from.0 + x0..][..x1 - x0];
+                // SAFETY: the buffer is screen-sized (`stride` pixels a line), mapped here; the display reads it only
+                // once committed (not this one: off screen, checked above).
+                let d =
+                    unsafe { core::slice::from_raw_parts_mut(base.add(y * stride + x0), x1 - x0) };
+                key_black(d, s);
+            }
+            px += (x1 - x0) * (y1 - y0);
+            if o.opaque[i] {
+                o.clear[ci] &= !bit;
+            } else if x1 - x0 == TILE && y1 - y0 == TILE {
+                o.clear[ci] |= bit; // a part tile's rest (past the rectangle) may still hold an older one's pixels
+            }
         }
         o.stats.0 += 1;
-        o.stats.1 += ((x1 - x0) * (y1 - y0)) as u64;
-        o.stats.2 += e32::time::counter_us(t0, e32::time::fast_counter(), hz);
+        o.stats.1 += px as u64;
+        o.stats.2 += e32::time::counter_us(now, e32::time::fast_counter(), hz);
         o.cur = Some(t);
         self.st.video_dirty = true;
         Ok(true)
@@ -1487,17 +1644,19 @@ impl Swap {
                 });
             }
             // (DP5 overlay) the app's pixels over its video: write-combined, nothing to clean
-            if let Some(o) = self.st.over.as_ref()
+            let k = MAX_PLANES - planes.len();
+            if let Some(o) = self.st.over.as_mut()
                 && let Some(c) = o.cur
                 && self.st.video.is_some()
             {
-                for (y0, y1) in o.bands(MAX_PLANES - planes.len()) {
+                let (id, at) = (o.bufs[c].0, o.at);
+                for &r in o.rects(k) {
                     planes.push(TNeoDisplayPlane {
-                        i_buffer: o.bufs[c].0,
+                        i_buffer: id,
                         i_format: FORMAT_ARGB8888,
-                        i_src: rect((0, y0, o.size.0, y1)),
-                        i_x: o.at.0 as i32,
-                        i_y: (o.at.1 + y0) as i32,
+                        i_src: rect(r),
+                        i_x: (at.0 + r.0) as i32,
+                        i_y: (at.1 + r.1) as i32,
                         i_alpha: 255,
                         ..TNeoDisplayPlane::default()
                     });
@@ -1715,18 +1874,23 @@ impl Swap {
 
 #[cfg(test)]
 mod tests {
-    use super::bands;
+    use super::rects;
 
     #[test]
-    fn bands_hold_every_opaque_row_merging_the_nearest() {
-        let mut rows = [0u16; 20];
-        for y in [1, 2, 5, 6, 15, 18] {
-            rows[y] = 3;
+    fn rects_hold_every_set_cell_merging_the_cheapest() {
+        // 6 x 4: a strip down the left, one down the right, a dot in the middle
+        let mut g = [false; 24];
+        for y in 0..4 {
+            g[y * 6] = true;
+            g[y * 6 + 5] = true;
         }
-        assert_eq!(bands(&rows, 4), [(1, 3), (5, 7), (15, 16), (18, 19)]);
-        assert_eq!(bands(&rows, 2), [(1, 7), (15, 19)]);
-        assert_eq!(bands(&rows, 1), [(1, 19)]);
-        assert!(bands(&[0; 8], 2).is_empty());
-        assert!(bands(&rows, 0).is_empty());
+        g[2 * 6 + 3] = true;
+        assert_eq!(rects(&g, 6, 3), [(0, 0, 1, 4), (5, 0, 6, 4), (3, 2, 4, 3)]);
+        let two = rects(&g, 6, 2);
+        assert_eq!(two.len(), 2);
+        assert!(two.contains(&(0, 0, 1, 4)) || two.contains(&(5, 0, 6, 4)));
+        assert_eq!(rects(&g, 6, 1), [(0, 0, 6, 4)]);
+        assert!(rects(&[false; 8], 4, 2).is_empty());
+        assert!(rects(&g, 6, 0).is_empty());
     }
 }
