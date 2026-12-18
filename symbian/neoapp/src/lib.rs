@@ -75,19 +75,26 @@ pub fn wall_ms() -> i64 {
     us.div_euclid(1000) - TTIME_UNIX_DAYS * 86_400_000
 }
 
-/// XRGB8888 as the frame buffer wants it (same as neoui-render's pixel type).
+/// XRGB8888 as the frame buffer wants it (same as neoui-render's pixel type). (1.27) The top byte is an alpha the
+/// shell uses only over a video ([`App::video_show`] `over`): 0 for pure black (see-through there), else 0xFF.
 #[derive(Clone, Copy)]
 #[repr(transparent)]
 pub struct Xrgb8888(pub u32);
+
+impl Xrgb8888 {
+    const fn keyed(rgb: u32) -> Self {
+        Self(if rgb == 0 { 0 } else { 0xFF00_0000 | rgb })
+    }
+}
 
 impl TargetPixel for Xrgb8888 {
     fn blend(&mut self, c: PremultipliedRgbaColor) {
         let inv = 255 - c.alpha as u32;
         let ch = |shift: u32, src: u8| ((self.0 >> shift & 0xFF) * inv / 255 + src as u32).min(255);
-        self.0 = 0xFF00_0000 | ch(16, c.red) << 16 | ch(8, c.green) << 8 | ch(0, c.blue);
+        *self = Self::keyed(ch(16, c.red) << 16 | ch(8, c.green) << 8 | ch(0, c.blue));
     }
     fn from_rgb(r: u8, g: u8, b: u8) -> Self {
-        Self(0xFF00_0000 | (r as u32) << 16 | (g as u32) << 8 | b as u32)
+        Self::keyed((r as u32) << 16 | (g as u32) << 8 | b as u32)
     }
 }
 
@@ -795,15 +802,15 @@ impl App {
 
     /// (DP5) Show video buffer `index` (the whole frame) over `r` (surface pixels), scaled, from the shell's next frame
     /// on; the shell holds it until it is `Released`. `KErrNotReady`: no plane now (something covers the app): draw
-    /// the frame yourself and try again later.
-    pub fn video_show(&self, index: usize, bt709: bool, r: Rect) -> Result<(), i32> {
+    /// the frame yourself and try again later. (1.27) `over`: the app's picture shows over the video, its pure black
+    /// see-through (a player's controls; `KErrNotReady` too while the shell copies the app's pixels).
+    pub fn video_show(&self, index: usize, bt709: bool, over: bool, r: Rect) -> Result<(), i32> {
+        let flags =
+            (i32::from(bt709) * proto::VIDEO_BT709) | (i32::from(over) * proto::VIDEO_APP_OVER);
         let mut args = TIpcArgs::new();
-        args.int(
-            0,
-            proto::VIDEO_SHOW | (i32::from(bt709) * proto::VIDEO_BT709) << 8 | (index as i32) << 16,
-        )
-        .int(1, (r.x as u32 & 0xffff | (r.y as u32) << 16) as i32)
-        .int(2, (r.w & 0xffff | r.h << 16) as i32);
+        args.int(0, proto::VIDEO_SHOW | flags << 8 | (index as i32) << 16)
+            .int(1, (r.x as u32 & 0xffff | (r.y as u32) << 16) as i32)
+            .int(2, (r.w & 0xffff | r.h << 16) as i32);
         self.server.send_receive(proto::VIDEO_PLANE, &args)?;
         self.video_held.set(self.video_held.get() | 1 << index);
         Ok(())

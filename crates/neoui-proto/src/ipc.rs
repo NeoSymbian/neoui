@@ -85,7 +85,7 @@ use crate::{InputEvent, TouchPhase};
 /// The server's name (no leading `!`: that needs ProtServ).
 pub const SERVER: &str = "NeoUi";
 /// Protocol version (major, minor); a connect with another major is refused.
-pub const VERSION: (u8, u8) = (1, 26);
+pub const VERSION: (u8, u8) = (1, 27);
 
 /// `[Des8 out: GEOMETRY_LEN bytes = width, height, dp × 256 (u32 LE)]` → 0. `dp` is the shell's design unit in
 /// pixels (`min(screen w, h) / 360`), so apps size things like the shell does.
@@ -393,7 +393,8 @@ pub const PRESENT: i32 = 49;
 ///   then `h / 2` lines of interleaved Cb Cr. `KErrArgument` for a bad format, size or index; `KErrNoMemory`.
 /// - [`VIDEO_SHOW`] `| flags << 8 | index << 16, x | y << 16, w | h << 16` → 0: buffer `index` (the whole frame)
 ///   shows at `x, y`, `w` × `h` in surface pixels from the next frame on, scaled to it (NV12, or XRGB at another
-///   size: the display's limits, bonito 1/4 to 20 times); `flags` [`VIDEO_BT709`]. The shell owns the buffer until
+///   size: the display's limits, bonito 1/4 to 20 times); `flags` [`VIDEO_BT709`], (1.27) [`VIDEO_APP_OVER`]. The
+///   shell owns the buffer until
 ///   [`AppEvent::Released`] `{ index: `[`VIDEO_RELEASED`]` | index }`. `KErrNotReady`: the shell can't show it now
 ///   (something over the app, a transition, the app not in front; it went off): draw the frame yourself, try
 ///   again later. `KErrArgument`: outside the surface, or no such buffer.
@@ -416,6 +417,10 @@ pub const VIDEO_XRGB8888: i32 = 1;
 pub const VIDEO_NV12: i32 = 2;
 /// [`VIDEO_SHOW`]'s flag: NV12 in BT.709 limited range (else BT.601 limited range).
 pub const VIDEO_BT709: i32 = 1;
+/// 1.27 [`VIDEO_SHOW`]'s flag: the app's own picture shows over the video (a player's controls), its buffer's pixels
+/// with alpha byte 0 see-through (neoapp writes pure black so). Only while its buffer is a display plane ([`PRESENT`]
+/// scanned out): else `KErrNotReady`. A shell before 1.27 ignores it (the video then covers that part of the app).
+pub const VIDEO_APP_OVER: i32 = 2;
 /// How many buffers a [`VIDEO_BUFFERS`] set has.
 pub const VIDEO_COUNT: usize = 3;
 /// [`AppEvent::Released`]'s index bit for a video buffer.
@@ -966,8 +971,8 @@ mod tests {
         let this = ShellVersion::THIS;
         assert_eq!(
             this.encode(),
-            0x3_011a,
-            "1.26 with SHELL_CALL_KEYS and SHELL_HISTORY"
+            0x3_011b,
+            "1.27 with SHELL_CALL_KEYS and SHELL_HISTORY"
         );
         assert!(
             this.has(SHELL_CALL_KEYS),
@@ -979,7 +984,7 @@ mod tests {
             features: SHELL_CALL_KEYS,
             ..this
         };
-        assert_eq!(keys.encode(), 0x1_011a);
+        assert_eq!(keys.encode(), 0x1_011b);
         assert!(
             ShellVersion::decode(keys.encode())
                 .unwrap()

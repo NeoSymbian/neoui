@@ -151,10 +151,11 @@ pub struct App {
     unclean: [Option<Rect>; 3],
     /// (DP5) Its `VIDEO_PLANE` set (empty: none; a `None` is a shared picture's index the shell doesn't hold): NV12 or
     /// XRGB, its size ((true, 0, 0): pictures it shares, `VIDEO_SHARE`); the buffer it asked to show (index, BT.709,
-    /// where in surface pixels), and the one in the display's video plane (or about to be).
+    /// (1.27) its own picture over the video, where in surface pixels), and the one in the display's video plane (or
+    /// about to be).
     video: Vec<Option<VideoBuf>>,
     video_fmt: (bool, u32, u32),
-    video_req: Option<(u8, bool, Rect)>,
+    video_req: Option<(u8, bool, bool, Rect)>,
     video_on: Option<u8>,
     /// The app's outstanding `NEXT_EVENT`, if any.
     waiting: Option<Message>,
@@ -400,6 +401,8 @@ pub struct Host {
     pub blits: Vec<Rect>,
     /// (DP5) The last frame could show a video plane over the front app ([`Host::show_video`]).
     video_ok: bool,
+    /// (1.27) The app area and video rectangle (screen) the shell's buffer is black around, for an app over its video.
+    over_black: Option<(Rect, Rect)>,
     /// Show the foreground app's whole surface on the next compose (it just came back).
     pub refresh: bool,
     /// Copy the shell's whole frame to the screen at the next frame (`proto::REPAINT`: the kernel console drew over it).
@@ -491,6 +494,7 @@ impl Host {
             unbound: Vec::new(),
             blits: Vec::new(),
             video_ok: false,
+            over_black: None,
             refresh: false,
             repaint: false,
             frames: Vec::new(),
@@ -977,17 +981,18 @@ impl Host {
     /// (DP5) The front app's video plane, if it asked for one and `ok` (nothing of the shell's over the app, no
     /// transition): on the display from the next flush, over everything. Any other app's goes off (its buffers come
     /// back once off screen). Call once per frame, after [`Self::take_present`].
-    pub fn show_video(&mut self, ok: bool, damage: &[Rect], all: bool) {
+    pub fn show_video(&mut self, ok: bool) {
         self.video_ok = ok;
         let area = self.app_area();
         let front = self.front;
         let mut layer = None;
         let mut owner = None;
-        let mut over = None;
         if ok
             && let Some(key) = front
             && let Some(app) = self.apps.find(|a| a.key == key && a.quit_at.is_none())
-            && let Some((i, bt709, r)) = app.video_req
+            && let Some((i, bt709, over, r)) = app.video_req
+            // (1.27) the app over its video: only as its own plane (a copy into the shell's buffer would be under it)
+            && (!over || self.display.app_handle().is_some())
             && let Some(Some(b)) = app.video.get(usize::from(i))
             && r.x >= 0
             && r.y >= 0
@@ -1004,35 +1009,39 @@ impl Host {
                 crop: (w as usize, h as usize),
                 at: ((area.x + r.x) as usize, (area.y + r.y) as usize),
                 size: (r.w as usize, r.h as usize),
+                app_over: over,
             });
             owner = Some((key, i));
-            over = app
-                .pixels()
-                .map(|c| (c.base().cast::<u32>(), (r.x as usize, r.y as usize)));
+        } else if ok
+            && let Some(app) = self.front.and_then(|k| self.apps.find(|a| a.key == k))
+            && app.video_req.is_some_and(|q| q.2)
+        {
+            // (1.27) over its video but copied, not a plane: its next VIDEO_SHOW hears KErrNotReady (it draws itself)
+            self.video_ok = false;
         }
-        // (DP5 overlay) what the app draws in the video's rectangle (a player's controls) over it, black see-through
-        let bw = self.surface_rect().w as usize;
-        let rows = self.surface_rows();
-        let shown = match (layer, over) {
-            (Some(v), Some((base, from))) => {
-                // SAFETY: the surface (or shown 1.26 buffer) is `bw * rows` pixels, committed at creation and mapped
-                // here; the app only writes pixels.
-                let src = unsafe { core::slice::from_raw_parts(base, bw * rows) };
-                self.display.set_video(layer)
-                    && self
-                        .display
-                        .set_overlay(Some((src, bw)), from, v.at, v.size, damage, all)
-            }
-            _ => self.display.set_video(layer),
-        };
-        if !shown {
-            self.display
-                .set_overlay(None, (0, 0), (0, 0), (0, 0), &[], false);
+        if !self.display.set_video(layer) {
             self.display.set_video(None);
+            layer = None;
             owner = None;
-        } else if layer.is_none() {
-            self.display
-                .set_overlay(None, (0, 0), (0, 0), (0, 0), &[], false);
+        }
+        // (1.27) the app's see-through pixels outside the video show the shell's buffer: black there (once; again
+        // after anything else was there)
+        match layer.filter(|v| v.app_over) {
+            Some(v) => {
+                let video = Rect::new(
+                    v.at.0 as i32,
+                    v.at.1 as i32,
+                    v.size.0 as u32,
+                    v.size.1 as u32,
+                );
+                if self.over_black != Some((area, video)) {
+                    self.over_black = Some((area, video));
+                    for r in area.subtract(&video).iter().filter(|r| !r.is_empty()) {
+                        self.display.fill_black(*r);
+                    }
+                }
+            }
+            None => self.over_black = None,
         }
         for app in self.apps.iter_mut() {
             match owner {
@@ -2681,7 +2690,8 @@ fn video_plane(
             {
                 give_back(display, app, j);
             }
-            app.video_req = Some((index, bt709, Rect::new(x as i32, y as i32, w, h)));
+            let over = (op >> 8) & proto::VIDEO_APP_OVER != 0;
+            app.video_req = Some((index, bt709, over, Rect::new(x as i32, y as i32, w, h)));
             Ok(None)
         }
         proto::VIDEO_OFF => {
