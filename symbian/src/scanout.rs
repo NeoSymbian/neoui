@@ -47,6 +47,8 @@ const CAP_VIDEO: u32 = 0x40;
 const FORMAT_NV12: u32 = 0x3231_564e;
 const BUFFER_WC: u32 = 0x1;
 const PLANE_BT709: u32 = 0x2;
+/// (DP5 overlay) DRM fourcc 'AR24' (kernel `neo_display.h`): per-pixel alpha, on an XRGB buffer
+const FORMAT_ARGB8888: u32 = 0x3432_5241;
 const MAX_PLANES: usize = 4;
 
 #[repr(C)]
@@ -98,6 +100,17 @@ fn covers(outer: Span, inner: Span) -> bool {
 fn span(r: Rect) -> Span {
     let (x, y) = (r.x.max(0) as usize, r.y.max(0) as usize);
     (x, y, x + r.w as usize, y + r.h as usize)
+}
+
+/// (DP5 overlay) `src`'s pixels into `dst`, black (0x000000) see-through, the rest opaque.
+fn key_black(dst: &mut [u32], src: &[u32]) {
+    for (d, &p) in dst.iter_mut().zip(src) {
+        *d = if p & 0x00ff_ffff == 0 {
+            0
+        } else {
+            p | 0xff00_0000
+        };
+    }
 }
 
 fn grect((x0, y0, x1, y1): Span) -> neogpu::Rect {
@@ -210,6 +223,27 @@ struct State {
     video_live: Option<i32>,
     video_retiring: Vec<(i32, u32)>,
     doomed: Vec<u32>,
+    /// (DP5 overlay) the front app's pixels over its video plane, and its buffer in the last present or commit
+    over: Option<Over>,
+    over_live: Option<usize>,
+}
+
+/// (DP5 overlay) What an app draws over its video (a player's controls): its pixels in the video's rectangle, copied
+/// into one of two write-combined buffers (the other may be on screen), black see-through, as an ARGB plane over the
+/// video plane.
+struct Over {
+    bufs: [(u32, Chunk); 2],
+    /// pixels per line of a buffer
+    stride: usize,
+    /// where in the app's pixels it starts, where it shows on screen, and its size
+    from: (usize, usize),
+    at: (usize, usize),
+    size: (usize, usize),
+    /// what each buffer lacks of the app's pixels (overlay coordinates)
+    stale: [Option<Span>; 2],
+    /// the buffer to show from the next flush, and the serial that took each buffer off screen (0: none yet)
+    cur: Option<usize>,
+    replaced: [u32; 2],
 }
 
 /// (dp4-miss) A transition's commits as the display showed them: the last serial seen on screen and the frame it was
@@ -643,6 +677,22 @@ impl Screen {
         }
     }
 
+    /// (DP5 overlay) Show the app's pixels `src` (`stride` pixels a line) over the video plane, black see-through:
+    /// `size` from `from`, at `at` on screen; `damage` (in `src` coordinates; all of it with `all`) is what changed
+    /// since the last call. Copied only where damaged. `None`: no overlay. `false` if the display can't take it.
+    pub fn set_overlay(
+        &self,
+        src: Option<(&[u32], usize)>,
+        from: (usize, usize),
+        at: (usize, usize),
+        size: (usize, usize),
+        damage: &[Rect],
+        all: bool,
+    ) -> bool {
+        self.with(|s| s.set_overlay(src, from, at, size, damage, all))
+            .unwrap_or(false)
+    }
+
     /// (1.26) App buffers no longer on screen (by handle) since the last call.
     pub fn take_released(&self) -> Vec<i32> {
         self.with(|s| s.released()).unwrap_or_default()
@@ -1011,6 +1061,15 @@ impl Swap {
             self.st.video_retiring.push((h, serial));
         }
         self.st.video_live = video;
+        // (DP5 overlay) with the video only (`flush`)
+        let over = self.st.video.and(self.st.over.as_ref().and_then(|o| o.cur));
+        if let Some(p) = self.st.over_live
+            && Some(p) != over
+            && let Some(o) = self.st.over.as_mut()
+        {
+            o.replaced[p] = serial;
+        }
+        self.st.over_live = over;
         Ok(())
     }
 
@@ -1041,6 +1100,151 @@ impl Swap {
             self.st.video_dirty = true;
         }
         true
+    }
+
+    fn set_overlay(
+        &mut self,
+        src: Option<(&[u32], usize)>,
+        from: (usize, usize),
+        at: (usize, usize),
+        (w, h): (usize, usize),
+        damage: &[Rect],
+        all: bool,
+    ) -> Result<bool, i32> {
+        let Some((src, sstride)) = src else {
+            self.drop_over();
+            return Ok(true);
+        };
+        if !self.planes
+            || self.st.stacked
+            || w == 0
+            || h == 0
+            || at.0 + w > self.w
+            || at.1 + h > self.h
+            || from.0 + w > sstride
+            || (from.1 + h) * sstride > src.len()
+        {
+            self.drop_over();
+            return Ok(false);
+        }
+        if self.st.over.as_ref().is_none_or(|o| o.size != (w, h)) {
+            self.drop_over();
+            let (a, b) = match (self.alloc_over(w, h), self.alloc_over(w, h)) {
+                (Some(a), Some(b)) => (a, b),
+                (a, b) => {
+                    dprintln!("neoui: no memory for the video overlay");
+                    for (id, ..) in a.iter().chain(&b) {
+                        let _ = self.dev.free(*id); // never shown
+                    }
+                    return Ok(false);
+                }
+            };
+            dprintln!("neoui: video overlay on ({}x{})", w, h);
+            self.st.over = Some(Over {
+                stride: a.2,
+                bufs: [(a.0, a.1), (b.0, b.1)],
+                from,
+                at,
+                size: (w, h),
+                stale: [Some((0, 0, w, h)); 2],
+                cur: None,
+                replaced: [0; 2],
+            });
+        }
+        let live = self.st.over_live;
+        let Some(o) = self.st.over.as_mut() else {
+            return Ok(false);
+        };
+        let mut changed = o.cur.is_none();
+        if all || o.from != from {
+            o.from = from;
+            o.stale = [Some((0, 0, w, h)); 2];
+            changed = true;
+        }
+        if o.at != at {
+            o.at = at;
+            self.st.video_dirty = true;
+        }
+        let me = Rect::new(from.0 as i32, from.1 as i32, w as u32, h as u32);
+        for r in damage {
+            let r = r.intersection(&me);
+            if !r.is_empty() {
+                let d = span(Rect::new(r.x - me.x, r.y - me.y, r.w, r.h));
+                o.stale = o.stale.map(|s| Some(union(s, d)));
+                changed = true;
+            }
+        }
+        if !changed {
+            return Ok(true);
+        }
+        // the buffer after the one on screen; one filled and not flushed yet is filled again
+        let t = match o.cur {
+            Some(c) if Some(c) != live => c,
+            c => c.map_or(0, |c| 1 - c),
+        };
+        let (replaced, stride) = (o.replaced[t], o.stride);
+        let Some((x0, y0, x1, y1)) = o.stale[t].take() else {
+            return Ok(true);
+        };
+        // off screen first: the serial that replaced it on screen
+        self.settle_to(replaced)?;
+        let Some(o) = self.st.over.as_mut() else {
+            return Ok(false);
+        };
+        let base = o.bufs[t].1.base().cast::<u32>();
+        for y in y0..y1 {
+            let s = &src[(from.1 + y) * sstride + from.0 + x0..][..x1 - x0];
+            // SAFETY: the buffer is `stride * h` pixels, mapped here; the display reads it only once committed (not
+            // this one: off screen, waited for above).
+            let d = unsafe { core::slice::from_raw_parts_mut(base.add(y * stride + x0), x1 - x0) };
+            key_black(d, s);
+        }
+        o.cur = Some(t);
+        self.st.video_dirty = true;
+        Ok(true)
+    }
+
+    /// (DP5 overlay) An overlay buffer: `w` × `h` XRGB (shown as ARGB), write-combined: its id, chunk and pixels a
+    /// line.
+    fn alloc_over(&self, w: usize, h: usize) -> Option<(u32, Chunk, usize)> {
+        let mut b = TNeoDisplayBuffer {
+            i_stride: (w * 4).next_multiple_of(64) as u32,
+            i_format: d::FORMAT_XRGB8888,
+            i_flags: BUFFER_WC,
+            // the kernel's iHeight (DP5) is e32-sys's i_pad
+            i_pad: h as u32,
+            ..TNeoDisplayBuffer::default()
+        };
+        // SAFETY: BUFFER_ALLOC takes a TNeoDisplayBuffer (in/out), alive for the synchronous call.
+        let r = unsafe {
+            self.dev.channel().control(
+                d::control::BUFFER_ALLOC,
+                (&raw mut b).cast(),
+                core::ptr::null_mut(),
+            )
+        };
+        (r >= 0).then(|| {
+            (
+                b.i_id,
+                Chunk::from_handle(b.i_chunk),
+                b.i_stride as usize / 4,
+            )
+        })
+    }
+
+    /// (DP5 overlay) The overlay goes: its buffers freed now, or once the display no longer reads them.
+    fn drop_over(&mut self) {
+        let Some(o) = self.st.over.take() else { return };
+        dprintln!("neoui: video overlay off");
+        let dev = &self.dev;
+        self.st.doomed.extend(
+            o.bufs
+                .iter()
+                .map(|b| b.0)
+                .filter(|&id| dev.free(id) == Err(e32::sys::err::KERR_IN_USE)),
+        );
+        self.st.over_live = None;
+        self.st.video_dirty = true;
     }
 
     fn drop_app(&mut self) {
@@ -1199,6 +1403,21 @@ impl Swap {
                     i_flags: if v.bt709 { PLANE_BT709 } else { 0 },
                     i_dst_width: v.size.0 as i32,
                     i_dst_height: v.size.1 as i32,
+                    ..TNeoDisplayPlane::default()
+                });
+            }
+            // (DP5 overlay) the app's pixels over its video: write-combined, nothing to clean
+            if let Some(o) = self.st.over.as_ref()
+                && let Some(c) = o.cur
+                && self.st.video.is_some()
+            {
+                planes.push(TNeoDisplayPlane {
+                    i_buffer: o.bufs[c].0,
+                    i_format: FORMAT_ARGB8888,
+                    i_src: rect((0, 0, o.size.0, o.size.1)),
+                    i_x: o.at.0 as i32,
+                    i_y: o.at.1 as i32,
+                    i_alpha: 255,
                     ..TNeoDisplayPlane::default()
                 });
             }

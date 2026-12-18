@@ -1418,7 +1418,7 @@ fn main() -> i32 {
                     let m = perf.mark();
                     hint_drawn = None; // the fade writes the whole screen
                     touches_drawn.clear(); // and the rings with it: none while it runs
-                    host.show_video(false); // (DP5) the app draws its video itself while the screens fade
+                    host.show_video(false, &[], false); // (DP5) the app draws its video itself while the screens fade
                     // under the shade or a dialog the app isn't on screen
                     let covered = power_menu || phone_modal || ui.overlay_open();
                     let app_drew = !core::mem::take(&mut host.blits).is_empty();
@@ -1475,6 +1475,8 @@ fn main() -> i32 {
                         || hint_drawn.is_some()
                         || !touches.is_empty()
                         || !touches_drawn.is_empty();
+                    // (DP5 overlay) what the app drew, for its pixels over its video plane (compose takes it)
+                    let (app_damage, app_all) = (host.blits.clone(), host.refresh);
                     let app_px = if covered {
                         host.blits.clear(); // the overlay covers the app; it is copied whole when it closes
                         if display.app_handle().is_some() {
@@ -1488,7 +1490,11 @@ fn main() -> i32 {
                         compose(&mut host, &damage, &display, !over_app)
                     };
                     // (DP5) a video plane over the app only with nothing of the shell's over it
-                    host.show_video(!covered && !over_app && !fading && scr.is_on());
+                    host.show_video(
+                        !covered && !over_app && !fading && scr.is_on(),
+                        &app_damage,
+                        app_all,
+                    );
                     // the toast lies over the app's body: put it back over what was composed; it's on screen now
                     if !covered && let Some(r) = ui.toast_rect() {
                         if app_px > 0 {

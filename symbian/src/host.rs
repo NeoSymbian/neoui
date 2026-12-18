@@ -977,12 +977,13 @@ impl Host {
     /// (DP5) The front app's video plane, if it asked for one and `ok` (nothing of the shell's over the app, no
     /// transition): on the display from the next flush, over everything. Any other app's goes off (its buffers come
     /// back once off screen). Call once per frame, after [`Self::take_present`].
-    pub fn show_video(&mut self, ok: bool) {
+    pub fn show_video(&mut self, ok: bool, damage: &[Rect], all: bool) {
         self.video_ok = ok;
         let area = self.app_area();
         let front = self.front;
         let mut layer = None;
         let mut owner = None;
+        let mut over = None;
         if ok
             && let Some(key) = front
             && let Some(app) = self.apps.find(|a| a.key == key && a.quit_at.is_none())
@@ -1005,10 +1006,33 @@ impl Host {
                 size: (r.w as usize, r.h as usize),
             });
             owner = Some((key, i));
+            over = app
+                .pixels()
+                .map(|c| (c.base().cast::<u32>(), (r.x as usize, r.y as usize)));
         }
-        if !self.display.set_video(layer) {
+        // (DP5 overlay) what the app draws in the video's rectangle (a player's controls) over it, black see-through
+        let bw = self.surface_rect().w as usize;
+        let rows = self.surface_rows();
+        let shown = match (layer, over) {
+            (Some(v), Some((base, from))) => {
+                // SAFETY: the surface (or shown 1.26 buffer) is `bw * rows` pixels, committed at creation and mapped
+                // here; the app only writes pixels.
+                let src = unsafe { core::slice::from_raw_parts(base, bw * rows) };
+                self.display.set_video(layer)
+                    && self
+                        .display
+                        .set_overlay(Some((src, bw)), from, v.at, v.size, damage, all)
+            }
+            _ => self.display.set_video(layer),
+        };
+        if !shown {
+            self.display
+                .set_overlay(None, (0, 0), (0, 0), (0, 0), &[], false);
             self.display.set_video(None);
             owner = None;
+        } else if layer.is_none() {
+            self.display
+                .set_overlay(None, (0, 0), (0, 0), (0, 0), &[], false);
         }
         for app in self.apps.iter_mut() {
             match owner {
