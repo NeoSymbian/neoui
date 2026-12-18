@@ -80,7 +80,12 @@ export component NeoList inherits Rectangle {
             changed content-y => {
                 Scroll.dy += Math.round(self.content-y / 1px) - self.shown;
                 self.shown = Math.round(self.content-y / 1px);
-                Scroll.lists += 1;
+                // (GX8 round 7) a list is counted once a frame, however often it moved in it (a release in the same
+                // frame as the last move moves it twice): a list is known by its place on screen
+                if Scroll.lists == 0 || Scroll.x != self.absolute-position.x || Scroll.y != self.absolute-position.y
+                    || Scroll.width != self.width || Scroll.height != self.height {
+                    Scroll.lists += 1;
+                }
                 Scroll.x = self.absolute-position.x;
                 Scroll.y = self.absolute-position.y;
                 Scroll.width = self.width;

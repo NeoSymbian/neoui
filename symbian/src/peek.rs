@@ -35,6 +35,11 @@ pub struct Peeking {
 }
 
 impl Peeking {
+    /// The rows that move (the app's body).
+    pub fn body(&self) -> (usize, usize) {
+        self.p.rows()
+    }
+
     /// The screen Slint is expected to show while this peek runs (something else means it was changed under it).
     pub fn showing(&self) -> &str {
         &self.showing
@@ -161,7 +166,8 @@ pub fn abort(peek: &mut Option<Peeking>, ui: &mut Renderer) {
 }
 
 /// One frame of the peek, straight to the screen (the hint, the Back bubble or the band's bar, over it). False once
-/// it settled: call [`finish`]. `redrawn`: Slint drew the target again this frame.
+/// it settled: call [`finish`]. `redrawn`: Slint drew the target again this frame; (GX8 round 7) `page_shown`: the
+/// screen on display shows the page's body as `old` has it (nothing drawn over it), so the GPU can copy it from there.
 #[allow(clippy::too_many_arguments)]
 pub fn frame(
     p: &mut Peeking,
@@ -171,7 +177,7 @@ pub fn frame(
     hint: Option<Hint>,
     (scratch, out): &mut (Vec<u32>, Vec<u32>),
     display: &Screen,
-    redrawn: bool,
+    (redrawn, page_shown): (bool, bool),
 ) -> bool {
     let live = p.p.step(now);
     let w = out.len();
@@ -179,8 +185,10 @@ pub fn frame(
     if let Some(l) = p.p.card_layers(now) {
         let fresh = !p.gpu;
         let layers = ((fresh || redrawn).then_some(frame), fresh.then_some(old));
+        // (round 7) the first frame's page from the screen on display (a GPU copy) where it can, not from `old`
+        let from_screen = fresh && page_shown;
         let peek = &p.p;
-        p.gpu = display.gpu_card(layers, l.src, l.card, |back, stride| {
+        p.gpu = display.gpu_card(layers, from_screen, l.src, l.card, |back, stride| {
             let mut r = peek.card_corners(&l, frame, back, stride);
             if let Some(h) = hint {
                 let y0 = h.rect.y.max(0) as usize;

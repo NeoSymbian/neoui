@@ -172,7 +172,7 @@ impl Gx {
         let Some(bound) = pairs.iter().map(|p| p.1).reduce(bound) else {
             return Ok(GpuTimes::default());
         };
-        self.exec(dst, bound, drawn, &[src.handle], |blit, cb| {
+        self.exec(dst, bound, drawn, &[(src.handle, false)], |blit, cb| {
             for &(from, to) in pairs {
                 blit.scaled_copy(cb, &src.surface, from, &dst.surface, to)
                     .inspect_err(|e| {
@@ -184,11 +184,13 @@ impl Gx {
     }
 
     /// (GX8) A Card peek's frame into `dst` (the whole screen): `target` copied whole, then the page's rows `src` of
-    /// `page` scaled (bilinear) into `card` (none if empty).
+    /// `page` scaled (bilinear) into `card` (none if empty). (GX8 round 7) With `shown` (the screen on display), the
+    /// page's rows are copied from it into `page` first, in the same submit (each blit flushes and waits for idle).
     pub fn card(
         &mut self,
         dst: &ScreenBo,
         (target, page): (&ScreenBo, &ScreenBo),
+        shown: Option<&ScreenBo>,
         src: (u32, u32),
         card: Rect,
         drawn: bool,
@@ -201,19 +203,19 @@ impl Gx {
             w,
             h: src.1 - src.0,
         };
-        self.exec(
-            dst,
-            all,
-            drawn,
-            &[target.handle, page.handle],
-            |blit, cb| {
-                blit.copy(cb, &target.surface, &dst.surface, all)?;
-                if card.w > 0 && card.h > 0 {
-                    blit.scaled_copy(cb, &page.surface, from, &dst.surface, card)?;
-                }
-                Ok(())
-            },
-        )
+        let mut bos = Vec::with_capacity(3);
+        bos.extend([(target.handle, false), (page.handle, shown.is_some())]);
+        bos.extend(shown.map(|s| (s.handle, false)));
+        self.exec(dst, all, drawn, &bos, |blit, cb| {
+            if let Some(s) = shown.filter(|_| from.h > 0) {
+                blit.copy(cb, &s.surface, &page.surface, from)?;
+            }
+            blit.copy(cb, &target.surface, &dst.surface, all)?;
+            if card.w > 0 && card.h > 0 {
+                blit.scaled_copy(cb, &page.surface, from, &dst.surface, card)?;
+            }
+            Ok(())
+        })
     }
 
     /// (GX8) Clean all of `b` from the CPU's caches (whole lines): what the CPU wrote there reaches memory before the
@@ -232,7 +234,8 @@ impl Gx {
         )
     }
 
-    /// One submit of what `build` puts in the command buffer (reading `srcs`, writing `dst`), waited for, with the
+    /// One submit of what `build` puts in the command buffer (reading `srcs`, or writing those marked so: buffers the
+    /// CPU doesn't read; and writing `dst`), waited for, with the
     /// cache maintenance of `dst` around it: the box `bound` covers every rectangle written, once (more than the GPU
     /// wrote is safe: a clean or clean+invalidate never loses the CPU's writes).
     fn exec(
@@ -240,7 +243,7 @@ impl Gx {
         dst: &ScreenBo,
         bound: Rect,
         drawn: bool,
-        srcs: &[u32],
+        srcs: &[(u32, bool)],
         build: impl FnOnce(&Blitter, &mut CmdBuf) -> Result<(), BlitError>,
     ) -> Result<GpuTimes, i32> {
         let hz = e32::time::fast_counter_hz();
@@ -260,10 +263,7 @@ impl Gx {
         build(&self.blit, &mut self.cb).map_err(|_| err::KERR_ARGUMENT)?;
         let mut bos: Vec<BoRef> = srcs
             .iter()
-            .map(|&handle| BoRef {
-                handle,
-                write: false,
-            })
+            .map(|&(handle, write)| BoRef { handle, write })
             .collect();
         bos.extend([dst.handle, self.scratch.handle].map(|handle| BoRef {
             handle,
