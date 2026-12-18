@@ -309,6 +309,8 @@ fn main() -> i32 {
                 host.island_wake_us(time::millis()),
                 // (1.26) an app buffer goes back once the frame without it is on screen
                 display.releasing().then_some(FRAME_US),
+                // (DP5 run 13) a plane change waits for the last commit to land: soon
+                display.deferred().then_some(2_000),
             ]
             .into_iter()
             .flatten()

@@ -205,6 +205,51 @@ fn video_token() -> i32 {
 
 /// (DP5) Video buffer `i` back to its app (`Released`); a shared picture's import goes (once off screen) with our
 /// handle to its chunk.
+/// (DP5 boot14 diagnostic) Every 2 s while an app is over its video: the app's pixel and its video buffer's at one point
+/// of the video clear of the controls (5/8 across, 1/4 down), as the CPU reads them, to tell whose a wrong colour is.
+/// shortcut: a probe for the landscape white field (run 13); remove once that is fixed.
+fn probe_over(app: &App, b: &VideoBuf, r: Rect, stride: usize) {
+    use core::sync::atomic::{AtomicU64, Ordering};
+    static AT: AtomicU64 = AtomicU64::new(0);
+    let now = e32::time::millis();
+    if now.saturating_sub(AT.load(Ordering::Relaxed)) < 2000 || app.video_fmt.1 == 0 || b.nv12 {
+        return; // shared NV12 pictures have Venus's layout: the GPU's XRGB sets are the ones in question
+    }
+    AT.store(now, Ordering::Relaxed);
+    let (px, py) = (
+        r.x as usize + r.w as usize * 5 / 8,
+        r.y as usize + r.h as usize / 4,
+    );
+    let (cx, cy, cw, ch) = b.crop;
+    let vx = cx as usize + (px - r.x as usize) * cw as usize / r.w as usize;
+    let vy = cy as usize + (py - r.y as usize) * ch as usize / r.h as usize;
+    let vstride = proto::video_stride(proto::VIDEO_XRGB8888, app.video_fmt.1 as usize);
+    // SAFETY: the app's buffer is `stride` x screen rows of u32 and the video buffer `vstride` x its rows bytes, both
+    // mapped here for the app's session; (px, py) and (vx, vy) lie inside them (the rectangles were checked).
+    let (a, v) = unsafe {
+        (
+            app.pixels().map_or(0, |c| {
+                c.base().cast::<u32>().add(py * stride + px).read_volatile()
+            }),
+            b.chunk
+                .base()
+                .add(vy * vstride)
+                .cast::<u32>()
+                .add(vx)
+                .read_volatile(),
+        )
+    };
+    dprintln!(
+        "neoui: video over probe at ({},{}): app {:08x} video {:08x} (buf {}, {:?})",
+        px,
+        py,
+        a,
+        v,
+        b.id,
+        app.shown_buf
+    );
+}
+
 fn give_back(display: &Screen, app: &mut App, i: u8) {
     if app.video_fmt.1 == 0
         && let Some(b) = app.video.get_mut(usize::from(i)).and_then(Option::take)
@@ -1012,6 +1057,9 @@ impl Host {
                 app_over: over,
             });
             owner = Some((key, i));
+            if over {
+                probe_over(app, b, r, area.w as usize);
+            }
         } else if ok
             && let Some(app) = self.front.and_then(|k| self.apps.find(|a| a.key == k))
             && app.video_req.is_some_and(|q| q.2)

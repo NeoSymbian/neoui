@@ -181,6 +181,8 @@ struct State {
     carding: bool,
     /// this frame drew into the back buffer (it was waited for and brought up to date)
     began: bool,
+    /// (DP5 run 13) the app's or video's plane changed while the last commit was in flight: not flushed yet
+    deferred: bool,
     /// what this frame changed in the back buffer: its own drawing, and with the catch-up (cleaned at the present)
     drawn: Option<Span>,
     dirty: Option<Span>,
@@ -577,6 +579,11 @@ impl Screen {
             .borrow()
             .as_ref()
             .and_then(|s| s.st.app.map(|(l, _)| l.handle))
+    }
+
+    /// (DP5 run 13) A flush of the app's or video's plane waits for the last commit to land: flush again shortly.
+    pub fn deferred(&self) -> bool {
+        self.swap.borrow().as_ref().is_some_and(|s| s.st.deferred)
     }
 
     /// (1.26) App buffers wait to go back (poll [`Self::take_released`] at the next frame).
@@ -1172,8 +1179,20 @@ impl Swap {
             return Ok(());
         }
         if !began {
-            self.settle()?; // only the app's plane changed: the shell's buffer on display again
+            // (DP5 run 13) only the app's or the video's plane changed: while the last commit is still in flight it
+            // goes at a later loop turn ([`Screen::deferred`]) instead of the loop waiting here, where an app's next
+            // PRESENT or VIDEO_SHOW (the video's pictures and its controls, each ~30 a second) would wait with it
+            if self.pipe && self.st.serial != 0 {
+                let on_screen = self.dev.frame()?.i_serial;
+                if (on_screen.wrapping_sub(self.st.serial) as i32) < 0 {
+                    self.st.app_dirty = true;
+                    self.st.deferred = true;
+                    return Ok(());
+                }
+            }
+            self.settle()?; // the shell's buffer on display again
         }
+        self.st.deferred = false;
         let (w, h) = (self.width(), self.height());
         let back = 1 - self.st.front;
         let cpu = self.st.cpu.take();
