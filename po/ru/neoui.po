@@ -1910,5 +1910,8 @@ msgstr "Пакет"
 msgid "Open in NeoStore"
 msgstr "Открыть в NeoStore"
 
+msgid "Remove updates"
+msgstr "Удалить обновления"
+
 msgid "Uninstall"
 msgstr "Удалить"

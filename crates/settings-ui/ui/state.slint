@@ -169,6 +169,8 @@ export global SetState {
     in property <[AppRow]> packages;
     in property <[string]> package-subs;
     in property <string> app-package;
+    // (ST15) app-current's package is a built-in app's update: Remove updates instead of Uninstall
+    in property <bool> app-system;
 
     // Sounds & profiles (SE2a): every profile, the active one, the one a sheet or the profile page is about, and the
     // name typed for Add / Rename
@@ -418,7 +420,7 @@ export global SetState {
     // - "app-open" + a ROM app's key; "old-open" + an old app's id (hex); "app" + an app's key (its own settings);
     //   "app-detail" + a ROM app's key (its page); "app-stop", "app-clear" for app-current (the app asks first);
     //   (ST10) "package" + a package's UID in hex (its page); "package-store" (NeoStore's page of it),
-    //   "package-uninstall" (the app asks first) for app-current;
+    //   "package-uninstall" (Remove updates when app-system; the app asks first) for app-current;
     //   "reset" + "network" | "settings" (the app asks first; the phone restarts);
     //   (D3) "storage-drive" + a drive's letter (its page); (D7) "wallpaper-pick" (Files' picker for a picture);
     // - (D11) "sim-toggle" + "1"/"0" (the switch's wish: the PIN sheet), "sim-change" (its sheet), "sim-submit" (the

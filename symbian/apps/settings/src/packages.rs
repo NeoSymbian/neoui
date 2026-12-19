@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! ST10 (docs apps/store.md NS17): the packages NEOINST installed, for Settings → Apps, and their Uninstall. NEOINST
-//! (0xE0009002) answers inst-ipc 1.0; NEOSET's SID is one it trusts to uninstall.
+//! ST10 (docs apps/store.md NS17): the packages NEOINST installed, for Settings → Apps, and their Uninstall (or, for a
+//! built-in app's update, Remove updates: ST15). NEOINST (0xE0009002) answers inst-ipc 1.1; NEOSET's SID is one it
+//! trusts to uninstall.
 //!
 //! The name, version, SID, opcodes and phase below mirror NeoSymbian/store `crates/inst-ipc` 1.0 (the LIST line format:
 //! neoui-proto `settings_app::packages`). shortcut: a copy, since store is private and neoui's public CI can't fetch
@@ -16,8 +17,9 @@ use neoui_proto::settings_app::packages::{Package, parse_list};
 const NAME: &str = "NeoInst";
 const SID: u32 = 0xE000_9002;
 const WATCH: i32 = 3;
-const UNINSTALL: i32 = 4;
+pub const UNINSTALL: i32 = 4;
 const LIST: i32 = 5;
+pub const REMOVE_UPDATE: i32 = 7;
 /// WATCH's phase that ends a job (`phase << 8 | percent`).
 const DONE: i32 = 5;
 const KERR_OVERFLOW: i32 = -9;
@@ -54,14 +56,15 @@ pub fn list() -> Option<Vec<Package>> {
     }
 }
 
-/// Removes package `uid` and waits for its job to end.
+/// Removes package `uid` (`op`: [`UNINSTALL`], or [`REMOVE_UPDATE`] for a built-in app's update) and waits for its job
+/// to end.
 // shortcut: blocks NEOSET until NEOINST is done (NEOINST's jobs are synchronous too, so WATCH answers at once); move
 // to `Session::send` when NEOINST reports progress
-pub fn uninstall(uid: u32) -> Result<(), i32> {
+pub fn remove(op: i32, uid: u32) -> Result<(), i32> {
     let s = session()?;
     let mut args = TIpcArgs::new();
     args.int(0, uid as i32);
-    let job = s.send_receive(UNINSTALL, &args)?;
+    let job = s.send_receive(op, &args)?;
     loop {
         let mut args = TIpcArgs::new();
         args.int(0, job);

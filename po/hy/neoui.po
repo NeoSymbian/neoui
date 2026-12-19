@@ -1906,5 +1906,8 @@ msgstr "Փաթեթ"
 msgid "Open in NeoStore"
 msgstr "Բացել NeoStore-ում"
 
+msgid "Remove updates"
+msgstr "Հեռացնել թարմացումները"
+
 msgid "Uninstall"
 msgstr "Հեռացնել"

@@ -82,8 +82,8 @@ enum Asked {
     Reset(u8),
     /// (D13) Delete this APN profile (MODEMD's id)
     ApnDelete(u8),
-    /// (ST10) Uninstall this package: its UID and name
-    Uninstall(u32, String),
+    /// (ST10) Uninstall this package (or remove a built-in app's update, ST15: the opcode): its UID and name
+    Uninstall(i32, u32, String),
 }
 
 /// (O2) `en` (with a `{code}`) in the UI language, the error code filled in.
@@ -258,7 +258,7 @@ fn run() -> Result<(), i32> {
                     ctx.tick(true);
                 }
                 Some(Asked::ApnDelete(id)) if i == 0 => mobile_data::delete(&ctx, id),
-                Some(Asked::Uninstall(uid, name)) if i == 0 => ctx.uninstall(uid, &name),
+                Some(Asked::Uninstall(op, uid, name)) if i == 0 => ctx.uninstall(op, uid, &name),
                 Some(Asked::ClearScope(key, scope)) if i == 0 => {
                     apps_detail::clear(&ctx, key, scope)
                 }
@@ -608,13 +608,17 @@ impl Ctx {
         }
     }
 
-    /// (ST10) The question's Uninstall: NEOINST removes package `uid`; then Apps again.
-    fn uninstall(&self, uid: u32, name: &str) {
-        let r = packages::uninstall(uid);
-        dprintln!("settings: uninstall {:08x} ({:?})", uid, r);
-        let text = match r {
-            Ok(()) => t("{name} uninstalled").replace("{name}", name),
-            Err(e) => coded("Couldn't uninstall the app ({code})", e),
+    /// (ST10) The question's Uninstall (or Remove updates, `op`): NEOINST removes package `uid`; then Apps again.
+    fn uninstall(&self, op: i32, uid: u32, name: &str) {
+        let r = packages::remove(op, uid);
+        dprintln!("settings: remove {} {:08x} ({:?})", op, uid, r);
+        let text = match (op, r) {
+            (packages::REMOVE_UPDATE, Ok(())) => {
+                t("{name} is back to its built-in version").replace("{name}", name)
+            }
+            (_, Ok(())) => t("{name} uninstalled").replace("{name}", name),
+            (packages::REMOVE_UPDATE, Err(e)) => coded("Couldn't remove the updates ({code})", e),
+            (_, Err(e)) => coded("Couldn't uninstall the app ({code})", e),
         };
         let _ = self.app.note(&text, "");
         if r.is_ok() && self.page.get() == Page::AppDetail {
@@ -997,6 +1001,7 @@ impl Ctx {
                 s.set_app_package(
                     neoui_proto::settings_app::packages::summary(current(), p).into(),
                 );
+                s.set_app_system(p.system);
                 drop(pkgs);
                 self.go(Page::AppDetail);
             }
@@ -1015,12 +1020,20 @@ impl Ctx {
                 }
             }
             "package-uninstall" => {
+                use neoui_proto::settings_app::packages::{ask_remove_update, ask_uninstall};
                 if let Ok(uid) = u32::from_str_radix(value, 16) {
                     let name = s.get_app_current().name;
+                    let (text, confirm, op) = if s.get_app_system() {
+                        let q = ask_remove_update(current(), &name);
+                        (q, "Remove updates", packages::REMOVE_UPDATE)
+                    } else {
+                        let q = ask_uninstall(current(), &name);
+                        (q, "Uninstall", packages::UNINSTALL)
+                    };
                     self.ask(
-                        neoui_proto::settings_app::packages::ask_uninstall(current(), &name),
-                        "Uninstall",
-                        Asked::Uninstall(uid, name.as_str().into()),
+                        text,
+                        confirm,
+                        Asked::Uninstall(op, uid, name.as_str().into()),
                     );
                 }
             }

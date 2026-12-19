@@ -427,6 +427,11 @@ pub struct Host {
     resident_at: Option<u64>,
     /// Apps NEOINST is updating (`ACTION_UPDATE_HOLD`): never started until released.
     held: Vec<&'static str>,
+    /// The held apps HOLD quit (residents restart anyway), and whether they were in front: RELEASE starts them again
+    /// (NeoStore's own update).
+    held_quit: Vec<(&'static str, bool)>,
+    /// The shell's selected screen, any kind ("home", "apps", an app's key…), as `set_screen` last had it.
+    ui_screen: String,
     /// The toast on show (`NOTE`): the app that posted it, the note, and when it goes (ms).
     pub note: Option<(&'static str, Note, u64)>,
     /// The apps' entries in the shade (`NOTIFY`), newest first; kept when the app ends (a tap starts it again).
@@ -510,6 +515,8 @@ impl Host {
             settings,
             resident_at: None,
             held: Vec::new(),
+            held_quit: Vec::new(),
+            ui_screen: String::new(),
             note: None,
             notifications: Vec::new(),
             badges: Vec::new(),
@@ -1176,6 +1183,9 @@ impl Host {
 
     /// The shell moved to `screen`: hide the app that was in front, and show (or start) the one for `screen`.
     pub fn set_screen(&mut self, screen: &str, now_ms: u64) {
+        if self.ui_screen != screen {
+            self.ui_screen = screen.into();
+        }
         // a service is never the screen
         let key = APPS
             .iter()
@@ -1389,6 +1399,17 @@ impl Host {
             self.held.retain(|k| *k != key);
             if RESIDENT.contains(&key) {
                 self.resident_at = None;
+            } else if let Some(i) = self.held_quit.iter().position(|(k, _)| *k == key) {
+                // what HOLD quit runs again: in front if it was and the user is still where its exit left them (home,
+                // or its own screen), never over the lock screen
+                let (_, front) = self.held_quit.remove(i);
+                let stayed = self.ui_screen == apps::after_exit(key) || self.ui_screen == key;
+                if front && stayed && !self.lock.locked() {
+                    self.start(key);
+                    self.requested_screen = Some(key);
+                } else {
+                    self.launch(key);
+                }
             }
             dprintln!("neoui: app {} released", key);
             return 0;
@@ -1400,6 +1421,12 @@ impl Host {
         let now = e32::time::millis();
         let mut running = false;
         for app in self.apps.iter_mut().filter(|a| a.key == key) {
+            if app.quit_at.is_none()
+                && !RESIDENT.contains(&key)
+                && !self.held_quit.iter().any(|(k, _)| *k == key)
+            {
+                self.held_quit.push((key, self.front == Some(key)));
+            }
             app.quit(now); // a resident too: `close` would only dismiss it
             running = true;
         }
