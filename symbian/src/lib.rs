@@ -57,6 +57,8 @@ e32::main!(main);
 
 /// Frame period (60 fps): frames start on a 16.7 ms grid while there is something to draw (smooth-ui S1).
 const FRAME_US: u64 = 16_667;
+/// (u-shell) How old home's picture may be for a peek onto home to start from it.
+const HOME_CACHE_MS: u64 = 30_000;
 /// Wake-up interval otherwise (also how often a vanished app process is noticed).
 const IDLE_US: u64 = 1_000_000;
 /// A screen change's fade (ui/theme.slint `open`, Belle's app start).
@@ -119,6 +121,11 @@ fn main() -> i32 {
     // a whole screen, 9 MB on the Pixel, so it is held only while a fade runs); two rows to compose a fade frame in
     let mut frame = vec![0u32; w * h];
     let mut old: Vec<u32> = Vec::new();
+    // (u-shell) home as last drawn when the shell left it, and when (ms, and the wall clock's minute: home shows it)
+    // with which settings (the store's counter): a peek onto home starts from it
+    let mut home_px: Vec<u32> = Vec::new();
+    let mut home_at: Option<(u64, i64, u32)> = None;
+    let minute = || e32::sys::time_now().0.div_euclid(60_000_000);
     let mut rows = (vec![0u32; w], vec![0u32; w]);
     ui.set_server_transitions(true);
     // the settings (docs/neoui-shell.md, Part 1), shown before the first frame
@@ -315,6 +322,8 @@ fn main() -> i32 {
                 host.island_wake_us(time::millis()),
                 // (1.26) an app buffer goes back once the frame without it is on screen
                 display.releasing().then_some(FRAME_US),
+                // (u-shell) a present held for the video's next picture
+                host.present_wake_us(battery::mono_ms()),
             ]
             .into_iter()
             .flatten()
@@ -872,6 +881,16 @@ fn main() -> i32 {
             let shade = ui.shade_open();
             let shade_moved = shade != core::mem::replace(&mut shade_shown, shade);
             if changed || (shade_moved && transition.is_none() && peek.is_none()) {
+                // (u-shell) leaving home: its picture (the frame still holds it) for a later peek onto home
+                if changed
+                    && screen == "home"
+                    && !overlay_shown
+                    && (home_px.len() == w * h || home_px.try_reserve_exact(w * h).is_ok())
+                {
+                    home_px.resize(w * h, 0);
+                    home_px.copy_from_slice(&frame);
+                    home_at = Some((ms, minute(), host.settings.store().seq()));
+                }
                 if changed {
                     dprintln!("neoui: screen {}", now);
                     gest.reset();
@@ -1288,7 +1307,26 @@ fn main() -> i32 {
                     ms,
                 );
             }
-            host.take_present(); // (1.26) the front app's newest buffer is its picture now
+            // (u-shell) a peek's first frame onto home: home from its picture (Slint's whole home took 13-24 ms on the
+            // Pixel), shown through the peek and drawn again by Slint once it ends; a picture older than HOME_CACHE_MS,
+            // from another minute (the clock) or from before a settings change isn't used
+            if let Some(p) = peek.as_ref()
+                && p.first()
+                && home_px.len() == frame.len()
+                && ui.screen() == "home"
+                && home_at.take().is_some_and(|(at, min, seq)| {
+                    ms.saturating_sub(at) < HOME_CACHE_MS
+                        && min == minute()
+                        && seq == host.settings.store().seq()
+                })
+            {
+                core::mem::swap(&mut frame, &mut home_px);
+                ui.render_cached();
+                dprintln!("neoui: peek onto home from its picture");
+            } else if peek.is_none() {
+                ui.finish_cached(); // the peek ended: Slint draws home again, whole
+            }
+            host.take_present(battery::mono_ms()); // (1.26) the front app's newest buffer is its picture now
             let fading =
                 transition.is_some() || swipe.is_some() || close_drag.is_some() || peek.is_some();
             if fading && display.app_handle().is_some() {
@@ -1341,7 +1379,13 @@ fn main() -> i32 {
                     shown,
                     &mut rows,
                     &display,
-                    (px > 0, page_shown),
+                    (
+                        (px > 0).then(|| {
+                            let b = damage.bounds();
+                            (b.y.max(0) as usize, (b.y + b.h as i32).max(0) as usize)
+                        }),
+                        page_shown,
+                    ),
                 ) {
                     if let Some(g) = peek.take().and_then(|p| peek::finish(p, &mut ui)) {
                         ui.gesture(g);

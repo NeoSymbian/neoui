@@ -380,6 +380,9 @@ pub struct Renderer {
     scrolled: Option<Rect>,
     repair: Option<(Rect, i32)>,
     repair_hold: bool,
+    /// (u-shell) The caller put a cached picture of the screen in the buffer ([`Renderer::render_cached`]): the
+    /// screen it was for, and whether Slint draws it all again at the next render ([`Renderer::finish_cached`])
+    cached: Option<(alloc::string::String, bool)>,
     /// (D10) home's saved layout and the editor's draft
     home: Rc<RefCell<home::State>>,
     /// (G3) the switcher's thumbnails, by app key
@@ -614,6 +617,7 @@ impl Renderer {
             scrolled: None,
             repair: None,
             repair_hold: false,
+            cached: None,
             home,
             thumbs: Vec::new(),
             tiles,
@@ -1492,6 +1496,33 @@ impl Renderer {
         self.render_with(buf, stride_px, || {})
     }
 
+    /// (u-shell) The buffer holds a picture of the screen Slint shows now, kept from an earlier render (a peek onto
+    /// home: Slint's whole home took 13-24 ms on the Pixel). Renders draw nothing until [`Self::finish_cached`], then
+    /// the whole window once. Round 2: drawing it in bands during the peek put 5-9 ms into its GPU card frames
+    /// (10-17 ms already), which missed a vsync in 7 of 9 swipes on the Pixel. Another screen ends it with a
+    /// whole redraw.
+    pub fn render_cached(&mut self) {
+        self.cached = Some((self.screen(), false));
+    }
+
+    /// (u-shell) The picture of [`Self::render_cached`] is drawn again by the next render (the peek ended).
+    pub fn finish_cached(&mut self) {
+        if let Some(b) = self.cached.as_mut() {
+            b.1 = true;
+        }
+    }
+
+    /// (u-shell) One frame of [`Self::render_cached`]: `None` once over (or the screen changed: a whole redraw).
+    fn render_cached_frame(&mut self) -> Option<Damage> {
+        let (screen, rest) = self.cached.take()?;
+        if rest || self.repaint_all || self.screen() != screen {
+            self.repaint_all = true; // what Slint thinks it drew is the picture's: all of it again
+            return None;
+        }
+        self.cached = Some((screen, rest));
+        Some(Damage::new())
+    }
+
     /// [`Self::render`], calling `planned` once the frame's scroll plan is made (a list's pixels shifted in `buf`)
     /// and before Slint draws: (GX8) the UI server times the two apart.
     pub fn render_with(
@@ -1503,6 +1534,10 @@ impl Renderer {
         slint::platform::update_timers_and_animations();
         self.finish_cancel();
         self.type_into_shell();
+        if let Some(damage) = self.render_cached_frame() {
+            planned();
+            return damage;
+        }
         // a group's ▾ (the callback can't reach the renderer): lay the cards out again
         if self.relayout.replace(false) {
             self.lay_out_notes();
@@ -1716,6 +1751,7 @@ impl Renderer {
     pub fn has_active_animations(&self) -> bool {
         self.window.has_active_animations() || self.cancelled_at.is_some()
             || self.repair.is_some()
+            || self.cached.is_some()
             // (GX8 round 7) a scrolling that just stopped (a flick's end): the still frame that starts its repair
             || self.scrolling.shifted()
     }

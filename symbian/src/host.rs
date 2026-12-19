@@ -131,6 +131,10 @@ pub fn page_for(screen: &str, view: &str) -> Option<(&'static str, u16)> {
 // shortcut: a fixed count; size it by free RAM when the kernel reports it (a surface is ~2 MB on Syborg, ~7 MB on
 // the phone).
 const MAX_RUNNING: usize = 4;
+/// (u-shell) A `PRESENT` waits at most this long for its video's next picture (one picture at 30 fps), and only while
+/// a picture came within [`VIDEO_PLAYING_MS`].
+const PRESENT_HOLD_MS: u64 = 34;
+const VIDEO_PLAYING_MS: u64 = 50;
 /// An app asked to quit that is still running after this long is killed.
 const QUIT_GRACE_MS: u64 = 3000;
 
@@ -157,6 +161,10 @@ pub struct App {
     video_fmt: (bool, u32, u32),
     video_req: Option<(u8, bool, bool, Rect)>,
     video_on: Option<u8>,
+    /// (u-shell) When its oldest unshown `PRESENT` and its last `VIDEO_SHOW` came (ms, [`crate::battery::mono_ms`]):
+    /// while its video plays, a present waits for the next picture so both planes go in one commit.
+    presented_at: u64,
+    video_show_at: u64,
     /// The app's outstanding `NEXT_EVENT`, if any.
     waiting: Option<Message>,
     queue: VecDeque<AppEvent>,
@@ -888,9 +896,33 @@ impl Host {
         }
     }
 
+    /// (u-shell) How long the front app's `PRESENT` still waits for its video's next picture (ms), if it does: while
+    /// its video plays on the plane and no new picture is asked for, a present (the player's controls) goes with the
+    /// next `VIDEO_SHOW`, at most [`PRESENT_HOLD_MS`] later. Each on its own was a commit of its own, and the second
+    /// of two in a frame's time waited in the flush's settle for the first to land (landscape drops, known-issues).
+    fn present_hold_ms(&self, now: u64) -> Option<u64> {
+        let app = self
+            .apps
+            .find(|a| Some(a.key) == self.front && a.quit_at.is_none())?;
+        let held = app.presented.is_some()
+            && app.video_on.is_some()
+            && app.video_req.map(|r| r.0) == app.video_on
+            && now.saturating_sub(app.video_show_at) < VIDEO_PLAYING_MS;
+        let left = (app.presented_at + PRESENT_HOLD_MS).saturating_sub(now);
+        (held && left > 0).then_some(left)
+    }
+
+    /// (u-shell) When the loop must wake for a held `PRESENT` (µs from now).
+    pub fn present_wake_us(&self, now: u64) -> Option<u64> {
+        self.present_hold_ms(now).map(|ms| ms * 1000)
+    }
+
     /// (1.26) The front app's newest `PRESENT` becomes its picture: its damage is shown like `DAMAGE`'s. Call once
     /// per server frame, before drawing.
-    pub fn take_present(&mut self) {
+    pub fn take_present(&mut self, now: u64) {
+        if self.present_hold_ms(now).is_some() {
+            return;
+        }
         let scanned = self.display.app_handle();
         let Some(key) = self.front else { return };
         let Some(app) = self.apps.find_mut(|a| a.key == key && a.quit_at.is_none()) else {
@@ -1285,6 +1317,8 @@ impl Host {
                     video_fmt: (false, 0, 0),
                     video_req: None,
                     video_on: None,
+                    presented_at: 0,
+                    video_show_at: 0,
                     waiting: None,
                     // A launcher (like a resident) starts hidden, even if its grid is selected.
                     queue: VecDeque::from([AppEvent::Visible(self.front == Some(key))]),
@@ -1980,7 +2014,10 @@ impl Service for Host {
                             app.send(AppEvent::Released { index: j });
                             union(Some(d), damage)
                         }
-                        None => damage,
+                        None => {
+                            app.presented_at = crate::battery::mono_ms();
+                            damage
+                        }
                     };
                     app.presented = Some((i, d));
                 } else {
@@ -2692,6 +2729,7 @@ fn video_plane(
             }
             let over = (op >> 8) & proto::VIDEO_APP_OVER != 0;
             app.video_req = Some((index, bt709, over, Rect::new(x as i32, y as i32, w, h)));
+            app.video_show_at = crate::battery::mono_ms();
             Ok(None)
         }
         proto::VIDEO_OFF => {

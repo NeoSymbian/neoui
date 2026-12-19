@@ -76,6 +76,9 @@ struct TNeoDisplayCommit {
     i_planes: [TNeoDisplayPlane; MAX_PLANES],
 }
 
+/// (GX8) A Card peek's layers: the target with the rows that changed in it, and the page (see [`Screen::gpu_card`]).
+pub type CardLayers<'a> = (Option<(&'a [u32], (usize, usize))>, Option<&'a [u32]>);
+
 /// A rectangle as `(x0, y0, x1, y1)`, ends exclusive.
 pub type Span = (usize, usize, usize, usize);
 
@@ -404,10 +407,11 @@ impl Screen {
     /// scaled into `card` (`x0, y0, x1, y1`), then `fix` draws over it on the CPU (the card's corners, the hint) and
     /// says where. False without the GPU, or if it failed: the caller composes the frame itself. (GX8 round 7)
     /// `page_shown`: the page's rows can be taken (on the GPU) from the screen on display, not from `layers.1` (with no
-    /// app plane or stack on display).
+    /// app plane or stack on display). (u-shell) `layers.0` comes with the rows that changed in it since the last
+    /// frame (the whole screen on a peek's first frame): only those are copied in.
     pub fn gpu_card(
         &self,
-        layers: (Option<&[u32]>, Option<&[u32]>),
+        layers: CardLayers<'_>,
         page_shown: bool,
         src: (usize, usize),
         card: Span,
@@ -806,7 +810,7 @@ impl Swap {
     /// (GX8) See [`Screen::gpu_card`]. The frame covers the whole screen: no catch-up.
     fn gpu_card(
         &mut self,
-        (target, page): (Option<&[u32]>, Option<&[u32]>),
+        (target, page): CardLayers<'_>,
         page_shown: bool,
         src: (usize, usize),
         card: Span,
@@ -828,15 +832,15 @@ impl Swap {
         // (round 6) before the wait for the back buffer: only the GPU's part and the CPU's corners come after it
         let t0 = e32::time::fast_counter();
         let mut wrote = Ok(());
-        let page = page.filter(|_| !page_shown);
+        let page = page.filter(|_| !page_shown).map(|px| (px, (0, h)));
         for (px, (chunk, bo)) in [target, page].into_iter().zip(layers.iter_mut()) {
-            let Some(px) = px else { continue };
+            let Some((px, (y0, y1))) = px else { continue };
             let pitch = bo.pitch() as usize / 4;
             // SAFETY: the chunk maps `pitch * h` pixels from its base while we hold its handle; only we write it, and
             // the GPU reads it only in our submits, which have all been waited for.
             let out =
                 unsafe { core::slice::from_raw_parts_mut(chunk.base().cast::<u32>(), pitch * h) };
-            for (y, row) in px.chunks_exact(w).take(h).enumerate() {
+            for (y, row) in px.chunks_exact(w).enumerate().take(y1.min(h)).skip(y0) {
                 out[y * pitch..][..w].copy_from_slice(row);
             }
             wrote = wrote.and(gx.clean(bo));

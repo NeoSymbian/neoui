@@ -32,6 +32,8 @@ pub struct Peeking {
     beside: Option<String>,
     /// (GX8) the GPU has this peek's page (its layer buffer was written)
     gpu: bool,
+    /// (u-shell) a frame of it was drawn
+    drawn: bool,
 }
 
 impl Peeking {
@@ -43,6 +45,11 @@ impl Peeking {
     /// The screen Slint is expected to show while this peek runs (something else means it was changed under it).
     pub fn showing(&self) -> &str {
         &self.showing
+    }
+
+    /// (u-shell) No frame of it drawn yet: the next is its first.
+    pub fn first(&self) -> bool {
+        !self.drawn
     }
 }
 
@@ -122,6 +129,7 @@ pub fn track(
         preview,
         beside,
         gpu: false,
+        drawn: false,
     });
 }
 
@@ -166,7 +174,7 @@ pub fn abort(peek: &mut Option<Peeking>, ui: &mut Renderer) {
 }
 
 /// One frame of the peek, straight to the screen (the hint, the Back bubble or the band's bar, over it). False once
-/// it settled: call [`finish`]. `redrawn`: Slint drew the target again this frame; (GX8 round 7) `page_shown`: the
+/// it settled: call [`finish`]. `redrawn`: the rows Slint drew of the target this frame; (GX8 round 7) `page_shown`: the
 /// screen on display shows the page's body as `old` has it (nothing drawn over it), so the GPU can copy it from there.
 #[allow(clippy::too_many_arguments)]
 pub fn frame(
@@ -177,14 +185,20 @@ pub fn frame(
     hint: Option<Hint>,
     (scratch, out): &mut (Vec<u32>, Vec<u32>),
     display: &Screen,
-    (redrawn, page_shown): (bool, bool),
+    (redrawn, page_shown): (Option<(usize, usize)>, bool),
 ) -> bool {
     let live = p.p.step(now);
+    p.drawn = true;
     let w = out.len();
     // (GX8) a plain Card on the GPU: the target and the scaled page as layers, the corners and the hint by the CPU
     if let Some(l) = p.p.card_layers(now) {
         let fresh = !p.gpu;
-        let layers = ((fresh || redrawn).then_some(frame), fresh.then_some(old));
+        let rows = if fresh {
+            Some((0, frame.len() / w))
+        } else {
+            redrawn
+        };
+        let layers = (rows.map(|r| (frame, r)), fresh.then_some(old));
         // (round 7) the first frame's page from the screen on display (a GPU copy) where it can, not from `old`
         let from_screen = fresh && page_shown;
         let peek = &p.p;
