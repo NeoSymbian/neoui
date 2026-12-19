@@ -1074,6 +1074,20 @@ fn every_page() {
         sh.tap(100.0, y);
         assert_eq!(sh.take_acts(), acts(&[(act, "a0000bcd")]), "{act}");
     }
+    // (ST15) a built-in app's update on C: (its ROM copy isn't listed): Remove updates, never Uninstall
+    s.set_app_current(AppRow {
+        key: "e0006001".into(),
+        name: "Files".into(),
+        old: false,
+        settings: false,
+    });
+    s.set_app_package("0.3.9 · C: · 2.1 MB · Built-in app update".into());
+    s.set_app_system(true);
+    page(&sh, 21, "Files");
+    sh.shoot("set2-app-system");
+    sh.tap(100.0, 254.0);
+    assert_eq!(sh.take_acts(), acts(&[("package-uninstall", "e0006001")]));
+    s.set_app_system(false);
     s.set_app_package("".into());
     s.set_packages(model(Vec::new()));
     s.set_package_subs(model(Vec::new()));

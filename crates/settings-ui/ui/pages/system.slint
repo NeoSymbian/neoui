@@ -99,7 +99,8 @@ export component AppsPage inherits NeoList {
 
 // One ROM app (SE4a, the per-app hub; set2-app-browser): its identity (a tap opens it), its Notifications (D9), then
 // Storage (D4: Storage used, Clear data) and App (its own settings, Stop). (ST10) An installed package's page: its
-// version, drive, size and source, then Open in NeoStore and Uninstall (an S60 one opens through the bridge).
+// version, drive, size and source, then Open in NeoStore and Uninstall (an S60 one opens through the bridge); a
+// built-in app's update (ST15) has Remove updates instead.
 export component AppDetailPage inherits NeoList {
     property <bool> package: SetState.app-package != "";
     property <string> open-act: SetState.app-current.old ? "old-open" : "app-open";
@@ -189,7 +190,7 @@ export component AppDetailPage inherits NeoList {
         // the app asks first
         if package: ListRow {
             value-bright: true;
-            title: @tr("Uninstall");
+            title: SetState.app-system ? @tr("Remove updates") : @tr("Uninstall");
             danger: true;
             divider: false;
             clicked => { SetState.act("package-uninstall", SetState.app-current.key); }

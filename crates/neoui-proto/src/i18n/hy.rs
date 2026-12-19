@@ -92,6 +92,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Both speakers", "Երկու բարձրախոսները"),
     ("Bottom speaker", "Ներքևի բարձրախոս"),
     ("Browser", "Դիտարկիչ"),
+    ("Built-in app update", "Ներկառուցված հավելվածի թարմացում"),
     ("Built-in chime", "Ներկառուցված զնգոց"),
     ("Built-in ringtone", "Ներկառուցված մեղեդի"),
     (
@@ -231,6 +232,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     (
         "Couldn't read your sounds ({code})",
         "Չհաջողվեց կարդալ ձեր ձայները ({code})",
+    ),
+    (
+        "Couldn't remove the updates ({code})",
+        "Չհաջողվեց հեռացնել թարմացումները ({code})",
     ),
     ("Couldn't rename the sound", "Չհաջողվեց վերանվանել ձայնը"),
     ("Couldn't save ({code})", "Չհաջողվեց պահել ({code})"),
@@ -635,6 +640,11 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Recount tries again", "«Վերահաշվել»-ը կրկին կփորձի"),
     ("Recovering…", "Վերականգնում…"),
     ("Registered", "Գրանցված է"),
+    ("Remove updates", "Հեռացնել թարմացումները"),
+    (
+        "Remove updates? {name} goes back to the version that came with the phone. Its data stays.",
+        "Հեռացնե՞լ թարմացումները։ {name}-ը կվերադառնա հեռախոսի հետ եկած տարբերակին։ Դրա տվյալները կմնան։",
+    ),
     ("Removed from home", "Հեռացվեց գլխավոր էկրանից"),
     ("Reset", "Զրոյացնել"),
     ("Reset network settings", "Զրոյացնել ցանցի կարգավորումները"),
@@ -1044,6 +1054,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("{d} September", "{d} սեպտեմբերի"),
     ("{hours} h", "{hours} ժ"),
     ("{name} data cleared", "{name}՝ մաքրվեց"),
+    (
+        "{name} is back to its built-in version",
+        "{name}-ը վերադարձավ ներկառուցված տարբերակին",
+    ),
     ("{name} uninstalled", "{name}-ը հեռացված է"),
     ("{n} attempts left.", "Մնաց {n} փորձ։"),
     (

@@ -18,13 +18,19 @@ pub struct Package {
     pub size: u64,
     /// Installed with the store's approval; else side-loaded.
     pub store: bool,
+    /// A built-in app's update (NS18, `system=1`): Remove updates, not Uninstall.
+    pub system: bool,
 }
 
-/// `LIST`'s reply: one `uid=… name=… version=… drive=… size=… source=…` line per package (the name may hold spaces).
-/// A line that doesn't read is left out.
+/// `LIST`'s reply: one `uid=… name=… version=… drive=… size=… source=…` line per package (the name may hold spaces),
+/// then fields Settings may not know (inst-ipc 1.1: `code=`, `system=1`). A line that doesn't read is left out, and so
+/// is a built-in app's ROM copy (`source=rom`): Apps lists it with the ROM apps.
 #[must_use]
 pub fn parse_list(text: &str) -> Vec<Package> {
-    text.lines().filter_map(parse_line).collect()
+    text.lines()
+        .filter(|l| !l.contains(" source=rom"))
+        .filter_map(parse_line)
+        .collect()
 }
 
 fn parse_line(line: &str) -> Option<Package> {
@@ -38,12 +44,14 @@ fn parse_line(line: &str) -> Option<Package> {
         drive: '?',
         size: 0,
         store: false,
+        system: false,
     };
     for (k, v) in words.filter_map(|w| w.split_once('=')) {
         match k {
             "drive" => p.drive = v.chars().next()?,
             "size" => p.size = v.parse().ok()?,
             "source" => p.store = v == "store",
+            "system" => p.system = v == "1",
             _ => {}
         }
     }
@@ -60,7 +68,9 @@ pub fn summary(lang: Lang, p: &Package) -> String {
         size_text(lang, p.size),
         tr(
             lang,
-            if p.store {
+            if p.system {
+                "Built-in app update"
+            } else if p.store {
                 "From NeoStore"
             } else {
                 "Side-loaded"
@@ -79,6 +89,16 @@ pub fn store_arg(uid: u32) -> String {
 #[must_use]
 pub fn ask_uninstall(lang: Lang, name: &str) -> String {
     tr(lang, "Uninstall {name}? Its files and data are removed.").replace("{name}", name)
+}
+
+/// The Remove updates question (a built-in app's update).
+#[must_use]
+pub fn ask_remove_update(lang: Lang, name: &str) -> String {
+    tr(
+        lang,
+        "Remove updates? {name} goes back to the version that came with the phone. Its data stays.",
+    )
+    .replace("{name}", name)
 }
 
 #[cfg(test)]
@@ -102,6 +122,7 @@ mod tests {
                 drive: 'E',
                 size: 1234,
                 store: true,
+                system: false,
             }
         );
         assert_eq!(l[1].name, "Frozen Bubble");
@@ -113,6 +134,17 @@ mod tests {
         assert_eq!(summary(Lang::En, &l[1]), "1.0.0 · C: · 3 MB · Side-loaded");
         assert_eq!(store_arg(l[1].uid), "uid:2000a1b2");
         assert!(parse_list("").is_empty());
+        // inst-ipc 1.1: a built-in app's update is listed, its ROM copy isn't; unknown fields are skipped
+        let l = parse_list(
+            "uid=e0008001 name=clock version=0.2.412 drive=Z size=0 source=rom code=2612161530 system=1\n\
+             uid=e0006001 name=Files version=0.3.9 drive=C size=2048 source=store code=2612180900 system=1 new=x\n",
+        );
+        assert_eq!(l.len(), 1);
+        assert!(l[0].system && l[0].store && l[0].size == 2048);
+        assert_eq!(
+            summary(Lang::En, &l[0]),
+            "0.3.9 · C: · 2 KB · Built-in app update"
+        );
         assert!(parse_list("uid=zz name=a version=1 drive=C size=1 source=store").is_empty());
     }
 }

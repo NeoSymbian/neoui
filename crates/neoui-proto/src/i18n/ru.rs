@@ -94,6 +94,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Both speakers", "Оба динамика"),
     ("Bottom speaker", "Нижний динамик"),
     ("Browser", "Браузер"),
+    ("Built-in app update", "Обновление встроенного приложения"),
     ("Built-in chime", "Встроенный сигнал"),
     ("Built-in ringtone", "Встроенная мелодия"),
     (
@@ -233,6 +234,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     (
         "Couldn't read your sounds ({code})",
         "Не удалось прочитать ваши звуки ({code})",
+    ),
+    (
+        "Couldn't remove the updates ({code})",
+        "Не удалось удалить обновления ({code})",
     ),
     ("Couldn't rename the sound", "Не удалось переименовать звук"),
     ("Couldn't save ({code})", "Не удалось сохранить ({code})"),
@@ -634,6 +639,11 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("Recount tries again", "«Пересчитать» попробует снова"),
     ("Recovering…", "Восстановление…"),
     ("Registered", "Зарегистрирован"),
+    ("Remove updates", "Удалить обновления"),
+    (
+        "Remove updates? {name} goes back to the version that came with the phone. Its data stays.",
+        "Удалить обновления? {name} вернётся к версии, которая была на телефоне. Его данные останутся.",
+    ),
     ("Removed from home", "Удалено с главного экрана"),
     ("Reset", "Сброс"),
     ("Reset network settings", "Сбросить настройки сети"),
@@ -1031,6 +1041,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("{d} September", "{d} сентября"),
     ("{hours} h", "{hours} ч"),
     ("{name} data cleared", "Данные {name} очищены"),
+    (
+        "{name} is back to its built-in version",
+        "{name}: возвращена встроенная версия",
+    ),
     ("{name} uninstalled", "{name}: удалено"),
     (
         "{n} attempts left.",
